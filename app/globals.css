@@ -190,7 +190,8 @@ input:focus-visible {
   margin-bottom: 14px;
 }
 
-.auth-card input {
+.auth-card input,
+.auth-card select {
   border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 10px 12px;
@@ -200,7 +201,8 @@ input:focus-visible {
   background: #fff;
 }
 
-.auth-card input:focus {
+.auth-card input:focus,
+.auth-card select:focus {
   border-color: var(--blue);
 }
 

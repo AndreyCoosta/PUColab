@@ -9,6 +9,14 @@ export default async function HomePage() {
 
   if (!user) redirect('/login')
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, course, period')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (!profile) redirect('/onboarding')
+
   return (
     <>
       <header className="topbar">
@@ -18,7 +26,7 @@ export default async function HomePage() {
             <span className="brand-word">PUColab</span>
           </div>
           <div className="topbar-user">
-            <span>{user.email}</span>
+            <span>{profile.full_name}</span>
             <form action="/auth/signout" method="post">
               <button type="submit" className="btn btn-ghost">
                 Sair
@@ -31,6 +39,9 @@ export default async function HomePage() {
       <main className="home-main">
         <div className="placeholder">
           <h1>Página inicial</h1>
+          <p>
+            {profile.course} · {profile.period}º período
+          </p>
           <p>Em breve: materiais e fóruns da turma.</p>
         </div>
       </main>
