@@ -1,0 +1,288 @@
+:root {
+  --paper: #f3f5f9;
+  --card: #ffffff;
+  --ink: #161a20;
+  --stone: #5b6472;
+  --stone-light: #8b93a0;
+  --rule: #e1e5ea;
+  --blue: #163b7a;
+  --blue-deep: #0d2a57;
+  --blue-mist: #eaf0fa;
+  --gold: #e4a730;
+  --red: #c1442c;
+  --red-mist: #fbeae6;
+  --green: #2e7d5b;
+  --green-mist: #e7f5ee;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(20, 23, 28, 0.04), 0 6px 18px rgba(20, 23, 28, 0.07);
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Work Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  margin: 0;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font-family: inherit;
+  font-size: 1rem;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- Brand ---------- */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--blue-deep);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.brand-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--blue-deep);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--blue-deep);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--stone);
+}
+
+.btn-ghost:hover {
+  background: var(--paper);
+}
+
+.btn-block {
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* ---------- Login ---------- */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 28px 26px 26px;
+}
+
+.auth-card .brand {
+  margin-bottom: 22px;
+}
+
+.auth-card h1 {
+  font-size: 1.45rem;
+}
+
+.auth-sub {
+  color: var(--stone);
+  font-size: 0.9rem;
+  margin: 6px 0 22px;
+}
+
+.auth-card form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--stone);
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+
+.auth-card input {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+  outline: none;
+  color: var(--ink);
+  font-size: 0.95rem;
+  background: #fff;
+}
+
+.auth-card input:focus {
+  border-color: var(--blue);
+}
+
+.auth-msg {
+  font-size: 0.84rem;
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+}
+
+.auth-msg.error {
+  background: var(--red-mist);
+  color: #9c3a22;
+}
+
+.auth-msg.ok {
+  background: var(--green-mist);
+  color: #1e6b47;
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--stone);
+  margin-top: 18px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: inherit;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Home placeholder ---------- */
+
+.topbar {
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+
+.topbar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--stone);
+}
+
+.home-main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.placeholder {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--stone);
+  background: var(--card);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+}
+
+.placeholder h1 {
+  color: var(--ink);
+  font-size: 1.5rem;
+  margin-bottom: 8px;
+}
