@@ -27,7 +27,9 @@ export default async function HomePage() {
     )
   }
 
-  if (!profile) redirect('/onboarding')
+  if (!profile || !profile.full_name || !profile.course || !profile.period) {
+    redirect('/onboarding')
+  }
 
   return (
     <>

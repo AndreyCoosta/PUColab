@@ -28,7 +28,7 @@ export default async function OnboardingPage() {
     )
   }
 
-  if (profile) redirect('/')
+  if (profile?.full_name && profile.course && profile.period) redirect('/')
 
   return <OnboardingForm userId={user.id} />
 }
