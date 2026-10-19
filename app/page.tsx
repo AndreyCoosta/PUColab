@@ -9,6 +9,9 @@ export default async function HomePage() {
 
   if (!user) redirect('/login')
 
+  // quem ainda não concluiu o onboarding vai preencher o perfil primeiro
+  if (!user.user_metadata?.onboarded) redirect('/onboarding')
+
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('full_name, course, period')
@@ -21,14 +24,9 @@ export default async function HomePage() {
         <div className="placeholder">
           <h1>Erro ao carregar o perfil</h1>
           <p>{error.message}</p>
-          <p>Confira se a tabela profiles foi criada com o SQL de supabase/migrations.</p>
         </div>
       </main>
     )
-  }
-
-  if (!profile || !profile.full_name || !profile.course || !profile.period) {
-    redirect('/onboarding')
   }
 
   return (
@@ -40,7 +38,7 @@ export default async function HomePage() {
             <span className="brand-word">PUColab</span>
           </div>
           <div className="topbar-user">
-            <span>{profile.full_name}</span>
+            <span>{profile?.full_name}</span>
             <form action="/auth/signout" method="post">
               <button type="submit" className="btn btn-ghost">
                 Sair
@@ -54,7 +52,7 @@ export default async function HomePage() {
         <div className="placeholder">
           <h1>Página inicial</h1>
           <p>
-            {profile.course} · {profile.period}º período
+            {profile?.course} · {profile?.period}º período
           </p>
           <p>Em breve: materiais e fóruns da turma.</p>
         </div>

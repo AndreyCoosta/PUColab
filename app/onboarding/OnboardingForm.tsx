@@ -28,7 +28,18 @@ export default function OnboardingForm({ userId }: { userId: string }) {
     })
 
     if (error) {
-      setError('Não foi possível salvar. Tente novamente.')
+      setError(`Não foi possível salvar: ${error.message}`)
+      setLoading(false)
+      return
+    }
+
+    // marca o onboarding como concluído no usuário do Supabase Auth
+    const { error: metaError } = await supabase.auth.updateUser({
+      data: { onboarded: true },
+    })
+
+    if (metaError) {
+      setError(`Não foi possível concluir: ${metaError.message}`)
       setLoading(false)
       return
     }
