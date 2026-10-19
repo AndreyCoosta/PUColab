@@ -9,11 +9,23 @@ export default async function HomePage() {
 
   if (!user) redirect('/login')
 
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('profiles')
     .select('full_name, course, period')
     .eq('id', user.id)
     .maybeSingle()
+
+  if (error) {
+    return (
+      <main className="home-main">
+        <div className="placeholder">
+          <h1>Erro ao carregar o perfil</h1>
+          <p>{error.message}</p>
+          <p>Confira se a tabela profiles foi criada com o SQL de supabase/migrations.</p>
+        </div>
+      </main>
+    )
+  }
 
   if (!profile) redirect('/onboarding')
 
