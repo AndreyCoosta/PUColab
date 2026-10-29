@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogIn, LogOut, Menu, Plus, Search } from "lucide-react";
+import { LogIn, LogOut, Menu, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
+import SearchBox from "@/components/SearchBox";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Topbar() {
-  const { searchQuery, setSearch, menuOpen, setMenuOpen, resetNav, showToast, hydrated } = useUI();
+  const { menuOpen, setMenuOpen, resetNav, showToast, hydrated } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
 
@@ -38,16 +39,7 @@ export default function Topbar() {
           <span className="font-display text-[1.2rem] font-bold tracking-[-.01em] text-blue-deep">PUColab</span>
         </Link>
 
-        <div className="order-5 flex min-w-40 flex-[1_1_100%] items-center gap-2 rounded-lg border border-rule bg-paper px-3 py-2 sm:order-2 sm:flex-[1_1_260px]">
-          <Search size={16} className="shrink-0 text-stone-light" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por matéria, código ou título..."
-            className="w-full bg-transparent text-[.92rem] outline-none"
-          />
-        </div>
+        <SearchBox />
 
         <div className="order-3 ml-auto flex gap-1.5 sm:gap-2">
           <Link href="/publicar" onClick={resetNav} className="btn btn-primary">

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { filterAndSort, groupByDept, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
+import { exactSubject, filterAndSort, groupByDept, matchSubjects, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
 const NOW = new Date("2026-10-29T12:00:00Z");
@@ -35,6 +35,39 @@ function material(id: string, over: Partial<Item> = {}): Item {
     ...over,
   } as Item;
 }
+
+describe("busca de disciplinas", () => {
+  const subjects = [
+    { code: "INF1010", name: "Estrutura de Dados", dept: "Informática" },
+    { code: "INF1005", name: "Fundamentos de Programação", dept: "Informática" },
+    { code: "MAT1153", name: "Cálculo a Uma Variável", dept: "Matemática" },
+    { code: "FIS1053", name: "Física 1", dept: "Física" },
+  ];
+  const codes = (q: string) => matchSubjects(subjects, q).map((s) => s.code);
+
+  it("encontra pelo começo do código, sem diferenciar maiúsculas", () => {
+    expect(codes("inf")).toEqual(["INF1005", "INF1010"]);
+    expect(codes("INF10")).toEqual(["INF1005", "INF1010"]);
+    expect(codes("inf 1010")).toEqual(["INF1010"]);
+  });
+
+  it("encontra pelo nome, sem acentos", () => {
+    expect(codes("calculo")).toEqual(["MAT1153"]);
+    expect(codes("dados")).toEqual(["INF1010"]);
+  });
+
+  it("põe o código exato primeiro e respeita o limite", () => {
+    expect(codes("1053")).toEqual(["FIS1053"]);
+    expect(matchSubjects(subjects, "i", 2)).toHaveLength(2);
+    expect(codes("   ")).toEqual([]);
+  });
+
+  it("reconhece o código digitado por inteiro", () => {
+    expect(exactSubject(subjects, "mat1153")?.code).toBe("MAT1153");
+    expect(exactSubject(subjects, "MAT 1153")?.code).toBe("MAT1153");
+    expect(exactSubject(subjects, "mat115")).toBeUndefined();
+  });
+});
 
 describe("safeNext", () => {
   it("aceita caminhos do próprio site", () => {

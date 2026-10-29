@@ -12,6 +12,42 @@ export function slug(s: string) {
     .replace(/\s+/g, "-");
 }
 
+/** Texto para comparação: sem acentos, minúsculo e sem espaços nas pontas. */
+function fold(s: string) {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/**
+ * Disciplinas que combinam com o texto da busca, como as comunidades na busca do Reddit:
+ * primeiro as que começam pelo código digitado, depois as que têm o texto no código
+ * ou no nome. Ignora acentos, maiúsculas e espaços no código ("inf 1010").
+ */
+export function matchSubjects(list: Subject[], query: string, limit = 6) {
+  const q = fold(query);
+  if (!q) return [];
+  const qCode = q.replace(/\s+/g, "");
+  const rank = (s: Subject) => {
+    const code = s.code.toLowerCase();
+    if (code === qCode) return 0;
+    if (code.startsWith(qCode)) return 1;
+    if (fold(s.name).startsWith(q)) return 2;
+    if (code.includes(qCode) || fold(s.name).includes(q)) return 3;
+    return -1;
+  };
+  return list
+    .map((s) => ({ s, r: rank(s) }))
+    .filter((x) => x.r >= 0)
+    .sort((a, b) => a.r - b.r || a.s.code.localeCompare(b.s.code))
+    .slice(0, limit)
+    .map((x) => x.s);
+}
+
+/** A disciplina cujo código é exatamente o texto digitado ("inf1010", "INF 1010"). */
+export function exactSubject(list: Subject[], query: string) {
+  const q = query.replace(/\s+/g, "").toUpperCase();
+  return list.find((s) => s.code === q);
+}
+
 export function timeAgo(dateStr: string) {
   const diffMs = Math.max(0, Date.now() - new Date(dateStr).getTime());
   const min = Math.floor(diffMs / 60000);

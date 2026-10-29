@@ -5,12 +5,16 @@ import type { FeedFilter, FeedSort } from "@/lib/utils";
 
 type UIState = {
   hydrated: boolean;
+  /** Texto na caixa de busca, enquanto a pessoa digita. */
+  searchText: string;
+  /** Busca confirmada (Enter): troca a página pelos resultados. */
   searchQuery: string;
   feedFilter: FeedFilter;
   feedSort: FeedSort;
   menuOpen: boolean;
   toast: string | null;
   setHydrated: () => void;
+  setSearchText: (q: string) => void;
   setSearch: (q: string) => void;
   setFilter: (f: FeedFilter) => void;
   setSort: (s: FeedSort) => void;
@@ -25,13 +29,15 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** Estado de interface, que não é persistido. */
 export const useUI = create<UIState>()((set) => ({
   hydrated: false,
+  searchText: "",
   searchQuery: "",
   feedFilter: "all",
   feedSort: "hot",
   menuOpen: false,
   toast: null,
   setHydrated: () => set({ hydrated: true }),
-  setSearch: (searchQuery) => set({ searchQuery }),
+  setSearchText: (searchText) => set({ searchText }),
+  setSearch: (searchQuery) => set({ searchQuery, searchText: searchQuery }),
   setFilter: (feedFilter) => set({ feedFilter }),
   setSort: (feedSort) => set({ feedSort }),
   setMenuOpen: (menuOpen) => set({ menuOpen }),
@@ -40,5 +46,5 @@ export const useUI = create<UIState>()((set) => ({
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => set({ toast: null }), 2600);
   },
-  resetNav: () => set({ feedFilter: "all", searchQuery: "", menuOpen: false }),
+  resetNav: () => set({ feedFilter: "all", searchQuery: "", searchText: "", menuOpen: false }),
 }));
