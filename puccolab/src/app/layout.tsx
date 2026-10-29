@@ -5,8 +5,8 @@ import Topbar from "@/components/Topbar";
 import SidebarLeft from "@/components/SidebarLeft";
 import SidebarRight from "@/components/SidebarRight";
 import MainContent from "@/components/MainContent";
-import SubmitModal from "@/components/SubmitModal";
 import Providers from "@/components/Providers";
+import { THEME_KEY } from "@/lib/theme";
 
 const body = Work_Sans({ subsets: ["latin"], variable: "--font-work-sans" });
 const mono = IBM_Plex_Mono({
@@ -29,7 +29,17 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       className={`${body.variable} ${mono.variable}`}
+      // O script abaixo põe data-theme antes do React; sem isto o React acusa diferença.
+      suppressHydrationWarning
     >
+      <head>
+        {/* Aplica o tema salvo antes da primeira pintura, para não piscar branco no escuro. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
         <Providers />
         <Topbar />
@@ -38,7 +48,6 @@ export default function RootLayout({
           <MainContent>{children}</MainContent>
           <SidebarRight />
         </div>
-        <SubmitModal />
       </body>
     </html>
   );

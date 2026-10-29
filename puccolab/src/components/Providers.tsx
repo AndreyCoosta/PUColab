@@ -14,7 +14,6 @@ async function loadProfile(userId: string) {
 export default function Providers() {
   const setHydrated = useUI((s) => s.setHydrated);
   const menuOpen = useUI((s) => s.menuOpen);
-  const modal = useUI((s) => s.modal);
 
   useEffect(() => {
     const supabase = createClient();
@@ -38,10 +37,10 @@ export default function Providers() {
     return () => sub.subscription.unsubscribe();
   }, [setHydrated]);
 
-  // Trava a rolagem da página com o menu mobile ou um modal aberto.
+  // Trava a rolagem da página com o menu mobile aberto.
   useEffect(() => {
-    document.body.style.overflow = menuOpen || modal ? "hidden" : "";
-  }, [menuOpen, modal]);
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+  }, [menuOpen]);
 
   return null;
 }

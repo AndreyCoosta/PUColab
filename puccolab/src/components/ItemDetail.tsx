@@ -12,7 +12,7 @@ import { CodeTag, EmptyState, TypeTag, VoteColumn } from "@/components/ItemParts
 
 function MaterialBody({ item }: { item: Material }) {
   return (
-    <div className="mb-[18px] rounded-[10px] border border-rule bg-white px-[22px] py-5">
+    <div className="mb-[18px] rounded-[10px] border border-rule bg-surface px-[22px] py-5">
       <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.description}</p>
       {item.fileName ? (
         <p className="mt-4 flex items-center gap-2 border-t border-rule pt-3 text-[.85rem] text-stone">
@@ -89,7 +89,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
       {item.kind === "material" ? (
         <MaterialBody item={item} />
       ) : (
-        <div className="mb-[18px] rounded-[10px] border border-rule bg-white px-[22px] py-5">
+        <div className="mb-[18px] rounded-[10px] border border-rule bg-surface px-[22px] py-5">
           <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.body}</p>
         </div>
       )}

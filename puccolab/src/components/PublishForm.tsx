@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
@@ -12,45 +11,13 @@ const OTHER = "__other__";
 const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
 const MAX_FILE_MB = 20;
 
-/** Modal de "Enviar material" e "Criar fórum". Fica montado sempre; aparece conforme useUI().modal. */
-export default function SubmitModal() {
-  const modal = useUI((s) => s.modal);
-  const closeModal = useUI((s) => s.closeModal);
-
-  useEffect(() => {
-    if (!modal) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeModal();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [modal, closeModal]);
-
-  if (!modal) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-300 flex items-start justify-center overflow-y-auto bg-[rgba(20,23,28,.5)] px-4 py-[5vh]"
-      onClick={(e) => e.target === e.currentTarget && closeModal()}
-    >
-      <div role="dialog" aria-modal="true" className="w-full max-w-[440px] rounded-[14px] bg-white px-[22px] pb-6 pt-[22px] shadow-card">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[1.15rem] font-semibold">{modal === "upload" ? "Enviar material" : "Criar fórum"}</h2>
-          <button type="button" onClick={closeModal} aria-label="Fechar" className="rounded-md p-1 text-stone hover:bg-paper">
-            <X size={18} />
-          </button>
-        </div>
-        {/* key: formulário novo (estado limpo) a cada troca de modal */}
-        <SubmitForm key={modal} kind={modal} />
-      </div>
-    </div>
-  );
-}
-
-function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
+/** Formulário de "Enviar material" / "Criar fórum", usado nas páginas /publicar/[tipo]. */
+export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const router = useRouter();
   const subjects = useAllSubjects();
   const { addItem, ensureSubject } = useStore();
-  const { closeModal, showToast, resetNav } = useUI();
-  const isUpload = kind === "upload";
+  const { showToast, resetNav } = useUI();
+  const isUpload = kind === "material";
 
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -122,7 +89,6 @@ function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
     }
     const id = res.id;
 
-    closeModal();
     resetNav();
     showToast(isUpload ? "Material enviado!" : "Fórum publicado!");
     router.push(isUpload ? `/material/${id}` : `/post/${id}`);

@@ -18,7 +18,7 @@ function authMessage(msg: string) {
   return msg;
 }
 
-export default function LoginForm({ linkError }: { linkError: boolean }) {
+export default function LoginForm({ linkError, next }: { linkError: boolean; next: string }) {
   const router = useRouter();
   const user = useStore((s) => s.user);
   const showToast = useUI((s) => s.showToast);
@@ -31,8 +31,8 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (user) router.replace("/");
-  }, [user, router]);
+    if (user) router.replace(next);
+  }, [user, router, next]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +56,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
       password,
       options: {
         data: { display_name: name.trim().slice(0, 40) },
-        emailRedirectTo: `${window.location.origin}/auth/confirm`,
+        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
       },
     });
     setSending(false);
@@ -73,7 +73,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
     `flex-1 rounded-[7px] px-[13px] py-[7px] text-[.85rem] font-medium ${mode === m ? "bg-blue-mist text-blue-deep" : "text-stone"}`;
 
   return (
-    <div className="mx-auto max-w-[400px] rounded-[14px] border border-rule bg-white px-[22px] pb-6 pt-[22px]">
+    <div className="mx-auto max-w-[400px] rounded-[14px] border border-rule bg-surface px-[22px] pb-6 pt-[22px]">
       <h1 className="mb-4 text-[1.3rem] font-semibold">{mode === "login" ? "Entrar" : "Criar conta"}</h1>
 
       <div className="mb-4 flex gap-1 rounded-[9px] border border-rule p-[3px]" role="tablist">

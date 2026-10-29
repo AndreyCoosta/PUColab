@@ -1,39 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Menu, Plus, Search } from "lucide-react";
+import { LogIn, LogOut, Menu, Plus, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Topbar() {
-  const { searchQuery, setSearch, menuOpen, setMenuOpen, openModal, resetNav, showToast, hydrated } = useUI();
+  const { searchQuery, setSearch, menuOpen, setMenuOpen, resetNav, showToast, hydrated } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
-  const [publishOpen, setPublishOpen] = useState(false);
-  const publishRef = useRef<HTMLDivElement>(null);
-
-  // Fecha o menu "Publicar" (celular) ao clicar fora ou apertar Esc.
-  useEffect(() => {
-    if (!publishOpen) return;
-    const onDown = (e: PointerEvent) => !publishRef.current?.contains(e.target as Node) && setPublishOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPublishOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [publishOpen]);
-
-  function open(m: "upload" | "forum") {
-    setPublishOpen(false);
-    if (user) return openModal(m);
-    showToast("Entre na sua conta para publicar.");
-    router.push("/login");
-  }
 
   async function logout() {
     await createClient().auth.signOut();
@@ -42,8 +20,8 @@ export default function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-80 border-b border-rule bg-white">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-4 py-3 min-[761px]:px-5">
+    <header className="sticky top-0 z-80 border-b border-rule bg-surface">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 sm:gap-x-4 min-[761px]:px-5">
         <button
           type="button"
           onClick={() => setMenuOpen(!menuOpen)}
@@ -54,7 +32,7 @@ export default function Topbar() {
         </button>
 
         <Link href="/" onClick={resetNav} aria-label="Ir para o início" className="flex items-center gap-[9px] py-0.5">
-          <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[7px] bg-blue-deep font-mono text-[.8rem] font-semibold text-white">
+          <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[7px] bg-blue font-mono text-[.8rem] font-semibold text-white">
             PL
           </span>
           <span className="font-display text-[1.2rem] font-bold tracking-[-.01em] text-blue-deep">PUColab</span>
@@ -71,38 +49,12 @@ export default function Topbar() {
           />
         </div>
 
-        <div className="order-3 ml-auto flex gap-2">
-          <button type="button" onClick={() => open("upload")} className="btn btn-primary max-sm:hidden">
+        <div className="order-3 ml-auto flex gap-1.5 sm:gap-2">
+          <Link href="/publicar" onClick={resetNav} className="btn btn-primary">
             <Plus size={14} strokeWidth={2.4} />
-            Enviar material
-          </button>
-          <button type="button" onClick={() => open("forum")} className="btn btn-secondary max-sm:hidden">
-            <Plus size={14} strokeWidth={2.4} />
-            Criar fórum
-          </button>
-
-          {/* No celular, um botão só: dois "+" iguais não diziam qual era qual. */}
-          <div ref={publishRef} className="relative sm:hidden">
-            <button
-              type="button"
-              onClick={() => setPublishOpen(!publishOpen)}
-              aria-expanded={publishOpen}
-              aria-haspopup="menu"
-              className="btn btn-primary"
-            >
-              Publicar <ChevronDown size={14} />
-            </button>
-            {publishOpen && (
-              <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-90 w-48 rounded-lg border border-rule bg-white p-1 shadow-card">
-                <button type="button" role="menuitem" onClick={() => open("upload")} className="block w-full rounded-md px-3 py-2.5 text-left text-[.9rem] hover:bg-paper">
-                  Enviar material
-                </button>
-                <button type="button" role="menuitem" onClick={() => open("forum")} className="block w-full rounded-md px-3 py-2.5 text-left text-[.9rem] hover:bg-paper">
-                  Criar fórum
-                </button>
-              </div>
-            )}
-          </div>
+            Publicar
+          </Link>
+          <ThemeToggle />
           {hydrated &&
             (user ? (
               <button type="button" onClick={logout} title={`Sair (${user.displayName})`} aria-label={`Sair (${user.displayName})`} className="btn btn-ghost">
@@ -110,8 +62,9 @@ export default function Topbar() {
                 <LogOut size={14} />
               </button>
             ) : (
-              <Link href="/login" className="btn btn-ghost">
-                Entrar
+              <Link href="/login" aria-label="Entrar" className="btn btn-ghost">
+                <LogIn size={15} className="sm:hidden" />
+                <span className="max-sm:hidden">Entrar</span>
               </Link>
             ))}
         </div>

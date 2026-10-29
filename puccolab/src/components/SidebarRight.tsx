@@ -6,7 +6,7 @@ import { MessageSquare, Search, Upload } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 
-const widget = "rounded-[10px] border border-rule bg-white p-4";
+const widget = "rounded-[10px] border border-rule bg-surface p-4";
 const widgetTitle = "mb-2.5 font-display text-[.95rem] font-semibold";
 
 function TopSubjectsWidget() {

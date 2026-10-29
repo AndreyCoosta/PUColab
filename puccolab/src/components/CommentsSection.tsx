@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
-import { timeAgo } from "@/lib/utils";
+import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
 export default function CommentsSection({ item }: { item: Item }) {
@@ -33,7 +33,7 @@ export default function CommentsSection({ item }: { item: Item }) {
         {n} {n === 1 ? "comentário" : "comentários"}
       </h2>
       {user ? (
-      <form onSubmit={submit} className="mb-[18px] rounded-[10px] border border-rule bg-white p-3.5">
+      <form onSubmit={submit} className="mb-[18px] rounded-[10px] border border-rule bg-surface p-3.5">
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -52,14 +52,14 @@ export default function CommentsSection({ item }: { item: Item }) {
         </div>
       </form>
       ) : (
-        <p className="mb-[18px] rounded-[10px] border border-rule bg-white p-3.5 text-[.85rem] text-stone">
-          <Link href="/login" className="font-medium text-blue-deep underline">Entre na sua conta</Link> para comentar.
+        <p className="mb-[18px] rounded-[10px] border border-rule bg-surface p-3.5 text-[.85rem] text-stone">
+          <Link href={`/login?next=${encodeURIComponent(itemHref(item))}`} className="font-medium text-blue-deep underline">Entre na sua conta</Link> para comentar.
         </p>
       )}
       <div className="flex flex-col gap-3">
         {n ? (
           item.comments.map((c) => (
-            <div key={c.id} className="rounded-[10px] border border-rule bg-white px-3.5 py-3">
+            <div key={c.id} className="rounded-[10px] border border-rule bg-surface px-3.5 py-3">
               <div className="mb-[5px] text-[.78rem] text-stone">
                 <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
               </div>

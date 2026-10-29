@@ -2,6 +2,7 @@
 
 @theme {
   --color-paper: #f3f5f9;
+  --color-surface: #ffffff;
   --color-ink: #161a20;
   --color-stone: #5b6472;
   --color-stone-light: #687180;
@@ -25,6 +26,69 @@
   --font-display: var(--font-work-sans), system-ui, sans-serif;
   --font-body: var(--font-work-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+/*
+ * Tema escuro: os mesmos tokens com outros valores. Vale quando a pessoa escolheu
+ * (data-theme="dark", ver ThemeToggle) ou, sem escolha, quando o sistema está escuro.
+ * Cinzas neutros (sem azul-marinho) e a cor só onde já havia cor.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-paper: #111214;
+    --color-surface: #1b1c1f;
+    --color-ink: #e9eaec;
+    --color-stone: #b0b5bd;
+    --color-stone-light: #969ca6;
+    --color-rule: #2e3035;
+    --color-blue: #3a6bc4;
+    --color-blue-deep: #a8c3f0;
+    --color-blue-mist: #1f2a3c;
+    --color-gold: #a8770f;
+    --color-gold-deep: #f0c66e;
+    --color-gold-mist: #36290f;
+    --color-red: #d0573e;
+    --color-red-deep: #f3a08c;
+    --color-red-mist: #3b1d17;
+    --color-green: #3f9a70;
+    --color-green-deep: #86d6aa;
+    --color-green-mist: #15301f;
+    --color-purple: #8a6fc4;
+    --color-purple-deep: #c9b5f0;
+    --color-purple-mist: #2a2140;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-paper: #111214;
+      --color-surface: #1b1c1f;
+      --color-ink: #e9eaec;
+      --color-stone: #b0b5bd;
+      --color-stone-light: #969ca6;
+      --color-rule: #2e3035;
+      --color-blue: #3a6bc4;
+      --color-blue-deep: #a8c3f0;
+      --color-blue-mist: #1f2a3c;
+      --color-gold: #a8770f;
+      --color-gold-deep: #f0c66e;
+      --color-gold-mist: #36290f;
+      --color-red: #d0573e;
+      --color-red-deep: #f3a08c;
+      --color-red-mist: #3b1d17;
+      --color-green: #3f9a70;
+      --color-green-deep: #86d6aa;
+      --color-green-mist: #15301f;
+      --color-purple: #8a6fc4;
+      --color-purple-deep: #c9b5f0;
+      --color-purple-mist: #2a2140;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+  }
 }
 
 body {
@@ -85,7 +149,7 @@ button {
     @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border-[1.5px] border-transparent px-[11px] py-[9px] text-[.88rem] font-medium sm:px-3.5;
   }
   .btn-primary {
-    @apply bg-blue text-white hover:bg-blue-deep;
+    @apply bg-blue text-white hover:bg-blue/90;
   }
   .btn-secondary {
     @apply border-blue bg-transparent text-blue hover:bg-blue-mist;
@@ -103,6 +167,6 @@ button {
     @apply text-[.8rem] font-medium text-stone;
   }
   .field {
-    @apply rounded-lg border border-rule bg-white px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
+    @apply rounded-lg border border-rule bg-surface px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
   }
 }

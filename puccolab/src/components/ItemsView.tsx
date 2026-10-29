@@ -38,7 +38,7 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
         {title && <h1 className="text-2xl font-semibold">{title}</h1>}
         {subtitle && <p className="mt-1 text-[.9rem] text-stone">{subtitle}</p>}
         <div className="mb-[18px] mt-4 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap gap-1 rounded-[9px] border border-rule bg-white p-[3px]" role="tablist">
+          <div className="flex flex-wrap gap-1 rounded-[9px] border border-rule bg-surface p-[3px]" role="tablist">
             {TABS.map(([value, label]) => (
               <button
                 key={value}
@@ -58,7 +58,7 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
                 key={value}
                 type="button"
                 onClick={() => setSort(value)}
-                className={`rounded-[7px] border bg-white px-3 py-[7px] text-[.82rem] ${feedSort === value ? "border-blue font-semibold text-blue-deep" : "border-rule text-stone"}`}
+                className={`rounded-[7px] border bg-surface px-3 py-[7px] text-[.82rem] ${feedSort === value ? "border-blue font-semibold text-blue-deep" : "border-rule text-stone"}`}
               >
                 {label}
               </button>

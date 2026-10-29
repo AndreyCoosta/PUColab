@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
       : { error: new Error("link sem código") };
 
-  const target = error ? "/login?erro=link" : "/";
+  const next = searchParams.get("next");
+  const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const target = error ? "/login?erro=link" : safeNext;
   return NextResponse.redirect(new URL(target, request.url));
 }

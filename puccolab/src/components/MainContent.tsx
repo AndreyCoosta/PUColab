@@ -38,7 +38,7 @@ export default function MainContent({ children }: { children: React.ReactNode })
         children
       )}
       {toast && (
-        <div role="status" className="fixed bottom-[26px] left-1/2 z-400 -translate-x-1/2 rounded-[9px] bg-ink px-5 py-[11px] text-[.87rem] text-white shadow-card">
+        <div role="status" className="fixed bottom-[26px] left-1/2 z-400 -translate-x-1/2 rounded-[9px] bg-ink px-5 py-[11px] text-[.87rem] text-paper shadow-card">
           {toast}
         </div>
       )}
