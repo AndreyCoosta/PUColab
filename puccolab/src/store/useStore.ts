@@ -1,90 +1,267 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { SEED_ITEMS, SUBJECTS } from "@/lib/data";
-import type { Item, Subject } from "@/lib/types";
+import { createClient } from "@/lib/supabase/client";
+import type { Comment, Item, Profile, Subject } from "@/lib/types";
+
+export const MATERIALS_BUCKET = "materials";
+
+type CommentRow = {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  profiles: { display_name: string | null } | null;
+};
+type ItemRow = {
+  id: string;
+  kind: "material" | "post";
+  subject_code: string;
+  title: string;
+  body: string;
+  author_id: string;
+  doc_type: string | null;
+  tag: string | null;
+  pages: number | null;
+  downloads: number;
+  score: number;
+  created_at: string;
+  file_path: string | null;
+  file_name: string | null;
+  subjects: { name: string } | null;
+  profiles: { display_name: string | null } | null;
+  comments: CommentRow[];
+};
+
+const COMMENT_COLS = "id, author_id, body, created_at, profiles(display_name)";
+const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
+  created_at, file_path, file_name, subjects(name), profiles(display_name), comments(${COMMENT_COLS})`;
+
+function toComment(c: CommentRow): Comment {
+  return { id: c.id, authorId: c.author_id, author: c.profiles?.display_name ?? "Anônimo", body: c.body, date: c.created_at };
+}
+
+function toItem(r: ItemRow): Item {
+  const base = {
+    id: r.id,
+    authorId: r.author_id,
+    subjectCode: r.subject_code,
+    subjectName: r.subjects?.name ?? r.subject_code,
+    title: r.title,
+    author: r.profiles?.display_name ?? "Anônimo",
+    date: r.created_at,
+    score: r.score,
+    comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
+  };
+  return r.kind === "material"
+    ? {
+        ...base,
+        kind: "material",
+        docType: r.doc_type ?? "",
+        description: r.body,
+        pages: r.pages,
+        downloads: r.downloads,
+        filePath: r.file_path,
+        fileName: r.file_name,
+      }
+    : { ...base, kind: "post", tag: r.tag ?? "", body: r.body };
+}
+
+export type NewItem = {
+  kind: Item["kind"];
+  subjectCode: string;
+  title: string;
+  text: string;
+  category: string;
+  file?: File | null;
+};
+
+/** Resultado das ações: `error` é uma mensagem pronta pra mostrar ao usuário. */
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const NEED_LOGIN = "Entre na sua conta para continuar.";
 
 type State = {
   items: Item[];
-  customSubjects: Subject[];
+  subjects: Subject[];
   savedIds: string[];
   myVotes: Record<string, number>;
-  authorName: string;
-  vote: (id: string, dir: 1 | -1) => void;
-  toggleSave: (id: string) => void;
-  addItem: (item: Item) => void;
-  addComment: (id: string, c: { author: string; body: string }) => void;
+  user: Profile | null;
+  loadError: string | null;
+  load: () => Promise<void>;
+  setUser: (user: Profile | null) => Promise<void>;
+  vote: (id: string, dir: 1 | -1) => Promise<Result>;
+  toggleSave: (id: string) => Promise<Result>;
+  addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
+  addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
-  ensureSubject: (code: string, name: string) => void;
-  setAuthor: (name: string) => void;
+  ensureSubject: (code: string, name: string) => Promise<Result>;
 };
 
-/** Dados persistidos no localStorage (substitui o window.storage do protótipo). */
-export const useStore = create<State>()(
-  persist(
-    (set, get) => ({
-      items: SEED_ITEMS,
-      customSubjects: [],
-      savedIds: [],
-      myVotes: {},
-      authorName: "",
-      vote: (id, dir) =>
-        set((s) => {
-          const current = s.myVotes[id] ?? 0;
-          const next = current === dir ? 0 : dir;
-          return {
-            myVotes: { ...s.myVotes, [id]: next },
-            items: s.items.map((i) =>
-              i.id === id ? { ...i, score: i.score + next - current } : i
-            ),
-          };
-        }),
-      toggleSave: (id) =>
-        set((s) => ({
-          savedIds: s.savedIds.includes(id)
-            ? s.savedIds.filter((x) => x !== id)
-            : [...s.savedIds, id],
-        })),
-      addItem: (item) => set((s) => ({ items: [item, ...s.items] })),
-      addComment: (id, c) =>
-        set((s) => ({
-          items: s.items.map((i) =>
-            i.id === id
-              ? { ...i, comments: [...i.comments, { ...c, date: new Date().toISOString() }] }
-              : i
-          ),
-        })),
-      addDownload: (id) =>
-        set((s) => ({
-          items: s.items.map((i) =>
-            i.id === id && i.kind === "material" ? { ...i, downloads: i.downloads + 1 } : i
-          ),
-        })),
-      ensureSubject: (code, name) => {
-        const all = [...SUBJECTS, ...get().customSubjects];
-        if (all.some((s) => s.code === code)) return;
-        set((s) => ({ customSubjects: [...s.customSubjects, { code, name, dept: "Outras" }] }));
-      },
-      setAuthor: (authorName) => set({ authorName }),
-    }),
-    {
-      name: "puccolab",
-      // A reidratação é feita manualmente em <Providers /> depois da montagem,
-      // para o HTML do servidor (dados seed) bater com o primeiro render do cliente.
-      skipHydration: true,
-      partialize: (s) => ({
-        items: s.items,
-        customSubjects: s.customSubjects,
-        savedIds: s.savedIds,
-        myVotes: s.myVotes,
-        authorName: s.authorName,
-      }),
+/** Dados do Supabase. Votos e salvos são carregados só para o usuário logado. */
+export const useStore = create<State>()((set, get) => ({
+  items: [],
+  subjects: [],
+  savedIds: [],
+  myVotes: {},
+  user: null,
+  loadError: null,
+
+  load: async () => {
+    const supabase = createClient();
+    const [subjects, items] = await Promise.all([
+      supabase.from("subjects").select("code, name, dept").order("code"),
+      supabase.from("items").select(ITEM_COLS).order("created_at", { ascending: false }),
+    ]);
+    if (subjects.error || items.error) {
+      set({ loadError: "Não foi possível carregar os dados. Tente recarregar a página." });
+      return;
     }
-  )
-);
+    set({
+      loadError: null,
+      subjects: subjects.data as Subject[],
+      items: (items.data as unknown as ItemRow[]).map(toItem),
+    });
+  },
+
+  setUser: async (user) => {
+    if (!user) {
+      set({ user: null, savedIds: [], myVotes: {} });
+      return;
+    }
+    const supabase = createClient();
+    const [votes, saved] = await Promise.all([
+      supabase.from("votes").select("item_id, value"),
+      supabase.from("saved_items").select("item_id"),
+    ]);
+    set({
+      user,
+      myVotes: Object.fromEntries((votes.data ?? []).map((v) => [v.item_id, v.value])),
+      savedIds: (saved.data ?? []).map((s) => s.item_id),
+    });
+  },
+
+  vote: async (id, dir) => {
+    const { user, myVotes } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    const current = myVotes[id] ?? 0;
+    const next = current === dir ? 0 : dir;
+    const applyDelta = (delta: number, value: number) =>
+      set((s) => ({
+        myVotes: { ...s.myVotes, [id]: value },
+        items: s.items.map((i) => (i.id === id ? { ...i, score: i.score + delta } : i)),
+      }));
+
+    applyDelta(next - current, next); // otimista; o score real é recalculado por trigger no banco
+    const votes = createClient().from("votes");
+    const { error } = next
+      ? await votes.upsert({ user_id: user.id, item_id: id, value: next })
+      : await votes.delete().eq("item_id", id);
+    if (error) {
+      applyDelta(current - next, current);
+      return { ok: false, error: "Não foi possível registrar o voto." };
+    }
+    return { ok: true };
+  },
+
+  toggleSave: async (id) => {
+    const { user, savedIds } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    const wasSaved = savedIds.includes(id);
+    const flip = () =>
+      set((s) => ({ savedIds: s.savedIds.includes(id) ? s.savedIds.filter((x) => x !== id) : [...s.savedIds, id] }));
+
+    flip();
+    const saved = createClient().from("saved_items");
+    const { error } = wasSaved
+      ? await saved.delete().eq("item_id", id)
+      : await saved.insert({ user_id: user.id, item_id: id });
+    if (error) {
+      flip();
+      return { ok: false, error: "Não foi possível salvar." };
+    }
+    return { ok: true };
+  },
+
+  addItem: async ({ kind, subjectCode, title, text, category, file }) => {
+    const { user } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    const supabase = createClient();
+
+    let filePath: string | null = null;
+    if (kind === "material" && file) {
+      const safeName = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_").slice(-80);
+      filePath = `${user.id}/${Date.now()}-${safeName}`;
+      const up = await supabase.storage.from(MATERIALS_BUCKET).upload(filePath, file, { contentType: file.type });
+      if (up.error) return { ok: false, error: `Falha ao enviar o arquivo: ${up.error.message}` };
+    }
+
+    const { data, error } = await supabase
+      .from("items")
+      .insert({
+        kind,
+        subject_code: subjectCode,
+        title,
+        body: text,
+        doc_type: kind === "material" ? category : null,
+        tag: kind === "post" ? category : null,
+        file_path: filePath,
+        file_name: filePath ? file!.name : null,
+      })
+      .select(ITEM_COLS)
+      .single();
+    if (error) {
+      if (filePath) await supabase.storage.from(MATERIALS_BUCKET).remove([filePath]);
+      return { ok: false, error: "Não foi possível publicar. Confira os campos e tente de novo." };
+    }
+    const item = toItem(data as unknown as ItemRow);
+    set((s) => ({ items: [item, ...s.items] }));
+    return { ok: true, id: item.id };
+  },
+
+  addComment: async (id, body) => {
+    if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const { data, error } = await createClient()
+      .from("comments")
+      .insert({ item_id: id, body })
+      .select(COMMENT_COLS)
+      .single();
+    if (error) return { ok: false, error: "Não foi possível publicar o comentário." };
+    const comment = toComment(data as unknown as CommentRow);
+    set((s) => ({
+      items: s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment] } : i)),
+    }));
+    return { ok: true };
+  },
+
+  addDownload: (id) => {
+    set((s) => ({
+      items: s.items.map((i) => (i.id === id && i.kind === "material" ? { ...i, downloads: i.downloads + 1 } : i)),
+    }));
+    void createClient().rpc("increment_downloads", { item: id });
+  },
+
+  ensureSubject: async (code, name) => {
+    if (!get().user) return { ok: false, error: NEED_LOGIN };
+    if (get().subjects.some((s) => s.code === code)) return { ok: true };
+    const { error } = await createClient().from("subjects").insert({ code, name });
+    // 23505 = já existe (alguém criou enquanto o formulário estava aberto): segue normalmente.
+    if (error && error.code !== "23505") {
+      return { ok: false, error: "Código de matéria inválido. Use o formato ABC1234." };
+    }
+    set((s) => ({
+      subjects: s.subjects.some((x) => x.code === code)
+        ? s.subjects
+        : [...s.subjects, { code, name, dept: "Outras" }].sort((a, b) => a.code.localeCompare(b.code)),
+    }));
+    return { ok: true };
+  },
+}));
 
 export function useAllSubjects(): Subject[] {
-  const custom = useStore((s) => s.customSubjects);
-  return custom.length ? [...SUBJECTS, ...custom] : SUBJECTS;
+  return useStore((s) => s.subjects);
+}
+
+export function fileUrl(path: string) {
+  return createClient().storage.from(MATERIALS_BUCKET).getPublicUrl(path).data.publicUrl;
 }

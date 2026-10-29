@@ -70,7 +70,7 @@ export default function SidebarLeft() {
         </div>
 
         <div className="rounded-[10px] border border-rule bg-white px-3.5 py-3 text-[.78rem] text-stone">
-          <strong className="text-ink">PUColab</strong> é um mural de materiais e fóruns entre estudantes. O que você envia fica salvo neste navegador.
+          <strong className="text-ink">PUColab</strong> é um mural de materiais e fóruns entre estudantes. Entre com sua conta para publicar, votar e comentar.
         </div>
       </aside>
 

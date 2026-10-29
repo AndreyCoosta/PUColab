@@ -2,16 +2,18 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { FeedView } from "@/components/Views";
 
 /**
  * Envolve o conteúdo das páginas:
- * - só renderiza depois de carregar o localStorage (evita erro de hidratação);
+ * - só renderiza depois de carregar os dados do Supabase;
  * - com uma busca ativa, mostra os resultados no lugar da página atual (como no protótipo).
  */
 export default function MainContent({ children }: { children: React.ReactNode }) {
   const hydrated = useUI((s) => s.hydrated);
+  const loadError = useStore((s) => s.loadError);
   const searching = useUI((s) => s.searchQuery.trim() !== "");
   const toast = useUI((s) => s.toast);
   const pathname = usePathname();
@@ -24,6 +26,8 @@ export default function MainContent({ children }: { children: React.ReactNode })
     <main className="min-w-0">
       {!hydrated ? (
         <p className="py-10 text-center text-[.9rem] text-stone-light">Carregando…</p>
+      ) : loadError ? (
+        <p className="py-10 text-center text-[.9rem] text-red-deep">{loadError}</p>
       ) : searching ? (
         <FeedView />
       ) : (

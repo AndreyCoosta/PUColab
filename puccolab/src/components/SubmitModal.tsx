@@ -9,6 +9,8 @@ import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
 import { groupByDept } from "@/lib/utils";
 
 const OTHER = "__other__";
+const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
+const MAX_FILE_MB = 20;
 
 /** Modal de "Enviar material" e "Criar fórum". Fica montado sempre; aparece conforme useUI().modal. */
 export default function SubmitModal() {
@@ -46,7 +48,7 @@ export default function SubmitModal() {
 function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { authorName, addItem, ensureSubject, setAuthor } = useStore();
+  const { addItem, ensureSubject } = useStore();
   const { closeModal, showToast, resetNav } = useUI();
   const isUpload = kind === "upload";
 
@@ -56,16 +58,18 @@ function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
   const [newName, setNewName] = useState("");
   const [category, setCategory] = useState(isUpload ? DOC_TYPES[0] : FORUM_TAGS[0]);
   const [text, setText] = useState("");
-  const [author, setAuthorInput] = useState(authorName);
+  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => titleRef.current?.focus(), []);
 
   const { depts, order } = groupByDept(subjects);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (sending) return;
     let code: string;
     let name: string;
     if (subject === OTHER) {
@@ -80,26 +84,43 @@ function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
       setError("Preencha título, matéria e texto.");
       return;
     }
-    if (subject === OTHER) ensureSubject(code, name);
-
-    const authorFinal = author.trim() || "Anônimo";
-    setAuthor(authorFinal);
-    const base = {
-      title: title.trim(),
-      subjectCode: code,
-      subjectName: name,
-      author: authorFinal,
-      date: new Date().toISOString(),
-      score: 1,
-      comments: [],
-    };
-    const id = (isUpload ? "m" : "p") + Date.now();
-    if (isUpload) {
-      const description = text.trim();
-      addItem({ ...base, id, kind: "material", docType: category, description, pages: Math.max(1, Math.round(description.length / 500)), downloads: 0 });
-    } else {
-      addItem({ ...base, id, kind: "post", tag: category, body: text.trim() });
+    if (title.trim().length < 3) {
+      setError("O título precisa ter pelo menos 3 caracteres.");
+      return;
     }
+    if (subject === OTHER && !CODE_RE.test(code)) {
+      setError("Código da matéria no formato ABC1234 (3 letras e 4 números).");
+      return;
+    }
+    if (file && file.size > MAX_FILE_MB * 1024 * 1024) {
+      setError(`O arquivo pode ter no máximo ${MAX_FILE_MB} MB.`);
+      return;
+    }
+
+    setSending(true);
+    setError("");
+    if (subject === OTHER) {
+      const res = await ensureSubject(code, name);
+      if (!res.ok) {
+        setSending(false);
+        setError(res.error);
+        return;
+      }
+    }
+    const res = await addItem({
+      kind: isUpload ? "material" : "post",
+      subjectCode: code,
+      title: title.trim(),
+      text: text.trim(),
+      category,
+      file: isUpload ? file : null,
+    });
+    setSending(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    const id = res.id;
 
     closeModal();
     resetNav();
@@ -182,22 +203,22 @@ function SubmitForm({ kind }: { kind: "upload" | "forum" }) {
       {isUpload && (
         <label className={label}>
           Arquivo (opcional)
-          <input type="file" className="field" />
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.zip,.docx,.pptx"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="field"
+          />
           <span className="mt-0.5 text-[.74rem] font-normal text-stone-light">
-            Neste protótipo o conteúdo do arquivo não é armazenado — apenas a descrição acima.
+            PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB.
           </span>
         </label>
       )}
 
-      <label className={label}>
-        Seu nome
-        <input type="text" value={author} onChange={(e) => setAuthorInput(e.target.value)} placeholder="Como quer aparecer" className="field" />
-      </label>
-
       {error && <p className="mb-2 text-[.82rem] text-red-deep">{error}</p>}
 
-      <button type="submit" className="btn btn-primary mt-1.5 w-full justify-center">
-        {isUpload ? "Enviar" : "Publicar"}
+      <button type="submit" disabled={sending} className="btn btn-primary mt-1.5 w-full justify-center">
+        {sending ? "Enviando…" : isUpload ? "Enviar" : "Publicar"}
       </button>
     </form>
   );

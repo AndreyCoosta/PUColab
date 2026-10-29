@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { filterAndSort, groupByDept, slug, tagColor, timeAgo } from "@/lib/utils";
+import type { Item } from "@/lib/types";
+
+const NOW = new Date("2026-10-29T12:00:00Z");
+
+function post(id: string, over: Partial<Item> = {}): Item {
+  return {
+    id,
+    kind: "post",
+    authorId: "u1",
+    subjectCode: "INF1010",
+    subjectName: "Estrutura de Dados",
+    title: `Post ${id}`,
+    author: "Ana",
+    date: NOW.toISOString(),
+    score: 0,
+    comments: [],
+    tag: "Dúvida",
+    body: "",
+    ...over,
+  } as Item;
+}
+
+function material(id: string, over: Partial<Item> = {}): Item {
+  return {
+    ...post(id),
+    kind: "material",
+    docType: "Resumo",
+    description: "",
+    pages: null,
+    downloads: 0,
+    filePath: null,
+    fileName: null,
+    ...over,
+  } as Item;
+}
+
+describe("slug", () => {
+  it("remove acentos e troca espaços por hífen", () => {
+    expect(slug("Lista de Exercícios")).toBe("lista-de-exercicios");
+    expect(slug("Dúvida")).toBe("duvida");
+  });
+});
+
+describe("tagColor", () => {
+  it("usa a cor da etiqueta conhecida e um padrão para as outras", () => {
+    expect(tagColor("Prova Antiga")).toContain("red");
+    expect(tagColor("Qualquer coisa")).toBe("bg-paper text-stone");
+  });
+});
+
+describe("timeAgo", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("formata intervalos em português", () => {
+    expect(timeAgo(NOW.toISOString())).toBe("agora mesmo");
+    expect(timeAgo("2026-10-29T11:59:00Z")).toBe("há 1 minuto");
+    expect(timeAgo("2026-10-29T09:00:00Z")).toBe("há 3 horas");
+    expect(timeAgo("2026-10-27T12:00:00Z")).toBe("há 2 dias");
+    expect(timeAgo("2026-07-29T12:00:00Z")).toBe("há 3 meses");
+  });
+
+  it("não mostra tempo negativo para datas no futuro", () => {
+    expect(timeAgo("2026-10-30T12:00:00Z")).toBe("agora mesmo");
+  });
+});
+
+describe("groupByDept", () => {
+  it("segue DEPT_ORDER e põe departamentos novos no fim", () => {
+    const { order } = groupByDept([
+      { code: "ABC1234", name: "Nova", dept: "Outras" },
+      { code: "MAT1153", name: "Cálculo", dept: "Matemática" },
+      { code: "INF1010", name: "ED", dept: "Informática" },
+    ]);
+    expect(order).toEqual(["Informática", "Matemática", "Outras"]);
+  });
+});
+
+describe("filterAndSort", () => {
+  const base = { query: "", filter: "all" as const, sort: "top" as const, savedIds: [] };
+  const list = [
+    material("m1", { score: 5, title: "Resumo de pilhas" }),
+    post("p1", { score: 10, subjectCode: "MAT1153", subjectName: "Cálculo" }),
+    post("p2", { score: 1, date: "2026-10-01T00:00:00Z" }),
+  ];
+
+  it("filtra por tipo e por salvos", () => {
+    expect(filterAndSort(list, { ...base, filter: "materials" }).map((i) => i.id)).toEqual(["m1"]);
+    expect(filterAndSort(list, { ...base, filter: "posts" }).map((i) => i.id)).toEqual(["p1", "p2"]);
+    expect(filterAndSort(list, { ...base, filter: "saved", savedIds: ["p2"] }).map((i) => i.id)).toEqual(["p2"]);
+  });
+
+  it("busca por título, código e nome da matéria, sem diferenciar maiúsculas", () => {
+    expect(filterAndSort(list, { ...base, query: "PILHAS" }).map((i) => i.id)).toEqual(["m1"]);
+    expect(filterAndSort(list, { ...base, query: "mat1153" }).map((i) => i.id)).toEqual(["p1"]);
+    expect(filterAndSort(list, { ...base, query: "cálculo" }).map((i) => i.id)).toEqual(["p1"]);
+  });
+
+  it("ordena por score, por data e não altera a lista original", () => {
+    expect(filterAndSort(list, base).map((i) => i.id)).toEqual(["p1", "m1", "p2"]);
+    expect(filterAndSort(list, { ...base, sort: "new" }).map((i) => i.id).at(-1)).toBe("p2");
+    expect(list.map((i) => i.id)).toEqual(["m1", "p1", "p2"]);
+  });
+});

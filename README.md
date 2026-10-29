@@ -2,9 +2,9 @@
 
 **PUColab** é uma plataforma colaborativa pensada para estudantes da PUC compartilharem materiais de estudo, tirarem dúvidas em fóruns por disciplina e acompanharem horários de monitoria — uma espécie de "Reddit acadêmico" restrito à comunidade da universidade.
  
-Este repositório contém a **versão em Next.js + Tailwind** (pasta `puccolab/`) e o **protótipo navegável original em HTML/CSS/JS** (`PUColab.html`), ambos sem back-end.
- 
-> Projeto acadêmico / protótipo de front-end: todos os dados são mantidos localmente no navegador (`localStorage`), sem persistência real compartilhada entre usuários.
+Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta `puccolab/`) e o **protótipo navegável original em HTML/CSS/JS** (`PUColab.html`, sem back-end, mantido como referência).
+
+> Na versão Next.js os dados (materiais, fóruns, comentários, votos, salvos e arquivos) ficam no Supabase e são compartilhados entre todos os usuários.
  
 ---
 
@@ -12,6 +12,8 @@ Este repositório contém a **versão em Next.js + Tailwind** (pasta `puccolab/`
 
 - **Compartilhamento de materiais** — resumos, provas antigas, listas de exercícios, slides e anotações, associados a uma disciplina.
 - **Fórum de discussão** — posts com tags (Dúvida, Discussão, Aviso, Recurso) por disciplina.
+- **Contas de usuário** (cadastro e login por e-mail e senha, via Supabase Auth).
+- **Envio de arquivos** (PDF, imagens, DOCX, PPTX, ZIP, TXT, até 20 MB) para o Supabase Storage.
 - **Sistema de votos** (upvote/downvote) para materiais e posts.
 - **Comentários** em materiais e posts.
 - **Favoritos** — salvar itens para acessar depois.
@@ -73,7 +75,9 @@ Versão Next.js (`puccolab/`):
 
 - **Next.js 16** (App Router) + **React 19** + **TypeScript**
 - **Tailwind CSS 4**
-- **Zustand** (estado global, persistido no `localStorage`)
+- **Supabase** (Postgres com RLS, Auth e Storage) via `@supabase/ssr`
+- **Zustand** (estado global no cliente)
+- **Vitest** (testes unitários)
 - **lucide-react** (ícones)
 
 Protótipo original (`PUColab.html`):
@@ -98,8 +102,12 @@ Pré-requisito: **Node.js 20.9 ou mais recente** (`node -v` pra conferir).
 git clone https://github.com/AndreyCoosta/PUColab.git
 cd PUColab/puccolab
 npm install
+cp .env.example .env.local   # e preencha com a URL e a publishable key do seu projeto Supabase
 npm run dev
 ```
+
+Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
+`src/lib/supabase/migrations/0001_init.sql` e depois `0002_fixes.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -109,7 +117,10 @@ Outros comandos (rodar dentro de `puccolab/`):
 npm run build   # gera a versão de produção
 npm run start   # sobe a versão de produção (depois do build)
 npm run lint    # verifica o código com o ESLint
+npm test        # roda os testes unitários (Vitest)
 ```
+
+O CI (`.github/workflows/ci.yml`) roda lint, testes e build a cada push.
 
 Estrutura principal:
 
@@ -121,14 +132,15 @@ puccolab/src/
 │   │   └── [code]/        # /materias/INF1010  → página da matéria
 │   ├── material/[id]/     # /material/m1       → detalhe do material
 │   ├── post/[id]/         # /post/p1           → detalhe do fórum
+│   ├── login/             # /login             → entrar / criar conta
+│   ├── auth/confirm/      # destino do link de confirmação de e-mail
 │   ├── layout.tsx         # topbar + sidebars + modal (fontes via next/font)
 │   └── globals.css        # tema do Tailwind (cores e fontes do protótipo)
 ├── components/            # Topbar, Sidebars, ItemCard, ItemDetail, SubmitModal...
-├── lib/                   # types.ts, data.ts (dados seed), utils.ts
-└── store/                 # useStore (dados, salvos no localStorage) e useUI (busca, filtros, modal, toast)
+├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, supabase/ (clientes e migrações)
+├── store/                 # useStore (dados do Supabase) e useUI (busca, filtros, modal, toast)
+└── proxy.ts               # renova a sessão do Supabase a cada requisição
 ```
-
-Os dados continuam só no navegador (`localStorage`, chave `puccolab`). Para voltar aos dados de exemplo, apague essa chave no DevTools (Application → Local Storage).
 
 ### Protótipo HTML (`PUColab.html`)
 
@@ -140,14 +152,14 @@ npx serve .
 python3 -m http.server
 ```
 
-## ⚠️ Limitações do protótipo
+## ⚠️ Limitações atuais
 
-- Não há backend, autenticação ou banco de dados — tudo roda localmente no navegador de cada usuário.
-- O envio de arquivos é simulado: **o conteúdo do arquivo não é armazenado**, apenas o nome/metadados do material.
-- Os dados persistidos em `localStorage` são locais a cada navegador/dispositivo e não são compartilhados entre usuários.
-- Voltado para validação de conceito e testes de usabilidade, não para uso em produção.
+- O cadastro aceita qualquer e-mail; ainda não há restrição a e-mails/matrículas da PUC.
+- Todos os itens são carregados de uma vez (sem paginação) — suficiente para o volume atual.
+- Ainda não há tela para editar ou apagar posts e comentários (o banco já permite ao autor).
+- O protótipo `PUColab.html` continua sem back-end, guardando tudo no `localStorage`.
 
 ## 📌 Status
 
-Protótipo funcional para fins de estudo/validação com usuários, cobrindo o fluxo central de materiais e fóruns. As funcionalidades de identidade (login PUC), calendário de monitorias, moderação/revisão de posts, verificação por IA/antivírus e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
+Versão funcional com back-end real (Supabase), cobrindo o fluxo central de contas, materiais e fóruns. As funcionalidades de identidade institucional (login com matrícula PUC), calendário de monitorias, moderação/revisão de posts, verificação por IA/antivírus e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
 

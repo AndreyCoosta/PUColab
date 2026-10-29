@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
@@ -7,18 +8,20 @@ import { timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
 export default function CommentsSection({ item }: { item: Item }) {
-  const { authorName, addComment, setAuthor } = useStore();
+  const user = useStore((s) => s.user);
+  const addComment = useStore((s) => s.addComment);
   const showToast = useUI((s) => s.showToast);
   const [body, setBody] = useState("");
-  const [author, setAuthorInput] = useState(authorName);
+  const [sending, setSending] = useState(false);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const text = body.trim();
-    if (!text) return;
-    const name = author.trim() || "Anônimo";
-    addComment(item.id, { author: name, body: text });
-    setAuthor(name);
+    if (!text || sending) return;
+    setSending(true);
+    const res = await addComment(item.id, text);
+    setSending(false);
+    if (!res.ok) return showToast(res.error);
     setBody("");
     showToast("Comentário publicado!");
   }
@@ -29,6 +32,7 @@ export default function CommentsSection({ item }: { item: Item }) {
       <h2 className="mb-3 text-[1.02rem] font-semibold">
         {n} {n === 1 ? "comentário" : "comentários"}
       </h2>
+      {user ? (
       <form onSubmit={submit} className="mb-[18px] rounded-[10px] border border-rule bg-white p-3.5">
         <textarea
           value={body}
@@ -38,24 +42,24 @@ export default function CommentsSection({ item }: { item: Item }) {
           aria-label="Comentário"
           className="field w-full resize-y"
         />
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input
-            type="text"
-            value={author}
-            onChange={(e) => setAuthorInput(e.target.value)}
-            placeholder="Seu nome"
-            aria-label="Seu nome"
-            className="field min-w-[140px] flex-1"
-          />
-          <button type="submit" className="btn btn-primary">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[.8rem] text-stone">
+            Comentando como <strong className="text-ink">{user.displayName}</strong>
+          </span>
+          <button type="submit" disabled={sending} className="btn btn-primary">
             Comentar
           </button>
         </div>
       </form>
+      ) : (
+        <p className="mb-[18px] rounded-[10px] border border-rule bg-white p-3.5 text-[.85rem] text-stone">
+          <Link href="/login" className="font-medium text-blue-deep underline">Entre na sua conta</Link> para comentar.
+        </p>
+      )}
       <div className="flex flex-col gap-3">
         {n ? (
-          item.comments.map((c, i) => (
-            <div key={i} className="rounded-[10px] border border-rule bg-white px-3.5 py-3">
+          item.comments.map((c) => (
+            <div key={c.id} className="rounded-[10px] border border-rule bg-white px-3.5 py-3">
               <div className="mb-[5px] text-[.78rem] text-stone">
                 <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
               </div>

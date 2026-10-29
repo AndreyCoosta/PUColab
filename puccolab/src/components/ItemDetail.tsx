@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, Download, Share2 } from "lucide-react";
-import { useStore } from "@/store/useStore";
+import { Bookmark, Download, FileText, Share2 } from "lucide-react";
+import { fileUrl, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
@@ -10,23 +10,17 @@ import CommentsSection from "@/components/CommentsSection";
 import ItemCard from "@/components/ItemCard";
 import { CodeTag, EmptyState, TypeTag, VoteColumn } from "@/components/ItemParts";
 
-const SKELETON_WIDTHS = ["92%", "78%", "85%", "60%"];
-
-function DocPreview({ item }: { item: Material }) {
-  const pageCount = Math.min(item.pages || 1, 6);
+function MaterialBody({ item }: { item: Material }) {
   return (
-    <div className="relative mb-[18px] rounded-[10px] border border-rule bg-white py-[26px] pb-[22px] pl-[42px] pr-[26px] before:absolute before:bottom-3.5 before:left-7 before:top-3.5 before:w-[1.5px] before:bg-red before:opacity-55">
-      {Array.from({ length: pageCount }, (_, i) => (
-        <div key={i} className="mb-[22px] last-of-type:mb-2.5">
-          <div className="mb-2.5 font-mono text-[.7rem] uppercase tracking-[.05em] text-stone-light">Página {i + 1}</div>
-          {i === 0 ? (
-            <p className="whitespace-pre-wrap text-[.94rem] leading-[1.7]">{item.description}</p>
-          ) : (
-            SKELETON_WIDTHS.map((w) => <div key={w} className="mb-2.5 h-2.5 rounded-xs bg-[#E7E9EE]" style={{ width: w }} />)
-          )}
-        </div>
-      ))}
-      <p className="mt-1 text-[.75rem] italic text-stone-light">Pré-visualização ilustrativa deste protótipo.</p>
+    <div className="mb-[18px] rounded-[10px] border border-rule bg-white px-[22px] py-5">
+      <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.description}</p>
+      {item.fileName ? (
+        <p className="mt-4 flex items-center gap-2 border-t border-rule pt-3 text-[.85rem] text-stone">
+          <FileText size={15} className="shrink-0" /> {item.fileName}
+        </p>
+      ) : (
+        <p className="mt-4 border-t border-rule pt-3 text-[.8rem] italic text-stone-light">Este material não tem arquivo anexado.</p>
+      )}
     </div>
   );
 }
@@ -54,18 +48,14 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   }
 
   function download(m: Material) {
-    const content = `${m.title}\n${m.subjectCode} — ${m.subjectName}\nEnviado por ${m.author}\n\n${m.description}`;
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = (m.title.replace(/[^\w\- ]+/g, "").slice(0, 60) || "material") + ".txt";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if (!m.filePath) return;
+    window.open(`${fileUrl(m.filePath)}?download=${encodeURIComponent(m.fileName ?? "")}`, "_blank", "noopener");
     addDownload(m.id);
-    showToast("Download iniciado (arquivo de exemplo deste protótipo).");
+  }
+
+  async function onSave() {
+    const res = await toggleSave(id);
+    if (!res.ok) showToast(res.error);
   }
 
   return (
@@ -88,14 +78,16 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           <h1 className="mt-1.5 text-[clamp(1.3rem,3.4vw,1.85rem)] font-semibold">{item.title}</h1>
           <p className="mt-2 text-[.85rem] text-stone">
             {item.kind === "material"
-              ? `Enviado por ${item.author} · ${timeAgo(item.date)} · ${item.pages} páginas · ${item.downloads} downloads`
+              ? [`Enviado por ${item.author}`, timeAgo(item.date), item.pages ? `${item.pages} páginas` : null, `${item.downloads} downloads`]
+                  .filter(Boolean)
+                  .join(" · ")
               : `${item.author} · ${timeAgo(item.date)}`}
           </p>
         </div>
       </div>
 
       {item.kind === "material" ? (
-        <DocPreview item={item} />
+        <MaterialBody item={item} />
       ) : (
         <div className="mb-[18px] rounded-[10px] border border-rule bg-white px-[22px] py-5">
           <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.body}</p>
@@ -103,12 +95,12 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
       )}
 
       <div className="mb-[26px] flex flex-wrap gap-2">
-        {item.kind === "material" && (
+        {item.kind === "material" && item.filePath && (
           <button type="button" onClick={() => download(item)} className="btn btn-primary">
             <Download size={13} /> Baixar
           </button>
         )}
-        <button type="button" onClick={() => toggleSave(item.id)} className={`btn btn-ghost ${saved ? "is-saved" : ""}`}>
+        <button type="button" onClick={onSave} className={`btn btn-ghost ${saved ? "is-saved" : ""}`}>
           <Bookmark size={15} fill={saved ? "currentColor" : "none"} /> {saved ? "Salvo" : "Salvar"}
         </button>
         <button type="button" onClick={share} className="btn btn-ghost">

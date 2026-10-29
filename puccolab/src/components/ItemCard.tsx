@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bookmark, Download, MessageSquare } from "lucide-react";
 import { useStore } from "@/store/useStore";
+import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 import { CodeTag, TypeTag, VoteColumn } from "@/components/ItemParts";
@@ -10,6 +11,7 @@ import { CodeTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
   const saved = useStore((s) => s.savedIds.includes(item.id));
+  const showToast = useUI((s) => s.showToast);
   const isMaterial = item.kind === "material";
   const text = isMaterial ? item.description : item.body;
   const snippet = text.length > 140 ? text.slice(0, 140) + "…" : text;
@@ -49,7 +51,10 @@ export default function ItemCard({ item }: { item: Item }) {
           )}
           <button
             type="button"
-            onClick={() => toggleSave(item.id)}
+            onClick={async () => {
+              const res = await toggleSave(item.id);
+              if (!res.ok) showToast(res.error);
+            }}
             aria-label={saved ? "Remover dos salvos" : "Salvar"}
             className={`ml-auto rounded-[5px] p-[3px] hover:bg-paper ${saved ? "text-gold-deep" : "text-stone-light hover:text-stone"}`}
           >

@@ -1,7 +1,8 @@
-export type Comment = { author: string; body: string; date: string };
+export type Comment = { id: string; authorId: string; author: string; body: string; date: string };
 
 type Base = {
   id: string;
+  authorId: string;
   subjectCode: string;
   subjectName: string;
   title: string;
@@ -14,9 +15,12 @@ export type Material = Base & {
   kind: "material";
   docType: string;
   description: string;
-  pages: number;
+  pages: number | null;
   downloads: number;
+  filePath: string | null;
+  fileName: string | null;
 };
 export type Post = Base & { kind: "post"; tag: string; body: string };
 export type Item = Material | Post;
 export type Subject = { code: string; name: string; dept: string };
+export type Profile = { id: string; displayName: string };

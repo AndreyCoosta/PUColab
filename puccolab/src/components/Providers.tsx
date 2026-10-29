@@ -1,17 +1,41 @@
 "use client";
 
 import { useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 
-/** Carrega os dados salvos no localStorage depois que a página monta. */
+async function loadProfile(userId: string) {
+  const { data } = await createClient().from("profiles").select("id, display_name").eq("id", userId).single();
+  return { id: userId, displayName: data?.display_name ?? "Anônimo" };
+}
+
+/** Carrega os dados do Supabase depois que a página monta e acompanha login/logout. */
 export default function Providers() {
   const setHydrated = useUI((s) => s.setHydrated);
   const menuOpen = useUI((s) => s.menuOpen);
   const modal = useUI((s) => s.modal);
 
   useEffect(() => {
-    Promise.resolve(useStore.persist.rehydrate()).finally(setHydrated);
+    const supabase = createClient();
+    const { load, setUser } = useStore.getState();
+    let lastUserId: string | null | undefined;
+    let firstAuth: () => void;
+    const authReady = new Promise<void>((resolve) => (firstAuth = resolve));
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const userId = session?.user.id ?? null;
+      if (userId === lastUserId) return; // ignora renovações de token
+      lastUserId = userId;
+      // Fora do callback: chamar o Supabase dentro dele trava o cliente de auth.
+      setTimeout(async () => {
+        await setUser(userId ? await loadProfile(userId) : null);
+        firstAuth();
+      }, 0);
+    });
+    Promise.all([load(), authReady]).finally(setHydrated);
+
+    return () => sub.subscription.unsubscribe();
   }, [setHydrated]);
 
   // Trava a rolagem da página com o menu mobile ou um modal aberto.

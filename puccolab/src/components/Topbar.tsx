@@ -1,11 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { Menu, Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LogOut, Menu, Plus, Search } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 
 export default function Topbar() {
-  const { searchQuery, setSearch, menuOpen, setMenuOpen, openModal, resetNav } = useUI();
+  const { searchQuery, setSearch, menuOpen, setMenuOpen, openModal, resetNav, showToast, hydrated } = useUI();
+  const user = useStore((s) => s.user);
+  const router = useRouter();
+
+  function open(m: "upload" | "forum") {
+    if (user) return openModal(m);
+    showToast("Entre na sua conta para publicar.");
+    router.push("/login");
+  }
+
+  async function logout() {
+    await createClient().auth.signOut();
+    showToast("Você saiu da conta.");
+    router.push("/");
+  }
 
   return (
     <header className="sticky top-0 z-80 border-b border-rule bg-white">
@@ -38,14 +55,25 @@ export default function Topbar() {
         </div>
 
         <div className="order-3 ml-auto flex gap-2">
-          <button type="button" onClick={() => openModal("upload")} className="btn btn-primary">
+          <button type="button" onClick={() => open("upload")} className="btn btn-primary">
             <Plus size={14} strokeWidth={2.4} />
             <span className="hidden sm:inline">Enviar material</span>
           </button>
-          <button type="button" onClick={() => openModal("forum")} className="btn btn-secondary">
+          <button type="button" onClick={() => open("forum")} className="btn btn-secondary">
             <Plus size={14} strokeWidth={2.4} />
             <span className="hidden sm:inline">Criar fórum</span>
           </button>
+          {hydrated &&
+            (user ? (
+              <button type="button" onClick={logout} title={`Sair (${user.displayName})`} className="btn btn-ghost">
+                <span className="hidden max-w-[120px] truncate lg:inline">{user.displayName}</span>
+                <LogOut size={14} />
+              </button>
+            ) : (
+              <Link href="/login" className="btn btn-ghost">
+                Entrar
+              </Link>
+            ))}
         </div>
       </div>
     </header>
