@@ -4,7 +4,7 @@
   --color-paper: #f3f5f9;
   --color-ink: #161a20;
   --color-stone: #5b6472;
-  --color-stone-light: #8b93a0;
+  --color-stone-light: #687180;
   --color-rule: #e1e5ea;
   --color-blue: #163b7a;
   --color-blue-deep: #0d2a57;
@@ -22,7 +22,7 @@
   --color-purple-deep: #5b3e96;
   --color-purple-mist: #f0ebfa;
 
-  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-display: var(--font-work-sans), system-ui, sans-serif;
   --font-body: var(--font-work-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
@@ -100,7 +100,7 @@ button {
     @apply rounded border border-blue/15 bg-blue-mist px-2 py-[3px] font-mono text-[.72rem] font-medium tracking-[.01em] text-blue-deep;
   }
   .eyebrow {
-    @apply text-[.68rem] font-semibold uppercase tracking-[.06em] text-stone-light;
+    @apply text-[.8rem] font-medium text-stone;
   }
   .field {
     @apply rounded-lg border border-rule bg-white px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;

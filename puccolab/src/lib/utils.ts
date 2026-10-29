@@ -74,17 +74,12 @@ export function filterAndSort(
   return out;
 }
 
-/** Classes de cor das etiquetas (tipo de material / categoria do fórum). */
+/**
+ * Classes de cor das etiquetas (tipo de material / categoria do fórum).
+ * Neutras por padrão: cor só no que pede atenção, para não virar um arco-íris.
+ */
 const TAG_COLORS: Record<string, string> = {
-  resumo: "bg-blue-mist text-blue-deep",
-  "prova-antiga": "bg-red-mist text-red-deep",
-  "lista-de-exercicios": "bg-green-mist text-green-deep",
-  slides: "bg-purple-mist text-purple-deep",
-  anotacoes: "bg-gold-mist text-gold-deep",
-  duvida: "bg-gold-mist text-gold-deep",
-  discussao: "bg-blue-mist text-blue-deep",
   aviso: "bg-red-mist text-red-deep",
-  recurso: "bg-green-mist text-green-deep",
 };
 
 export function tagColor(label: string) {

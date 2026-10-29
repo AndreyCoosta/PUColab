@@ -11,6 +11,7 @@ const widgetTitle = "mb-2.5 font-display text-[.95rem] font-semibold";
 
 function TopSubjectsWidget() {
   const items = useStore((s) => s.items);
+  const subjects = useAllSubjects();
   const resetNav = useUI((s) => s.resetNav);
   const counts: Record<string, number> = {};
   items.forEach((i) => (counts[i.subjectCode] = (counts[i.subjectCode] ?? 0) + 1));
@@ -28,10 +29,11 @@ function TopSubjectsWidget() {
             <Link
               href={`/materias/${code}`}
               onClick={resetNav}
-              className="flex w-full items-center justify-between rounded-md px-1.5 py-[7px] hover:bg-paper"
+              className="flex w-full items-baseline gap-2.5 rounded-md px-1.5 py-[7px] hover:bg-paper"
             >
-              <span className="code-tag">{code}</span>
-              <span className="font-mono text-[.78rem] text-stone">{count}</span>
+              <span className="code-tag shrink-0">{code}</span>
+              <span className="min-w-0 flex-1 text-[.85rem] leading-snug">{subjects.find((s) => s.code === code)?.name}</span>
+              <span className="text-[.82rem] tabular-nums text-stone" aria-label={`${count} publicações`}>{count}</span>
             </Link>
           </li>
         ))}

@@ -44,8 +44,9 @@ describe("slug", () => {
 });
 
 describe("tagColor", () => {
-  it("usa a cor da etiqueta conhecida e um padrão para as outras", () => {
-    expect(tagColor("Prova Antiga")).toContain("red");
+  it("só dá cor às etiquetas que pedem atenção", () => {
+    expect(tagColor("Aviso")).toContain("red");
+    expect(tagColor("Prova Antiga")).toBe("bg-paper text-stone");
     expect(tagColor("Qualquer coisa")).toBe("bg-paper text-stone");
   });
 });

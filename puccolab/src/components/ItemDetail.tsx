@@ -75,7 +75,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
             <CodeTag code={item.subjectCode} />
             <TypeTag label={item.kind === "material" ? item.docType : item.tag} />
           </div>
-          <h1 className="mt-1.5 text-[clamp(1.3rem,3.4vw,1.85rem)] font-semibold">{item.title}</h1>
+          <h1 className="mt-1.5 text-[clamp(1.3rem,2.6vw,1.85rem)] font-semibold">{item.title}</h1>
           <p className="mt-2 text-[.85rem] text-stone">
             {item.kind === "material"
               ? [`Enviado por ${item.author}`, timeAgo(item.date), item.pages ? `${item.pages} páginas` : null, `${item.downloads} downloads`]

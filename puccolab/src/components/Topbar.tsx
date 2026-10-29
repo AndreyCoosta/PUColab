@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, Plus, Search } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Plus, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
@@ -11,8 +12,24 @@ export default function Topbar() {
   const { searchQuery, setSearch, menuOpen, setMenuOpen, openModal, resetNav, showToast, hydrated } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
+  const [publishOpen, setPublishOpen] = useState(false);
+  const publishRef = useRef<HTMLDivElement>(null);
+
+  // Fecha o menu "Publicar" (celular) ao clicar fora ou apertar Esc.
+  useEffect(() => {
+    if (!publishOpen) return;
+    const onDown = (e: PointerEvent) => !publishRef.current?.contains(e.target as Node) && setPublishOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPublishOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [publishOpen]);
 
   function open(m: "upload" | "forum") {
+    setPublishOpen(false);
     if (user) return openModal(m);
     showToast("Entre na sua conta para publicar.");
     router.push("/login");
@@ -26,7 +43,7 @@ export default function Topbar() {
 
   return (
     <header className="sticky top-0 z-80 border-b border-rule bg-white">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-5 py-3">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-4 py-3 min-[761px]:px-5">
         <button
           type="button"
           onClick={() => setMenuOpen(!menuOpen)}
@@ -55,17 +72,40 @@ export default function Topbar() {
         </div>
 
         <div className="order-3 ml-auto flex gap-2">
-          <button type="button" onClick={() => open("upload")} className="btn btn-primary">
+          <button type="button" onClick={() => open("upload")} className="btn btn-primary max-sm:hidden">
             <Plus size={14} strokeWidth={2.4} />
-            <span className="hidden sm:inline">Enviar material</span>
+            Enviar material
           </button>
-          <button type="button" onClick={() => open("forum")} className="btn btn-secondary">
+          <button type="button" onClick={() => open("forum")} className="btn btn-secondary max-sm:hidden">
             <Plus size={14} strokeWidth={2.4} />
-            <span className="hidden sm:inline">Criar fórum</span>
+            Criar fórum
           </button>
+
+          {/* No celular, um botão só: dois "+" iguais não diziam qual era qual. */}
+          <div ref={publishRef} className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => setPublishOpen(!publishOpen)}
+              aria-expanded={publishOpen}
+              aria-haspopup="menu"
+              className="btn btn-primary"
+            >
+              Publicar <ChevronDown size={14} />
+            </button>
+            {publishOpen && (
+              <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-90 w-48 rounded-lg border border-rule bg-white p-1 shadow-card">
+                <button type="button" role="menuitem" onClick={() => open("upload")} className="block w-full rounded-md px-3 py-2.5 text-left text-[.9rem] hover:bg-paper">
+                  Enviar material
+                </button>
+                <button type="button" role="menuitem" onClick={() => open("forum")} className="block w-full rounded-md px-3 py-2.5 text-left text-[.9rem] hover:bg-paper">
+                  Criar fórum
+                </button>
+              </div>
+            )}
+          </div>
           {hydrated &&
             (user ? (
-              <button type="button" onClick={logout} title={`Sair (${user.displayName})`} className="btn btn-ghost">
+              <button type="button" onClick={logout} title={`Sair (${user.displayName})`} aria-label={`Sair (${user.displayName})`} className="btn btn-ghost">
                 <span className="hidden max-w-[120px] truncate lg:inline">{user.displayName}</span>
                 <LogOut size={14} />
               </button>

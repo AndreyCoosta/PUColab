@@ -31,8 +31,8 @@ export default function SidebarLeft() {
   return (
     <>
       <aside
-        className={`flex flex-col gap-[18px] max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-white max-[760px]:p-[18px] max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-20 ${
-          menuOpen ? "max-[760px]:left-0" : "max-[760px]:-left-[300px]"
+        className={`flex flex-col gap-[18px] max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-white max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-20 ${
+          menuOpen ? "max-[760px]:left-0 max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)]" : "max-[760px]:-left-[300px]"
         }`}
       >
         <nav className="flex flex-col gap-0.5">
@@ -50,7 +50,7 @@ export default function SidebarLeft() {
         <div>
           {order.map((d) => (
             <div key={d} className="mb-1.5">
-              <div className="px-2.5 pb-1 pt-2.5 text-[.72rem] font-semibold uppercase tracking-[.06em] text-stone-light">{d}</div>
+              <div className="px-2.5 pb-1 pt-3 text-[.8rem] font-semibold text-stone">{d}</div>
               {depts[d].map((s) => {
                 const active = activeCode === s.code;
                 return (
@@ -59,9 +59,10 @@ export default function SidebarLeft() {
                     href={`/materias/${s.code}`}
                     onClick={resetNav}
                     title={s.name}
-                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-white"}`}
+                    className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-white"}`}
                   >
-                    <span className={`font-mono text-[.8rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}>{s.code}</span>
+                    <span className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}>{s.code}</span>
+                    <span className={`text-[.85rem] leading-snug ${active ? "text-blue-deep" : "text-ink"}`}>{s.name}</span>
                   </Link>
                 );
               })}
