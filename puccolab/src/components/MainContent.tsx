@@ -17,6 +17,8 @@ export default function MainContent({ children }: { children: React.ReactNode })
   const searching = useUI((s) => s.searchQuery.trim() !== "");
   const toast = useUI((s) => s.toast);
   const pathname = usePathname();
+  // O login não depende dos dados: abre mesmo se o carregamento falhar.
+  const standalone = pathname === "/login";
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -24,7 +26,9 @@ export default function MainContent({ children }: { children: React.ReactNode })
 
   return (
     <main className="min-w-0">
-      {!hydrated ? (
+      {standalone ? (
+        children
+      ) : !hydrated ? (
         <p className="py-10 text-center text-[.9rem] text-stone-light">Carregando…</p>
       ) : loadError ? (
         <p className="py-10 text-center text-[.9rem] text-red-deep">{loadError}</p>

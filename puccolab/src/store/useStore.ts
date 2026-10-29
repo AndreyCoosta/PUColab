@@ -33,9 +33,11 @@ type ItemRow = {
   comments: CommentRow[];
 };
 
-const COMMENT_COLS = "id, author_id, body, created_at, profiles(display_name)";
+// O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
+// e sem a dica o PostgREST responde 300 (relação ambígua).
+const COMMENT_COLS = "id, author_id, body, created_at, profiles!comments_author_id_fkey(display_name)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, subjects(name), profiles(display_name), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return { id: c.id, authorId: c.author_id, author: c.profiles?.display_name ?? "Anônimo", body: c.body, date: c.created_at };
