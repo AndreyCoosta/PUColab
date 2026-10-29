@@ -32,11 +32,18 @@ export default function Topbar() {
           <Menu size={20} />
         </button>
 
-        <Link href="/" onClick={resetNav} aria-label="Ir para o início" className="flex items-center gap-[9px] py-0.5">
+        <Link
+          href="/"
+          onClick={resetNav}
+          aria-label="Ir para o início"
+          className="flex items-center gap-[9px] py-0.5"
+        >
           <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[7px] bg-blue font-mono text-[.8rem] font-semibold text-white">
-            PL
+            PUC
           </span>
-          <span className="font-display text-[1.2rem] font-bold tracking-[-.01em] text-blue-deep">PUColab</span>
+          <span className="font-display text-[1.2rem] font-bold tracking-[-.01em] text-blue-deep">
+            PUColab
+          </span>
         </Link>
 
         <SearchBox />
@@ -49,8 +56,16 @@ export default function Topbar() {
           <ThemeToggle />
           {hydrated &&
             (user ? (
-              <button type="button" onClick={logout} title={`Sair (${user.displayName})`} aria-label={`Sair (${user.displayName})`} className="btn btn-ghost">
-                <span className="hidden max-w-[120px] truncate lg:inline">{user.displayName}</span>
+              <button
+                type="button"
+                onClick={logout}
+                title={`Sair (${user.displayName})`}
+                aria-label={`Sair (${user.displayName})`}
+                className="btn btn-ghost"
+              >
+                <span className="hidden max-w-[120px] truncate lg:inline">
+                  {user.displayName}
+                </span>
                 <LogOut size={14} />
               </button>
             ) : (

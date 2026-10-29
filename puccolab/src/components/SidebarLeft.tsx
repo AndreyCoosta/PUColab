@@ -10,7 +10,8 @@ import { groupByDept } from "@/lib/utils";
 
 const sideLink =
   "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-surface [&_svg]:shrink-0";
-const sideActive = "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
+const sideActive =
+  "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 
 const COLLAPSED_KEY = "puccolab-depts-fechados";
 
@@ -25,7 +26,9 @@ function useCollapsedDepts() {
     }
   });
   function toggle(dept: string) {
-    const next = collapsed.includes(dept) ? collapsed.filter((d) => d !== dept) : [...collapsed, dept];
+    const next = collapsed.includes(dept)
+      ? collapsed.filter((d) => d !== dept)
+      : [...collapsed, dept];
     setCollapsed(next);
     try {
       localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
@@ -59,17 +62,31 @@ export default function SidebarLeft() {
     <>
       <aside
         className={`flex flex-col gap-[18px] max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-surface max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-20 ${
-          menuOpen ? "max-[760px]:left-0 max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)]" : "max-[760px]:-left-[300px]"
+          menuOpen
+            ? "max-[760px]:left-0 max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)]"
+            : "max-[760px]:-left-[300px]"
         }`}
       >
         <nav className="flex flex-col gap-0.5">
-          <Link href="/" onClick={resetNav} className={`${sideLink} ${pathname === "/" && feedFilter !== "saved" ? sideActive : "[&_svg]:text-stone"}`}>
+          <Link
+            href="/"
+            onClick={resetNav}
+            className={`${sideLink} ${pathname === "/" && feedFilter !== "saved" ? sideActive : "[&_svg]:text-stone"}`}
+          >
             <Home size={15} /> Início
           </Link>
-          <Link href="/materias" onClick={resetNav} className={`${sideLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}>
+          <Link
+            href="/materias"
+            onClick={resetNav}
+            className={`${sideLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}
+          >
             <BookOpen size={15} /> Todas as matérias
           </Link>
-          <button type="button" onClick={showSaved} className={`${sideLink} ${feedFilter === "saved" ? sideActive : "[&_svg]:text-stone"}`}>
+          <button
+            type="button"
+            onClick={showSaved}
+            className={`${sideLink} ${feedFilter === "saved" ? sideActive : "[&_svg]:text-stone"}`}
+          >
             <Bookmark size={15} /> Salvos
           </button>
         </nav>
@@ -89,9 +106,12 @@ export default function SidebarLeft() {
                 >
                   <span>
                     {d}
-                    {!isOpen && <span className="ml-1.5 font-normal tabular-nums">({depts[d].length})</span>}
+                    {!isOpen}
                   </span>
-                  <ChevronDown size={15} className={`transition-transform ${isOpen ? "" : "-rotate-90"}`} />
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform ${isOpen ? "" : "-rotate-90"}`}
+                  />
                 </button>
                 <div id={listId} hidden={!isOpen}>
                   {depts[d].map((s) => {
@@ -104,8 +124,16 @@ export default function SidebarLeft() {
                         title={s.name}
                         className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-surface"}`}
                       >
-                        <span className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}>{s.code}</span>
-                        <span className={`text-[.85rem] leading-snug ${active ? "text-blue-deep" : "text-ink"}`}>{s.name}</span>
+                        <span
+                          className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}
+                        >
+                          {s.code}
+                        </span>
+                        <span
+                          className={`text-[.85rem] leading-snug ${active ? "text-blue-deep" : "text-ink"}`}
+                        >
+                          {s.name}
+                        </span>
                       </Link>
                     );
                   })}
@@ -116,7 +144,9 @@ export default function SidebarLeft() {
         </div>
 
         <div className="rounded-[10px] border border-rule bg-surface px-3.5 py-3 text-[.78rem] text-stone">
-          <strong className="text-ink">PUColab</strong> é um mural de materiais e fóruns entre estudantes. Entre com sua conta para publicar, votar e comentar.
+          <strong className="text-ink">PUColab</strong> é um mural de materiais
+          e fóruns entre estudantes. Entre com sua conta para publicar, votar e
+          comentar.
         </div>
       </aside>
 
