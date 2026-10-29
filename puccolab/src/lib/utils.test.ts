@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { filterAndSort, groupByDept, slug, tagColor, timeAgo } from "@/lib/utils";
+import { filterAndSort, groupByDept, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 
 const NOW = new Date("2026-10-29T12:00:00Z");
@@ -35,6 +35,25 @@ function material(id: string, over: Partial<Item> = {}): Item {
     ...over,
   } as Item;
 }
+
+describe("safeNext", () => {
+  it("aceita caminhos do próprio site", () => {
+    expect(safeNext("/publicar")).toBe("/publicar");
+    expect(safeNext("/post/abc?x=1#c")).toBe("/post/abc?x=1#c");
+  });
+
+  it("bloqueia redirecionamento para outro site", () => {
+    for (const evil of ["//evil.com", "/\\evil.com", "/\\/evil.com", "https://evil.com", "evil.com", "/%5C%5Cevil.com/x"]) {
+      expect(new URL(safeNext(evil), "https://puccolab.app").origin).toBe("https://puccolab.app");
+    }
+  });
+
+  it("cai na página inicial sem destino", () => {
+    expect(safeNext(null)).toBe("/");
+    expect(safeNext(undefined)).toBe("/");
+    expect(safeNext("")).toBe("/");
+  });
+});
 
 describe("slug", () => {
   it("remove acentos e troca espaços por hífen", () => {

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
+import { fileType } from "@/lib/files";
 import type { Comment, Item, Profile, Subject } from "@/lib/types";
 
 export const MATERIALS_BUCKET = "materials";
@@ -192,10 +193,13 @@ export const useStore = create<State>()((set, get) => ({
 
     let filePath: string | null = null;
     if (kind === "material" && file) {
-      const safeName = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_").slice(-80);
+      const contentType = fileType(file.name);
+      if (!contentType) return { ok: false, error: "Tipo de arquivo não aceito. Envie PDF, imagem, TXT, ZIP, DOCX ou PPTX." };
+      // Sem acentos (o NFD separa a letra do acento, e o acento é removido) e sem caracteres especiais.
+      const safeName = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-80);
       filePath = `${user.id}/${Date.now()}-${safeName}`;
-      const up = await supabase.storage.from(MATERIALS_BUCKET).upload(filePath, file, { contentType: file.type });
-      if (up.error) return { ok: false, error: `Falha ao enviar o arquivo: ${up.error.message}` };
+      const up = await supabase.storage.from(MATERIALS_BUCKET).upload(filePath, file, { contentType });
+      if (up.error) return { ok: false, error: "Falha ao enviar o arquivo. Tente de novo." };
     }
 
     const { data, error } = await supabase

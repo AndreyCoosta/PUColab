@@ -22,12 +22,15 @@ const SORTS: [FeedSort, string][] = [
 /** Lista com abas (Tudo/Materiais/Fóruns/Salvos) e ordenação — o renderItemsView do protótipo. */
 export default function ItemsView({ title, subtitle, items }: { title?: string; subtitle?: string; items: Item[] }) {
   const savedIds = useStore((s) => s.savedIds);
+  const user = useStore((s) => s.user);
   const { searchQuery, feedFilter, feedSort, setFilter, setSort } = useUI();
   const list = filterAndSort(items, { query: searchQuery, filter: feedFilter, sort: feedSort, savedIds });
 
   let empty = { title: "Nada por aqui ainda.", sub: "Seja a primeira pessoa a enviar um material ou abrir um fórum nessa matéria." };
   if (searchQuery.trim()) {
     empty = { title: `Nada encontrado para "${searchQuery}".`, sub: "Tente outro termo ou outro código de matéria — ou seja a primeira pessoa a postar sobre isso." };
+  } else if (feedFilter === "saved" && !user) {
+    empty = { title: "Entre na sua conta para ver seus salvos.", sub: "Os itens salvos ficam guardados na sua conta, em qualquer aparelho." };
   } else if (feedFilter === "saved") {
     empty = { title: "Você ainda não salvou nada.", sub: "Toque no marcador de um material ou fórum pra guardar aqui." };
   }

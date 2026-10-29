@@ -37,6 +37,21 @@ export function groupByDept(list: Subject[]) {
   return { depts, order };
 }
 
+/**
+ * Destino seguro para redirecionar depois do login: só caminhos deste site.
+ * Resolve o caminho numa origem fictícia e confere que ela não mudou, o que barra
+ * "//site.com" e "/\site.com" (o navegador trata a barra invertida como barra).
+ */
+export function safeNext(next: string | null | undefined) {
+  if (!next?.startsWith("/")) return "/";
+  try {
+    const url = new URL(next, "http://x");
+    return url.origin === "http://x" ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
 export function itemHref(item: Item) {
   return `/${item.kind}/${item.id}`;
 }

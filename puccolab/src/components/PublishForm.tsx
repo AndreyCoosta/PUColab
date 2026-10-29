@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { fileType, FILE_TYPES } from "@/lib/files";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
@@ -57,6 +58,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     }
     if (subject === OTHER && !CODE_RE.test(code)) {
       setError("Código da matéria no formato ABC1234 (3 letras e 4 números).");
+      return;
+    }
+    if (file && !fileType(file.name)) {
+      setError("Tipo de arquivo não aceito. Envie PDF, imagem, TXT, ZIP, DOCX ou PPTX.");
       return;
     }
     if (file && file.size > MAX_FILE_MB * 1024 * 1024) {
@@ -171,7 +176,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
           Arquivo (opcional)
           <input
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.zip,.docx,.pptx"
+            accept={Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(",")}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="field"
           />
