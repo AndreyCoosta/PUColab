@@ -29,6 +29,9 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  // Trava contra envio duplo. O estado `sending` só muda na próxima renderização, então
+  // dois cliques seguidos passariam os dois; a ref vale na hora.
+  const sendingRef = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => titleRef.current?.focus(), []);
@@ -37,7 +40,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (sending) return;
+    if (sendingRef.current) return;
     let code: string;
     let name: string;
     if (subject === OTHER) {
@@ -69,15 +72,17 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       return;
     }
 
+    sendingRef.current = true;
     setSending(true);
     setError("");
+    const fail = (message: string) => {
+      sendingRef.current = false;
+      setSending(false);
+      setError(message);
+    };
     if (subject === OTHER) {
       const res = await ensureSubject(code, name);
-      if (!res.ok) {
-        setSending(false);
-        setError(res.error);
-        return;
-      }
+      if (!res.ok) return fail(res.error);
     }
     const res = await addItem({
       kind: isUpload ? "material" : "post",
@@ -87,13 +92,11 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       category,
       file: isUpload ? file : null,
     });
-    setSending(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
+    if (!res.ok) return fail(res.error);
     const id = res.id;
 
+    // Sucesso: a trava fica ligada até sair da página. Liberar aqui reativava o botão
+    // enquanto a página do post carregava, e cada clique criava outro post.
     resetNav();
     showToast(isUpload ? "Material enviado!" : "Fórum publicado!");
     router.push(isUpload ? `/material/${id}` : `/post/${id}`);
