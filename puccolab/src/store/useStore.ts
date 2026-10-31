@@ -191,6 +191,7 @@ export const useStore = create<State>()((set, get) => ({
     if (!user) return { ok: false, error: NEED_LOGIN };
     const supabase = createClient();
 
+    if (kind === "material" && !file) return { ok: false, error: "Anexe o arquivo do material." };
     let filePath: string | null = null;
     if (kind === "material" && file) {
       const contentType = fileType(file.name);

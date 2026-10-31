@@ -67,6 +67,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       setError("Código da matéria no formato ABC1234 (3 letras e 4 números).");
       return;
     }
+    if (isUpload && !file) {
+      setError("Anexe o arquivo do material.");
+      return;
+    }
     if (file && !fileType(file.name)) {
       setError("Tipo de arquivo não aceito. Envie PDF, imagem, TXT, ZIP, DOCX ou PPTX.");
       return;
@@ -183,14 +187,16 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
 
       {isUpload && (
         <label className={label}>
-          Arquivo (opcional)
+          Arquivo
           <input
             type="file"
+            required
+            aria-describedby="arquivo-regras"
             accept={Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(",")}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="field"
           />
-          <span className="mt-0.5 text-[.74rem] font-normal text-stone-light">
+          <span id="arquivo-regras" className="mt-0.5 text-[.74rem] font-normal text-stone-light">
             PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB.
           </span>
         </label>
