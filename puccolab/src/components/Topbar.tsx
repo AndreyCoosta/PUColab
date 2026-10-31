@@ -10,7 +10,7 @@ import SearchBox from "@/components/SearchBox";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Topbar() {
-  const { menuOpen, setMenuOpen, resetNav, showToast, hydrated } = useUI();
+  const { menuOpen, setMenuOpen, resetNav, showToast, hydrated, openPublish } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
 
@@ -49,10 +49,10 @@ export default function Topbar() {
         <SearchBox />
 
         <div className="order-3 ml-auto flex gap-1.5 sm:gap-2">
-          <Link href="/publicar" onClick={resetNav} className="btn btn-primary">
+          <button type="button" onClick={() => openPublish()} aria-haspopup="dialog" className="btn btn-primary">
             <Plus size={14} strokeWidth={2.4} />
             Publicar
-          </Link>
+          </button>
           <ThemeToggle />
           {hydrated &&
             (user ? (

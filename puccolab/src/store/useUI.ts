@@ -3,6 +3,9 @@
 import { create } from "zustand";
 import type { FeedFilter, FeedSort } from "@/lib/utils";
 
+/** Etapa do overlay de publicação: escolher o tipo ou preencher o formulário. */
+export type PublishStep = "choose" | "material" | "forum";
+
 type UIState = {
   hydrated: boolean;
   /** Texto na caixa de busca, enquanto a pessoa digita. */
@@ -13,6 +16,16 @@ type UIState = {
   feedSort: FeedSort;
   menuOpen: boolean;
   toast: string | null;
+  /** Overlay de publicação aberto (e em qual etapa), ou null. */
+  publish: PublishStep | null;
+  /** Formulário enviando: o overlay não fecha no meio do envio. */
+  publishBusy: boolean;
+  /** Formulário com algo digitado: pergunta antes de descartar ao fechar. */
+  publishDirty: boolean;
+  openPublish: (step?: PublishStep) => void;
+  closePublish: () => void;
+  setPublishBusy: (busy: boolean) => void;
+  setPublishDirty: (dirty: boolean) => void;
   setHydrated: () => void;
   setSearchText: (q: string) => void;
   setSearch: (q: string) => void;
@@ -35,6 +48,13 @@ export const useUI = create<UIState>()((set) => ({
   feedSort: "hot",
   menuOpen: false,
   toast: null,
+  publish: null,
+  publishBusy: false,
+  publishDirty: false,
+  openPublish: (step = "choose") => set({ publish: step, publishDirty: false, menuOpen: false }),
+  closePublish: () => set({ publish: null, publishBusy: false, publishDirty: false }),
+  setPublishBusy: (publishBusy) => set({ publishBusy }),
+  setPublishDirty: (publishDirty) => set({ publishDirty }),
   setHydrated: () => set({ hydrated: true }),
   setSearchText: (searchText) => set({ searchText }),
   setSearch: (searchQuery) => set({ searchQuery, searchText: searchQuery }),

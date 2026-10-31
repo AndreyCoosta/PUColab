@@ -12,12 +12,12 @@ const OTHER = "__other__";
 const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
 const MAX_FILE_MB = 20;
 
-/** Formulário de "Enviar material" / "Criar fórum", usado nas páginas /publicar/[tipo]. */
+/** Formulário de "Enviar material" / "Criar fórum", dentro do overlay de publicação. */
 export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const router = useRouter();
   const subjects = useAllSubjects();
   const { addItem, ensureSubject } = useStore();
-  const { showToast, resetNav } = useUI();
+  const { showToast, resetNav, closePublish, setPublishBusy, setPublishDirty } = useUI();
   const isUpload = kind === "material";
 
   const [title, setTitle] = useState("");
@@ -35,6 +35,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => titleRef.current?.focus(), []);
+
+  // Avisa o overlay se há rascunho, para perguntar antes de descartar.
+  const dirty = Boolean(title.trim() || text.trim() || file || newCode.trim() || newName.trim());
+  useEffect(() => setPublishDirty(dirty), [dirty, setPublishDirty]);
 
   const { depts, order } = groupByDept(subjects);
 
@@ -74,10 +78,12 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
 
     sendingRef.current = true;
     setSending(true);
+    setPublishBusy(true);
     setError("");
     const fail = (message: string) => {
       sendingRef.current = false;
       setSending(false);
+      setPublishBusy(false);
       setError(message);
     };
     if (subject === OTHER) {
@@ -95,8 +101,9 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     if (!res.ok) return fail(res.error);
     const id = res.id;
 
-    // Sucesso: a trava fica ligada até sair da página. Liberar aqui reativava o botão
-    // enquanto a página do post carregava, e cada clique criava outro post.
+    // Sucesso: a trava não é liberada (liberar reativava o botão e cada clique criava
+    // outro post); o overlay fecha e a página do post abre.
+    closePublish();
     resetNav();
     showToast(isUpload ? "Material enviado!" : "Fórum publicado!");
     router.push(isUpload ? `/material/${id}` : `/post/${id}`);

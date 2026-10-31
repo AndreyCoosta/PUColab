@@ -24,7 +24,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Feedback visual** com toasts e modais para as ações principais.
 - **Layout responsivo** (menu lateral vira drawer no mobile).
 - **Tema claro e escuro** — segue o sistema por padrão; o botão no topo alterna e a escolha fica salva no navegador.
-- **Tela de publicação** (`/publicar`) — a pessoa escolhe entre enviar material ou criar fórum e vai para o formulário.
+- **Publicação em overlay** — o botão Publicar abre, sobre a página atual, a escolha entre enviar material ou criar fórum, e depois o formulário.
 
 ## 🧭 Visão completa do produto (conceito)
  
@@ -134,8 +134,6 @@ puccolab/src/
 │   │   └── [code]/        # /materias/INF1010  → página da matéria
 │   ├── material/[id]/     # /material/m1       → detalhe do material
 │   ├── post/[id]/         # /post/p1           → detalhe do fórum
-│   ├── publicar/          # /publicar          → escolher entre material e fórum
-│   │   └── [tipo]/        # /publicar/material ou /publicar/forum → formulário
 │   ├── login/             # /login             → entrar / criar conta
 │   ├── auth/confirm/      # destino do link de confirmação de e-mail
 │   ├── layout.tsx         # topbar + sidebars + tema salvo (fontes via next/font)

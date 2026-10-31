@@ -6,6 +6,7 @@ import SidebarLeft from "@/components/SidebarLeft";
 import SidebarRight from "@/components/SidebarRight";
 import MainContent from "@/components/MainContent";
 import Providers from "@/components/Providers";
+import PublishDialog from "@/components/PublishDialog";
 import { THEME_KEY } from "@/lib/theme";
 
 const body = Work_Sans({ subsets: ["latin"], variable: "--font-work-sans" });
@@ -48,6 +49,7 @@ export default function RootLayout({
           <MainContent>{children}</MainContent>
           <SidebarRight />
         </div>
+        <PublishDialog />
       </body>
     </html>
   );
