@@ -113,7 +113,10 @@ export default function PublishDialog() {
         aria-labelledby="publish-title"
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="w-full max-w-[520px] rounded-[14px] border border-rule bg-surface px-[22px] pb-6 pt-5 shadow-card outline-none"
+        className={`w-full rounded-[14px] border border-rule bg-surface shadow-card outline-none ${
+          // a escolha do tipo é maior que o formulário
+          option ? "max-w-[520px] px-[22px] pb-6 pt-5" : "max-w-[640px] px-7 pb-8 pt-6"
+        }`}
       >
         <div className="mb-4 flex items-start gap-2">
           {option && (
@@ -128,7 +131,7 @@ export default function PublishDialog() {
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h2 id="publish-title" className="text-[1.2rem] font-semibold">
+            <h2 id="publish-title" className={`font-semibold ${option ? "text-[1.2rem]" : "text-[1.4rem]"}`}>
               {title}
             </h2>
             {option && <p className="mt-0.5 text-[.88rem] text-stone">{option.text}</p>}
@@ -155,20 +158,20 @@ export default function PublishDialog() {
           // key: formulário limpo ao trocar de tipo
           <PublishForm key={option.kind} kind={option.kind} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="mt-2 grid gap-4 sm:grid-cols-2">
             {OPTIONS.map((o) => (
               <button
                 key={o.kind}
                 type="button"
                 onClick={() => openPublish(o.kind)}
-                className="group flex flex-col rounded-[10px] border border-rule bg-surface px-4 py-4 text-left hover:border-blue focus-visible:border-blue"
+                className="group flex flex-col rounded-[10px] border border-rule bg-surface min-h-[170px] px-5 py-5 text-left hover:border-blue focus-visible:border-blue"
               >
-                <span className="flex items-center justify-between text-[1.05rem] font-semibold group-hover:text-blue-deep">
+                <span className="flex items-center justify-between text-[1.15rem] font-semibold group-hover:text-blue-deep">
                   {o.title}
                   <ArrowRight size={17} className="text-stone transition-transform group-hover:translate-x-0.5 group-hover:text-blue-deep" />
                 </span>
-                <span className="mt-1.5 text-[.9rem]">{o.text}</span>
-                <span className="mt-2 text-[.82rem] text-stone">{o.examples}</span>
+                <span className="mt-2 text-[.95rem]">{o.text}</span>
+                <span className="mt-2.5 text-[.86rem] text-stone">{o.examples}</span>
               </button>
             ))}
           </div>
