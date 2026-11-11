@@ -146,7 +146,7 @@ button {
 /* Peças reutilizadas do protótipo (botões, etiquetas e campos). */
 @layer components {
   .btn {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border-[1.5px] border-transparent px-[11px] py-[9px] text-[.88rem] font-medium sm:px-3.5;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-transparent px-[11px] py-[9px] text-[.88rem] font-medium sm:px-3.5;
   }
   .btn-primary {
     @apply bg-blue text-white hover:bg-blue/90;
@@ -161,12 +161,12 @@ button {
     @apply border-gold bg-gold text-white hover:bg-gold;
   }
   .code-tag {
-    @apply rounded border border-blue/15 bg-blue-mist px-2 py-[3px] font-mono text-[.72rem] font-medium tracking-[.01em] text-blue-deep;
+    @apply rounded-md border border-blue/15 bg-blue-mist px-2 py-[3px] font-mono text-[.72rem] font-medium tracking-[.01em] text-blue-deep;
   }
   .eyebrow {
     @apply text-[.8rem] font-medium text-stone;
   }
   .field {
-    @apply rounded-lg border border-rule bg-surface px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
+    @apply rounded-[10px] border border-rule bg-surface px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
   }
 }

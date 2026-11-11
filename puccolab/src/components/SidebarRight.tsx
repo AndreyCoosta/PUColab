@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { MessageSquare, Search, Upload } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
+import Calendar from "@/components/Calendar";
 
-const widget = "rounded-[10px] border border-rule bg-surface p-4";
+const widget = "rounded-xl border border-rule bg-surface p-4";
 const widgetTitle = "mb-2.5 font-display text-[.95rem] font-semibold";
 
 function TopSubjectsWidget() {
@@ -29,7 +30,7 @@ function TopSubjectsWidget() {
             <Link
               href={`/materias/${code}`}
               onClick={resetNav}
-              className="flex w-full items-baseline gap-2.5 rounded-md px-1.5 py-[7px] hover:bg-paper"
+              className="flex w-full items-baseline gap-2.5 rounded-[10px] px-1.5 py-[7px] hover:bg-paper"
             >
               <span className="code-tag shrink-0">{code}</span>
               <span className="min-w-0 flex-1 text-[.85rem] leading-snug">{subjects.find((s) => s.code === code)?.name}</span>
@@ -54,6 +55,7 @@ function HowItWorksWidget() {
   );
 }
 
+/** Sem fundo nem borda de coluna: só as caixas, encostadas à direita. */
 export default function SidebarRight() {
   const pathname = usePathname();
   const searchQuery = useUI((s) => s.searchQuery);
@@ -64,25 +66,18 @@ export default function SidebarRight() {
   const subject = code ? subjects.find((s) => s.code === code) : undefined;
 
   return (
-    <aside className="sticky top-20 hidden flex-col gap-4 min-[1081px]:flex">
-      {onSubject ? (
-        <>
-          {subject && (
-            <div className={widget}>
-              <h3 className={widgetTitle}>Sobre</h3>
-              <p className="font-mono text-[1.1rem] font-semibold text-blue-deep">{subject.code}</p>
-              <p>{subject.name}</p>
-              <p className="mt-1 text-[.82rem] text-stone">{subject.dept}</p>
-            </div>
-          )}
-          <TopSubjectsWidget />
-        </>
-      ) : (
-        <>
-          <TopSubjectsWidget />
-          <HowItWorksWidget />
-        </>
+    <aside className="sticky top-16 hidden max-h-[calc(100vh-4rem)] flex-col gap-4 overflow-y-auto py-6 pr-5 min-[1081px]:flex">
+      <Calendar />
+      {onSubject && subject && (
+        <div className={widget}>
+          <h3 className={widgetTitle}>Sobre</h3>
+          <p className="font-mono text-[1.1rem] font-semibold text-blue-deep">{subject.code}</p>
+          <p>{subject.name}</p>
+          <p className="mt-1 text-[.82rem] text-stone">{subject.dept}</p>
+        </div>
       )}
+      <TopSubjectsWidget />
+      <HowItWorksWidget />
     </aside>
   );
 }

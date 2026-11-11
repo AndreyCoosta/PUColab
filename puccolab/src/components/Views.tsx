@@ -42,7 +42,7 @@ export function SubjectsDirectory() {
                 key={s.code}
                 href={`/materias/${s.code}`}
                 onClick={resetNav}
-                className="flex flex-col gap-[3px] rounded-[10px] border border-rule bg-surface p-3.5 text-left hover:shadow-card"
+                className="flex flex-col gap-[3px] rounded-xl border border-rule bg-surface p-3.5 text-left hover:shadow-card"
               >
                 <span className="eyebrow">{d}</span>
                 <span className="mt-0.5 font-mono text-[1.05rem] font-semibold text-blue-deep">{s.code}</span>
@@ -68,7 +68,7 @@ export function SubjectView({ code }: { code: string }) {
   const list = items.filter((i) => i.subjectCode === code);
   return (
     <>
-      <div className="mb-1.5 rounded-[10px] border border-rule bg-surface px-[22px] py-5">
+      <div className="mb-1.5 rounded-xl border border-rule bg-surface px-[22px] py-5">
         <span className="eyebrow">{subject.dept}</span>
         <h1 className="mt-1 font-mono text-[1.9rem] font-normal tracking-[-.01em] text-blue-deep">{subject.code}</h1>
         <p className="mt-1">{subject.name}</p>

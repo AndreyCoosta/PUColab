@@ -9,7 +9,7 @@ import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
 
 const sideLink =
-  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-surface [&_svg]:shrink-0";
+  "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0";
 const sideActive =
   "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 
@@ -43,10 +43,14 @@ export default function SidebarLeft() {
   const pathname = usePathname();
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav } = useUI();
+  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav, sidebarCollapsed } = useUI();
   // TODO: mostrar só as disciplinas do curso do usuário quando o perfil tiver o curso.
   const { depts, order } = groupByDept(subjects);
   const { collapsed, toggle } = useCollapsedDepts();
+
+  // Minimizado = só ícones, e só no desktop; no celular o menu é sempre a gaveta completa.
+  const hideRail = sidebarCollapsed ? "min-[761px]:hidden" : "";
+  const railLink = sidebarCollapsed ? "min-[761px]:justify-center min-[761px]:px-0" : "";
 
   const activeCode = pathname.startsWith("/materias/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
@@ -61,7 +65,9 @@ export default function SidebarLeft() {
   return (
     <>
       <aside
-        className={`flex flex-col gap-[18px] max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-surface max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-20 ${
+        className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-surface max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-surface ${
+          sidebarCollapsed ? "min-[761px]:p-2" : "min-[761px]:p-3"
+        } ${
           menuOpen
             ? "max-[760px]:left-0 max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)]"
             : "max-[760px]:-left-[300px]"
@@ -71,43 +77,46 @@ export default function SidebarLeft() {
           <Link
             href="/"
             onClick={resetNav}
-            className={`${sideLink} ${pathname === "/" && feedFilter !== "saved" ? sideActive : "[&_svg]:text-stone"}`}
+            title="Início"
+            aria-label="Início"
+            className={`${sideLink} ${railLink} ${pathname === "/" && feedFilter !== "saved" ? sideActive : "[&_svg]:text-stone"}`}
           >
-            <Home size={15} /> Início
+            <Home size={15} /> <span className={hideRail}>Início</span>
           </Link>
           <Link
             href="/materias"
             onClick={resetNav}
-            className={`${sideLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}
+            title="Todas as matérias"
+            aria-label="Todas as matérias"
+            className={`${sideLink} ${railLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}
           >
-            <BookOpen size={15} /> Todas as matérias
+            <BookOpen size={15} /> <span className={hideRail}>Todas as matérias</span>
           </Link>
           <button
             type="button"
             onClick={showSaved}
-            className={`${sideLink} ${feedFilter === "saved" ? sideActive : "[&_svg]:text-stone"}`}
+            title="Salvos"
+            aria-label="Salvos"
+            className={`${sideLink} ${railLink} ${feedFilter === "saved" ? sideActive : "[&_svg]:text-stone"}`}
           >
-            <Bookmark size={15} /> Salvos
+            <Bookmark size={15} /> <span className={hideRail}>Salvos</span>
           </button>
         </nav>
 
-        <div>
+        <div className={`divide-y divide-rule border-t border-rule ${hideRail}`}>
           {order.map((d) => {
             const isOpen = !collapsed.includes(d);
             const listId = `depto-${d.replace(/\W+/g, "-")}`;
             return (
-              <div key={d} className="mb-1.5">
+              <div key={d} className="py-1.5">
                 <button
                   type="button"
                   onClick={() => toggle(d)}
                   aria-expanded={isOpen}
                   aria-controls={listId}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 pb-1 pt-3 text-left text-[.8rem] font-semibold text-stone hover:text-ink"
+                  className="flex w-full items-center justify-between rounded-[10px] px-2.5 pb-1 pt-2 text-left text-[.8rem] font-semibold text-stone hover:text-ink"
                 >
-                  <span>
-                    {d}
-                    {!isOpen}
-                  </span>
+                  <span>{d}</span>
                   <ChevronDown
                     size={15}
                     className={`transition-transform ${isOpen ? "" : "-rotate-90"}`}
@@ -122,7 +131,7 @@ export default function SidebarLeft() {
                         href={`/materias/${s.code}`}
                         onClick={resetNav}
                         title={s.name}
-                        className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-surface"}`}
+                        className={`flex w-full items-baseline gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-paper"}`}
                       >
                         <span
                           className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}
@@ -143,7 +152,7 @@ export default function SidebarLeft() {
           })}
         </div>
 
-        <div className="rounded-[10px] border border-rule bg-surface px-3.5 py-3 text-[.78rem] text-stone">
+        <div className={`mt-auto border-t border-rule px-2.5 pt-3 text-[.78rem] text-stone ${hideRail}`}>
           <strong className="text-ink">PUColab</strong> é um mural de materiais
           e fóruns entre estudantes. Entre com sua conta para publicar, votar e
           comentar.
