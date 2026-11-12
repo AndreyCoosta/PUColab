@@ -12,6 +12,7 @@ import { useUI } from "@/store/useUI";
 import SearchBox from "@/components/SearchBox";
 import ThemeToggle from "@/components/ThemeToggle";
 import ProfileMenu from "@/components/ProfileMenu";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function Topbar() {
   const { menuOpen, setMenuOpen, resetNav, showToast, hydrated, openPublish, sidebarCollapsed, toggleSidebar } = useUI();
@@ -81,6 +82,7 @@ export default function Topbar() {
             <Plus size={14} strokeWidth={2.4} />
             Publicar
           </button>
+          {hydrated && user && <NotificationBell />}
           <ThemeToggle />
           {hydrated &&
             (user ? (

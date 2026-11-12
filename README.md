@@ -18,6 +18,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Sistema de votos** (upvote/downvote) para materiais, posts e comentários.
 - **Comentários** em materiais e posts, com os **mais votados primeiro** (no empate, o mais antigo).
 - **Apagar publicações e comentários** — o autor apaga o próprio material, fórum ou comentário, com janela de confirmação.
+- **Notificações** (sino no topo, com o número de não lidas e atualização em tempo real) — comentários no seu post, upvotes no seu post e nos seus comentários (uma notificação só por post ou comentário, que volta para o topo e atualiza o total a cada novo upvote) e mensagens da plataforma.
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
@@ -111,7 +112,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql` e `0009_perfil_vinculo.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql` e `0011_notificacao_upvote_comentario.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -142,9 +143,9 @@ puccolab/src/
 │   │                      #   apagar publicação (items/[id]) e comentário (comments/[id])
 │   ├── layout.tsx         # topbar + sidebars + tema salvo (fontes via next/font)
 │   └── globals.css        # tema do Tailwind (cores e fontes)
-├── components/            # Topbar, Sidebars, Calendar, ItemCard, ItemDetail, PublishForm, ConfirmDialog...
+├── components/            # Topbar, Sidebars, Calendar, ItemCard, ItemDetail, PublishForm, ConfirmDialog, NotificationBell...
 ├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, files.ts, scan/ (VirusTotal), supabase/ (clientes e migrações)
-├── store/                 # useStore (dados do Supabase) e useUI (busca, filtros, menu, toast)
+├── store/                 # useStore (dados do Supabase), useNotifications (sino) e useUI (busca, filtros, menu, toast)
 └── proxy.ts               # renova a sessão do Supabase a cada requisição
 ```
 
@@ -200,10 +201,12 @@ python3 -m http.server
 - Todos os itens são carregados de uma vez (sem paginação) — suficiente para o volume atual.
 - Ainda não há tela para editar publicações nem comentários (apagar já é possível).
 - Só o autor apaga o que publicou; ainda não existem contas de admin/moderação.
+- As notificações podem ser desligadas por completo ou tipo por tipo (tabela `notification_settings`), mas ainda não há tela para isso: ela virá com o perfil do usuário.
+- Mensagens da plataforma já podem ser enviadas pelo servidor (`sendPlatformNotification`, com a chave secreta), mas ainda não há tela para escrevê-las: ela virá com as contas de admin.
 - Os comentários são reordenados por votos ao abrir a página ou quando entra/sai um comentário, não a cada voto (para o comentário não "pular" debaixo do mouse).
 - O protótipo `PUColab.html` continua sem back-end, guardando tudo no `localStorage`.
 
 ## 📌 Status
 
-Versão funcional com back-end real (Supabase), cobrindo o fluxo central de contas, materiais, fóruns, comentários e votos, com verificação antivírus dos arquivos enviados (VirusTotal). As funcionalidades de identidade institucional (login com matrícula PUC), calendário de monitorias, moderação/revisão de posts (contas de admin), verificação de comentários por IA e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
+Versão funcional com back-end real (Supabase), cobrindo o fluxo central de contas, materiais, fóruns, comentários, votos e notificações, com verificação antivírus dos arquivos enviados (VirusTotal). As funcionalidades de identidade institucional (login com matrícula PUC), calendário de monitorias, moderação/revisão de posts (contas de admin), verificação de comentários por IA e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
 

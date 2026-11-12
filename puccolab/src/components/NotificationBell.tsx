@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, CheckCheck, ChevronUp, Megaphone, MessageSquare } from "lucide-react";
+import { useNotifications } from "@/store/useNotifications";
+import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
+import { timeAgo } from "@/lib/utils";
+
+const ICONS = {
+  platform: { Icon: Megaphone, color: "bg-blue-mist text-blue-deep", label: "PUColab" },
+  comment: { Icon: MessageSquare, color: "bg-chip text-stone", label: "Comentário" },
+  upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+  comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+} as const;
+
+function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
+  const { text, detail } = notificationText(n);
+  const { Icon, color, label } = ICONS[n.type];
+  const clickable = notificationHref(n) !== null || !n.read;
+  return (
+    <li>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => onOpen(n)}
+        disabled={!clickable}
+        className={`flex w-full gap-3 px-4 py-3 text-left transition-colors enabled:hover:bg-paper ${n.read ? "" : "bg-blue-mist/40"}`}
+      >
+        <span aria-hidden className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${color}`}>
+          <Icon size={16} strokeWidth={n.type === "upvote" || n.type === "comment_upvote" ? 2.6 : 2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          {n.type === "platform" && (
+            <span className="mb-0.5 block text-[.7rem] font-semibold uppercase tracking-wide text-blue-deep">{label}</span>
+          )}
+          <span className={`block text-[.87rem] leading-snug ${n.read ? "text-stone" : "font-medium text-ink"}`}>{text}</span>
+          {detail && <span className="mt-0.5 block text-[.8rem] leading-snug text-stone">{detail}</span>}
+          <span className="mt-1 block text-[.74rem] text-stone-light">{timeAgo(n.date)}</span>
+        </span>
+        {!n.read && <span aria-label="Não lida" className="mt-2 size-2 shrink-0 rounded-full bg-blue" />}
+      </button>
+    </li>
+  );
+}
+
+/** Sino do topo: número de não lidas e a lista das notificações mais recentes. */
+export default function NotificationBell() {
+  const { list, unread, loaded, failed, load, markRead, markAllRead } = useNotifications();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!open) return;
+    void load(); // ao abrir, garante a lista mais recente mesmo se o tempo real cair
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, load]);
+
+  function openNotification(n: AppNotification) {
+    void markRead(n.id);
+    const href = notificationHref(n);
+    if (href) {
+      setOpen(false);
+      router.push(href);
+    }
+  }
+
+  const badge = unread > 9 ? "9+" : String(unread);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={unread ? `Notificações (${unread} não lidas)` : "Notificações"}
+        title="Notificações"
+        className="relative flex size-10 items-center justify-center rounded-xl text-ink hover:bg-chip"
+      >
+        <Bell size={19} />
+        {unread > 0 && (
+          <span className="absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red px-1 font-mono text-[.66rem] font-semibold leading-none text-white ring-2 ring-paper">
+            {badge}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Notificações"
+          className="z-90 flex flex-col overflow-hidden rounded-xl border border-rule bg-surface shadow-card max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(var(--header-h,64px)+8px)] sm:absolute sm:right-0 sm:top-[calc(100%+8px)] sm:w-[380px]"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-rule px-4 py-3">
+            <p className="font-semibold">Notificações</p>
+            <button
+              type="button"
+              onClick={() => void markAllRead()}
+              disabled={unread === 0}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[.8rem] font-medium text-blue-deep hover:bg-blue-mist disabled:pointer-events-none disabled:opacity-40"
+            >
+              <CheckCheck size={15} /> Marcar todas como lidas
+            </button>
+          </div>
+          {!loaded ? (
+            <p className="px-4 py-8 text-center text-[.87rem] text-stone-light">Carregando…</p>
+          ) : failed && list.length === 0 ? (
+            <div className="px-4 py-7 text-center">
+              <p className="text-[.87rem] text-stone">Não foi possível carregar as notificações.</p>
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="mt-2.5 rounded-lg px-3 py-1.5 text-[.82rem] font-medium text-blue-deep hover:bg-blue-mist"
+              >
+                Tentar de novo
+              </button>
+            </div>
+          ) : list.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[.87rem] text-stone-light">Nenhuma notificação por enquanto.</p>
+          ) : (
+            <ul className="max-h-[min(440px,65vh)] divide-y divide-rule overflow-y-auto">
+              {list.map((n) => (
+                <Row key={n.id} n={n} onOpen={openNotification} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

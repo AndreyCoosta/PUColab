@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
+import { useNotifications } from "@/store/useNotifications";
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY } from "@/lib/sidebar";
 
 async function loadProfile(userId: string) {
@@ -34,6 +35,7 @@ export default function Providers() {
       lastUserId = userId;
       // Fora do callback: chamar o Supabase dentro dele trava o cliente de auth.
       setTimeout(async () => {
+        useNotifications.getState().start(userId); // notificações da conta atual (ou nenhuma)
         await Promise.all([setUser(userId ? await loadProfile(userId) : null), switched ? load() : null]);
         firstAuth();
       }, 0);
