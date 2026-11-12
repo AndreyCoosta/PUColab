@@ -73,13 +73,19 @@ export default function Calendar() {
 
   return (
     <>
-      <section aria-label="Calendário" className="rounded-xl border border-rule bg-surface p-4">
+      {/* Fechado, o botão ocupa a caixa inteira: o sombreado do mouse cobre a seção toda. */}
+      <section
+        aria-label="Calendário"
+        className={`overflow-hidden rounded-xl border border-rule bg-surface ${collapsed ? "" : "p-4"}`}
+      >
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
           aria-expanded={!collapsed}
           aria-controls="calendario-corpo"
-          className="-m-1 flex w-[calc(100%+.5rem)] items-center justify-between rounded-[10px] p-1 text-left hover:bg-paper"
+          className={`flex items-center justify-between text-left hover:bg-paper ${
+            collapsed ? "w-full px-4 py-3.5" : "-m-1 w-[calc(100%+.5rem)] rounded-[10px] p-1"
+          }`}
         >
           <span className="text-[.95rem] font-semibold">Calendário</span>
           {collapsed ? <ChevronDown size={17} className="text-stone" /> : <ChevronUp size={17} className="text-stone" />}
