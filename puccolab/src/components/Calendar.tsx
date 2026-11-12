@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
@@ -13,6 +13,29 @@ const todaySnapshot = () => {
   const d = new Date();
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
+
+// Calendário minimizado ou não, lembrado neste navegador. No servidor é sempre aberto.
+const COLLAPSED_KEY = "puccolab-calendario-minimizado";
+const COLLAPSED_EVENT = "puccolab-calendario";
+const subscribeCollapsed = (onChange: () => void) => {
+  window.addEventListener(COLLAPSED_EVENT, onChange);
+  return () => window.removeEventListener(COLLAPSED_EVENT, onChange);
+};
+const collapsedSnapshot = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+function setCollapsed(value: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+  } catch {
+    // armazenamento bloqueado: não lembra entre visitas
+  }
+  window.dispatchEvent(new Event(COLLAPSED_EVENT));
+}
 
 type Mark = { y: number; m: number; d: number };
 const keyOf = ({ y, m, d }: Mark) => `${y}-${m}-${d}`;
@@ -28,6 +51,7 @@ export default function Calendar() {
   const [picked, setPicked] = useState<number | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [listOpen, setListOpen] = useState(true);
+  const collapsed = useSyncExternalStore(subscribeCollapsed, collapsedSnapshot, () => false);
 
   const index = picked ?? ty * 12 + tm;
   const year = Math.floor(index / 12);
@@ -50,6 +74,19 @@ export default function Calendar() {
   return (
     <>
       <section aria-label="Calendário" className="rounded-xl border border-rule bg-surface p-4">
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          aria-expanded={!collapsed}
+          aria-controls="calendario-corpo"
+          className="-m-1 flex w-[calc(100%+.5rem)] items-center justify-between rounded-[10px] p-1 text-left hover:bg-paper"
+        >
+          <span className="text-[.95rem] font-semibold">Calendário</span>
+          {collapsed ? <ChevronDown size={17} className="text-stone" /> : <ChevronUp size={17} className="text-stone" />}
+          <span className="sr-only">{collapsed ? "Expandir" : "Minimizar"}</span>
+        </button>
+
+        <div id="calendario-corpo" hidden={collapsed} className="mt-3">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" onClick={() => setPicked(index - 1)} aria-label="Mês anterior" className={arrow}>
             <ChevronLeft size={16} />
@@ -113,10 +150,11 @@ export default function Calendar() {
             </button>
           )}
         </div>
+        </div>
       </section>
 
-      {/* Só aparece com pelo menos um dia marcado; dá para abrir e fechar. */}
-      {sorted.length > 0 && (
+      {/* Só aparece com pelo menos um dia marcado e o calendário aberto; dá para abrir e fechar. */}
+      {sorted.length > 0 && !collapsed && (
         <section aria-label="Dias marcados" className="rounded-xl border border-rule bg-surface">
           <button
             type="button"
