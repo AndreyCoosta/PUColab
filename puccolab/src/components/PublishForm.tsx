@@ -17,7 +17,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const router = useRouter();
   const subjects = useAllSubjects();
   const { addItem, ensureSubject } = useStore();
-  const { showToast, resetNav, closePublish, setPublishBusy, setPublishDirty } = useUI();
+  const { showToast, closeMenu, closePublish, setPublishBusy, setPublishDirty } = useUI();
   const isUpload = kind === "material";
 
   const [title, setTitle] = useState("");
@@ -109,7 +109,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     // Sucesso: a trava não é liberada (liberar reativava o botão e cada clique criava
     // outro post); o overlay fecha e a página do post abre.
     closePublish();
-    resetNav();
+    closeMenu();
     showToast(isUpload ? "Material enviado! Ele aparece para a turma depois da verificação." : "Fórum publicado!");
     router.push(isUpload ? `/material/${id}` : `/post/${id}`);
   }

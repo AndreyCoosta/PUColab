@@ -94,11 +94,11 @@ export function CommentVotes({ itemId, commentId, score }: { itemId: string; com
 
 /** Etiqueta da matéria no post: mostra o nome (o código fica no title) e leva à página dela. */
 export function SubjectTag({ code, name }: { code: string; name: string }) {
-  const resetNav = useUI((s) => s.resetNav);
+  const closeMenu = useUI((s) => s.closeMenu);
   return (
     <Link
       href={`/materias/${code}`}
-      onClick={resetNav}
+      onClick={closeMenu}
       title={code}
       className="max-w-[260px] truncate rounded-md bg-chip px-2 py-[3px] text-[.74rem] font-medium text-stone hover:bg-blue hover:text-white"
     >

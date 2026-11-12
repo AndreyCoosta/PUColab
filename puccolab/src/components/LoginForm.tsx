@@ -48,8 +48,19 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
           required
-          className="mb-4"
+          className="mb-3"
         />
+
+        {/* Por enquanto só visual: a sessão já fica salva, e a recuperação de senha ainda não existe. */}
+        <div className="mb-4 flex items-center justify-between gap-3 text-[.85rem]">
+          <label className="flex cursor-pointer items-center gap-2 text-stone">
+            <input type="checkbox" defaultChecked className="size-4 accent-[var(--color-blue)]" />
+            Mantenha-me conectado
+          </label>
+          <button type="button" onClick={() => showToast("Recuperação de senha em breve.")} className="font-medium text-blue-deep hover:underline">
+            Esqueci minha senha
+          </button>
+        </div>
 
         {error && (
           <p role="alert" className="mb-2 text-[.82rem] text-red-deep">

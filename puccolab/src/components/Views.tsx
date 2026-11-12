@@ -24,7 +24,7 @@ export function FeedView() {
 export function SubjectsDirectory() {
   const items = useStore((s) => s.items);
   const subjects = useAllSubjects();
-  const resetNav = useUI((s) => s.resetNav);
+  const closeMenu = useUI((s) => s.closeMenu);
   const { depts, order } = groupByDept(subjects);
 
   return (
@@ -41,7 +41,7 @@ export function SubjectsDirectory() {
               <Link
                 key={s.code}
                 href={`/materias/${s.code}`}
-                onClick={resetNav}
+                onClick={closeMenu}
                 className="flex flex-col gap-[3px] rounded-xl border border-rule bg-surface p-3.5 text-left hover:shadow-card"
               >
                 <span className="eyebrow">{d}</span>

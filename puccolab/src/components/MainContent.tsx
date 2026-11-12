@@ -22,10 +22,13 @@ export default function MainContent({ children }: { children: React.ReactNode })
   const standalone = isStandalonePage(pathname);
 
   const countPage = useUI((s) => s.countPage);
+  const clearFeed = useUI((s) => s.clearFeed);
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    // Fora do início, "Salvos" e a busca deixam de valer (limpa aqui, depois de a página trocar).
+    if (pathname !== "/") clearFeed();
     countPage(pathname); // para o "Voltar" saber se há uma página anterior dentro do site
-  }, [pathname, countPage]);
+  }, [pathname, countPage, clearFeed]);
 
   return (
     <main className="min-w-0">

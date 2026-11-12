@@ -15,7 +15,7 @@ import { exactSubject, matchSubjects } from "@/lib/utils";
 export default function SearchBox() {
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { searchText, setSearchText, setSearch, resetNav } = useUI();
+  const { searchText, setSearchText, setSearch, closeMenu } = useUI();
   const [open, setOpen] = useState(false);
   // active: opção marcada pelas setas (é a que o Enter escolhe). hover: só destaque do mouse,
   // para um ponteiro parado sobre a lista não sequestrar o Enter quando ela reaparece.
@@ -40,7 +40,7 @@ export default function SearchBox() {
   }, [open]);
 
   function goToSubject(code: string) {
-    resetNav();
+    closeMenu();
     setOpen(false);
     inputRef.current?.blur();
     router.push(`/materias/${code}`);

@@ -10,7 +10,7 @@ import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
 
 const sideLink =
-  "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0 focus-visible:bg-chip focus-visible:outline-none";
+  "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-sidebar-hover [&_svg]:shrink-0 focus-visible:bg-chip focus-visible:outline-none";
 const sideActive =
   "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 
@@ -49,7 +49,7 @@ function SubjectLink({ s, active, onClick }: { s: Subject; active: boolean; onCl
       href={`/materias/${s.code}`}
       onClick={onClick}
       title={s.name}
-      className={`flex w-full items-baseline gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-paper"}`}
+      className={`flex w-full items-baseline gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-sidebar-hover"}`}
     >
       <span
         className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}
@@ -69,7 +69,7 @@ export default function SidebarLeft() {
   const pathname = usePathname();
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav } = useUI();
+  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav, closeMenu } = useUI();
   const mySubjects = useStore((s) => s.mySubjects);
   // "Minhas disciplinas" (do cadastro ou da página da matéria) vêm primeiro; todas, por departamento, depois.
   const mine = mySubjects.map((c) => subjects.find((s) => s.code === c)).filter((s): s is Subject => !!s);
@@ -115,7 +115,7 @@ export default function SidebarLeft() {
           </Link>
           <Link
             href="/materias"
-            onClick={resetNav}
+            onClick={closeMenu}
             aria-label="Todas as matérias"
             className={`${sideLink} ${railLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}
           >
@@ -148,7 +148,7 @@ export default function SidebarLeft() {
               </button>
               <div id="depto-minhas" hidden={collapsed.includes(MINE)}>
                 {mine.map((s) => (
-                  <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={resetNav} />
+                  <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={closeMenu} />
                 ))}
               </div>
             </div>
@@ -173,7 +173,7 @@ export default function SidebarLeft() {
                 </button>
                 <div id={listId} hidden={!isOpen}>
                   {depts[d].map((s) => (
-                    <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={resetNav} />
+                    <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={closeMenu} />
                   ))}
                 </div>
               </div>

@@ -45,6 +45,10 @@ type UIState = {
   showToast: (msg: string) => void;
   /** Mesmo efeito do data-action="nav" do protótipo: limpa busca/filtro e fecha o menu. */
   resetNav: () => void;
+  /** Fecha o menu do celular. Links para outras páginas usam isto: o filtro e a busca do início
+   * são limpos só depois que a página nova abre (MainContent), senão o início pisca antes. */
+  closeMenu: () => void;
+  clearFeed: () => void;
   /** Quantas páginas foram abertas dentro do site nesta aba (1 = entrou direto por um link). */
   pagesVisited: number;
   lastPath: string | null;
@@ -114,6 +118,8 @@ export const useUI = create<UIState>()((set, get) => ({
     toastTimer = setTimeout(() => set({ toast: null }), 2600);
   },
   resetNav: () => set({ feedFilter: "all", searchQuery: "", searchText: "", menuOpen: false }),
+  closeMenu: () => set({ menuOpen: false }),
+  clearFeed: () => set((s) => (s.feedFilter === "all" && !s.searchQuery && !s.searchText ? s : { feedFilter: "all", searchQuery: "", searchText: "" })),
   pagesVisited: 0,
   lastPath: null,
   // Conta só quando o endereço muda: o React (modo dev) roda efeitos duas vezes.
