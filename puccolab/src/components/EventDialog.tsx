@@ -256,12 +256,17 @@ function EventPanel({ editor }: { editor: Editor }) {
                   role="radio"
                   aria-checked={v.kind === k.value}
                   onClick={() => patch({ kind: k.value })}
-                  className={`rounded-full px-3 py-1.5 text-[.82rem] font-medium transition-colors ${
+                  className={`rounded-full px-3 py-1.5 text-[.82rem] font-medium transition-[background-color,color,box-shadow] duration-300 ease-out ${
                     v.kind === k.value ? k.chip : "bg-chip text-ink hover:brightness-110"
                   }`}
                 >
+                  {/* A bolinha fica sempre (só muda de cor), para o botão não mudar de largura ao trocar. */}
                   <span className="inline-flex items-center gap-1.5">
-                    {v.kind !== k.value && <span aria-hidden className="size-2 rounded-full" style={{ background: k.color }} />}
+                    <span
+                      aria-hidden
+                      className="size-2 rounded-full transition-colors duration-300 ease-out"
+                      style={{ background: v.kind === k.value ? "rgb(255 255 255 / .9)" : k.color }}
+                    />
                     {k.label}
                   </span>
                 </button>

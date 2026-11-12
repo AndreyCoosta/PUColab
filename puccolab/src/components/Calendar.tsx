@@ -216,8 +216,9 @@ export default function Calendar() {
         </div>
       </section>
 
-      {/* Próximos eventos, de hoje em diante; clicar leva ao dia no calendário. */}
-      {upcoming.length > 0 && !collapsed && (
+      {/* Próximos eventos, de hoje em diante (aparece mesmo com o calendário minimizado);
+          clicar leva ao dia no calendário, abrindo-o se estiver minimizado. */}
+      {upcoming.length > 0 && (
         <section aria-label="Próximos eventos" className="shrink-0 rounded-xl border border-rule bg-surface">
           <button
             type="button"
@@ -237,6 +238,7 @@ export default function Calendar() {
                   <button
                     type="button"
                     onClick={() => {
+                      if (collapsed) setCollapsed(false);
                       setPicked(d.getFullYear() * 12 + d.getMonth());
                       setSelected({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate() });
                     }}
