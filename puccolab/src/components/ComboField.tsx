@@ -92,7 +92,7 @@ export default function ComboField({ label, value, onChange, options, allowCusto
         }}
         onClick={() => setOpen(allowCustom ? true : !open)}
         onKeyDown={onKeyDown}
-        className={allowCustom ? "" : "[&_input]:cursor-pointer"}
+        className={`[&_input]:pr-10 [&_input]:text-ellipsis ${allowCustom ? "" : "[&_input]:cursor-pointer"}`}
       />
       <ChevronDown
         size={18}

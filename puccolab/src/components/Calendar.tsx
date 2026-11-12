@@ -185,20 +185,28 @@ export default function Calendar() {
                   ))}
                 </ul>
               ) : (
-                !adding && <p className="text-[.78rem] text-stone">Nada marcado neste dia.</p>
+                <p className="text-[.78rem] text-stone">Nada marcado neste dia.</p>
               )}
-              {canManage &&
-                (adding ? (
-                  <EventForm day={day} onClose={() => setAdding(false)} />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setAdding(true)}
-                    className="mt-2.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-rule text-[.82rem] font-medium text-stone transition-colors hover:border-stone-light hover:text-ink"
-                  >
-                    <Plus size={15} /> Marcar neste dia
-                  </button>
-                ))}
+            </div>
+          )}
+
+          {/* Professor e admin: criar evento (professor, só nas disciplinas dele). */}
+          {canManage && (
+            <div className="mt-3 border-t border-rule pt-3">
+              {adding && day ? (
+                <EventForm
+                  initial={day}
+                  onClose={() => setAdding(false)}
+                  onSaved={(d) => {
+                    setPicked(d.y * 12 + d.m);
+                    openDay(d);
+                  }}
+                />
+              ) : (
+                <button type="button" onClick={() => setAdding(true)} className="btn btn-secondary w-full justify-center">
+                  <Plus size={15} /> Criar evento
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -298,9 +306,19 @@ function EventRow({ event: e }: { event: CalendarEvent }) {
   );
 }
 
-/** Formulário para marcar um evento no dia escolhido (professor ou admin). */
-function EventForm({ day, onClose }: { day: Day; onClose: () => void }) {
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Formulário de evento. Professor escolhe só entre as disciplinas dele (obrigatória); admin,
+ * qualquer uma ou nenhuma (evento geral). O banco confere de novo (0015).
+ */
+function EventForm({ initial, onClose, onSaved }: { initial: Day; onClose: () => void; onSaved: (d: Day) => void }) {
   const subjects = useAllSubjects();
+  const user = useStore((s) => s.user);
+  const mySubjects = useStore((s) => s.mySubjects);
+  const isAdmin = !!user?.isAdmin;
+  const mine = subjects.filter((s) => mySubjects.includes(s.code));
+  const [date, setDate] = useState(`${initial.y}-${pad(initial.m + 1)}-${pad(initial.d)}`);
   const add = useCalendar((s) => s.add);
   const showToast = useUI((s) => s.showToast);
   const [kind, setKind] = useState<CalendarKind | "">("");
@@ -317,8 +335,13 @@ function EventForm({ day, onClose }: { day: Day; onClose: () => void }) {
     if (saving) return;
     if (!kind) return setError("Escolha o tipo do evento.");
     const typed = subject.trim().toUpperCase();
-    const code = typed ? (subjects.find((s) => s.code === typed || `${s.code} · ${s.name}`.toUpperCase() === typed)?.code ?? null) : null;
+    const allowed = isAdmin ? subjects : mine;
+    const code = typed ? (allowed.find((s) => s.code === typed || `${s.code} · ${s.name}`.toUpperCase() === typed)?.code ?? null) : null;
+    if (!isAdmin && !code) return setError("Escolha uma das suas disciplinas.");
     if (typed && !code) return setError("Escolha uma disciplina da lista (ou deixe em branco).");
+    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!dm) return setError("Informe a data.");
+    const day = { y: Number(dm[1]), m: Number(dm[2]) - 1, d: Number(dm[3]) };
     const startsAt = toIso(day.y, day.m, day.d, start);
     if (!startsAt) return setError("Informe a hora de início.");
     const endsAt = end ? toIso(day.y, day.m, day.d, end) : null;
@@ -329,12 +352,27 @@ function EventForm({ day, onClose }: { day: Day; onClose: () => void }) {
     const res = await add({ subjectCode: code, kind, title: title.trim() || null, startsAt, endsAt, location: location.trim() || null });
     setSaving(false);
     if (!res.ok) return setError(res.error);
-    showToast("Evento marcado no calendário.");
+    showToast("Evento criado no calendário.");
+    onSaved(day);
     onClose();
   }
 
+  if (!isAdmin && mine.length === 0) {
+    return (
+      <div className="grid gap-2.5">
+        <p className="text-[.8rem] text-stone">
+          Você ainda não tem disciplinas no seu perfil. Professores só criam eventos para as disciplinas que lecionam.
+        </p>
+        <button type="button" onClick={onClose} className="btn btn-ghost justify-center">
+          Fechar
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={save} onInput={() => error && setError("")} noValidate className="mt-3 grid gap-3">
+    <form onSubmit={save} onInput={() => error && setError("")} noValidate aria-label="Criar evento" className="grid gap-3">
+      <p className="text-[.85rem] font-semibold">Novo evento</p>
       <ComboField
         label="Tipo"
         value={kind}
@@ -344,17 +382,30 @@ function EventForm({ day, onClose }: { day: Day; onClose: () => void }) {
         }}
         options={EVENT_KINDS.map((k) => ({ value: k.value, label: k.label }))}
       />
-      <ComboField
-        label="Disciplina (opcional)"
-        value={subject}
-        onChange={(v) => {
-          setSubject(v);
-          setError("");
-        }}
-        options={subjects.map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
-        allowCustom
-      />
+      {isAdmin ? (
+        <ComboField
+          label="Disciplina (opcional)"
+          value={subject}
+          onChange={(v) => {
+            setSubject(v);
+            setError("");
+          }}
+          options={subjects.map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
+          allowCustom
+        />
+      ) : (
+        <ComboField
+          label="Disciplina"
+          value={subject}
+          onChange={(v) => {
+            setSubject(v);
+            setError("");
+          }}
+          options={mine.map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
+        />
+      )}
       <LabelInput label={kind === "outro" ? "Título" : "Título (opcional)"} type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+      <LabelInput label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       <LabelInput label="Início" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
       <LabelInput label="Fim (opcional)" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
       <LabelInput label="Local (opcional)" type="text" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} />
@@ -368,7 +419,7 @@ function EventForm({ day, onClose }: { day: Day; onClose: () => void }) {
           Cancelar
         </button>
         <button type="submit" disabled={saving} className="btn btn-primary flex-1 justify-center">
-          {saving ? "Salvando…" : "Marcar"}
+          {saving ? "Salvando…" : "Criar"}
         </button>
       </div>
     </form>

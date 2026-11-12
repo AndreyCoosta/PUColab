@@ -65,7 +65,7 @@ export const useCalendar = create<State>()((set, get) => ({
       .select(COLS)
       .single();
     if (error || !data) {
-      return { ok: false, error: /row-level security/i.test(error?.message ?? "") ? "Só professores e admins podem marcar no calendário." : "Não foi possível salvar o evento." };
+      return { ok: false, error: /row-level security/i.test(error?.message ?? "") ? "Você só pode criar eventos nas suas disciplinas." : "Não foi possível salvar o evento." };
     }
     set({ events: [...get().events, toEvent(data as Row)].sort(byStart) });
     return { ok: true };
