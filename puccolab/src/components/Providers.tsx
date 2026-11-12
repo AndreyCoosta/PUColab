@@ -8,8 +8,8 @@ import { useNotifications } from "@/store/useNotifications";
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY } from "@/lib/sidebar";
 
 async function loadProfile(userId: string) {
-  const { data } = await createClient().from("profiles").select("id, display_name").eq("id", userId).single();
-  return { id: userId, displayName: data?.display_name ?? "Anônimo" };
+  const { data } = await createClient().from("profiles").select("id, display_name, role, is_admin").eq("id", userId).single();
+  return { id: userId, displayName: data?.display_name ?? "Anônimo", role: data?.role ?? null, isAdmin: data?.is_admin === true };
 }
 
 /** Carrega os dados do Supabase depois que a página monta e acompanha login/logout. */

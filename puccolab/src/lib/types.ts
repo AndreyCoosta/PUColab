@@ -39,4 +39,26 @@ export type ScanStatus = "pending" | "clean" | "blocked";
 export type Post = Base & { kind: "post"; tag: string; body: string };
 export type Item = Material | Post;
 export type Subject = { code: string; name: string; dept: string };
-export type Profile = { id: string; displayName: string };
+export type Profile = {
+  id: string;
+  displayName: string;
+  /** Vínculo com a PUC (aluno, ex_aluno, professor) ou null. */
+  role: string | null;
+  /** Permissão de admin (0013). */
+  isAdmin: boolean;
+};
+
+/** Professor ou admin: pode marcar eventos no calendário (0014). */
+export const canManageCalendar = (p: Profile | null) => !!p && (p.role === "professor" || p.isAdmin);
+
+export type CalendarKind = "prova" | "monitoria" | "entrega" | "aula" | "outro";
+export type CalendarEvent = {
+  id: string;
+  subjectCode: string | null;
+  kind: CalendarKind;
+  title: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  location: string | null;
+  createdBy: string;
+};
