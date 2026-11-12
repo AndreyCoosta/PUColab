@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import { fileRejection, fileType, MATERIALS_BUCKET } from "@/lib/files";
 import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
+import type { ReportReason, ReportTarget } from "@/lib/reports";
 
 type CommentRow = {
   id: string;
@@ -116,6 +117,8 @@ type State = {
   user: Profile | null;
   /** Códigos das disciplinas do usuário ("Minhas disciplinas", tabela user_subjects). */
   mySubjects: string[];
+  /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
+  reported: { items: string[]; comments: string[] };
   loadError: string | null;
   load: () => Promise<void>;
   setUser: (user: Profile | null) => Promise<void>;
@@ -129,6 +132,7 @@ type State = {
   checkScan: (id: string) => Promise<void>;
   deleteItem: (id: string) => Promise<Result>;
   deleteComment: (itemId: string, commentId: string) => Promise<Result>;
+  report: (target: ReportTarget, reason: ReportReason, details: string) => Promise<Result>;
   ensureSubject: (code: string, name: string) => Promise<Result>;
 };
 
@@ -141,6 +145,7 @@ export const useStore = create<State>()((set, get) => ({
   myCommentVotes: {},
   user: null,
   mySubjects: [],
+  reported: { items: [], comments: [] },
   loadError: null,
 
   load: async () => {
@@ -162,18 +167,25 @@ export const useStore = create<State>()((set, get) => ({
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [] });
+      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine] = await Promise.all([
+    const [votes, commentVotes, saved, mine, reports] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
       supabase.from("user_subjects").select("subject_code").order("created_at"),
+      // Só as do próprio usuário (um admin enxerga todas pelo RLS).
+      supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
     ]);
+    const myReports = reports.data ?? [];
     set({
       user,
+      reported: {
+        items: myReports.filter((r) => r.target_type === "item" && r.item_id).map((r) => r.item_id as string),
+        comments: myReports.filter((r) => r.target_type === "comment" && r.comment_id).map((r) => r.comment_id as string),
+      },
       myVotes: Object.fromEntries((votes.data ?? []).map((v) => [v.item_id, v.value])),
       myCommentVotes: Object.fromEntries((commentVotes.data ?? []).map((v) => [v.comment_id, v.value])),
       savedIds: (saved.data ?? []).map((s) => s.item_id),
@@ -378,6 +390,30 @@ export const useStore = create<State>()((set, get) => ({
         items: s.items.map((i) => (i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId) } : i)),
       };
     });
+    return { ok: true };
+  },
+
+  report: async (target, reason, details) => {
+    if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const { error } = await createClient()
+      .from("reports")
+      .insert({
+        target_type: target.type,
+        item_id: target.type === "item" ? target.id : null,
+        comment_id: target.type === "comment" ? target.id : null,
+        reason,
+        details: details.trim() || null,
+      });
+    // 23505 = já existe denúncia desta pessoa para este conteúdo: trata como feita.
+    if (error && error.code !== "23505") {
+      if (/próprio conteúdo/.test(error.message)) return { ok: false, error: "Você não pode denunciar o próprio conteúdo." };
+      if (/não encontrado/.test(error.message)) return { ok: false, error: "Este conteúdo não existe mais." };
+      return { ok: false, error: "Não foi possível enviar a denúncia. Tente de novo." };
+    }
+    const key = target.type === "item" ? "items" : "comments";
+    set((s) => ({
+      reported: s.reported[key].includes(target.id) ? s.reported : { ...s.reported, [key]: [...s.reported[key], target.id] },
+    }));
     return { ok: true };
   },
 

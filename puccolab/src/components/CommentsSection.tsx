@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Flag, Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, rankComments, timeAgo } from "@/lib/utils";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ReportDialog from "@/components/ReportDialog";
 import { CommentVotes } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
@@ -20,6 +21,9 @@ export default function CommentsSection({ item }: { item: Item }) {
   /** Comentário aguardando confirmação para ser apagado. */
   const [toDelete, setToDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const reportedComments = useStore((s) => s.reported.comments);
+  /** Comentário com a janela de denúncia aberta. */
+  const [toReport, setToReport] = useState<string | null>(null);
 
   async function confirmDelete() {
     if (!toDelete || deleting) return;
@@ -100,6 +104,23 @@ export default function CommentsSection({ item }: { item: Item }) {
                     <Trash2 size={17} />
                   </button>
                 )}
+                {user?.id !== c.authorId &&
+                  (reportedComments.includes(c.id) ? (
+                    <span title="Você já denunciou este comentário" className="-my-1.5 -mr-1.5 flex size-8 items-center justify-center text-red-deep/70">
+                      <Flag size={16} fill="currentColor" aria-label="Comentário denunciado" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => (user ? setToReport(c.id) : showToast("Entre na sua conta para denunciar."))}
+                      aria-label="Denunciar comentário"
+                      title="Denunciar comentário"
+                      aria-haspopup="dialog"
+                      className="-my-1.5 -mr-1.5 flex size-8 items-center justify-center rounded-lg text-stone-light hover:bg-red-mist hover:text-red-deep"
+                    >
+                      <Flag size={16} />
+                    </button>
+                  ))}
               </div>
               <p className="whitespace-pre-wrap text-[.9rem]">{c.body}</p>
               <CommentVotes itemId={item.id} commentId={c.id} score={c.score} />
@@ -109,6 +130,8 @@ export default function CommentsSection({ item }: { item: Item }) {
           <p className="px-3.5 py-3 text-[.85rem] text-stone-light">Nenhum comentário ainda. Seja a primeira pessoa a responder.</p>
         )}
       </div>
+
+      <ReportDialog key={`report-${toReport}`} target={toReport ? { type: "comment", id: toReport } : null} onClose={() => setToReport(null)} />
 
       <ConfirmDialog
         open={toDelete !== null}

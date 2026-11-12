@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Download, FileText, Flag, Share2, ShieldAlert, Hourglass, Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
 import { EmptyState, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 
@@ -86,6 +87,8 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const alreadyReported = useStore((s) => s.reported.items.includes(id));
+  const [reportOpen, setReportOpen] = useState(false);
 
   const item = items.find((i) => i.id === id && i.kind === kind);
   // Recém-apagado: não pisca "não encontrado" enquanto a navegação acontece.
@@ -197,7 +200,21 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
             <Trash2 size={14} /> Apagar
           </button>
         )}
+        {userId !== item.authorId && (
+          <button
+            type="button"
+            onClick={() => (userId ? setReportOpen(true) : showToast("Entre na sua conta para denunciar."))}
+            disabled={alreadyReported}
+            aria-haspopup="dialog"
+            title={alreadyReported ? "Você já denunciou esta publicação" : undefined}
+            className="btn btn-ghost text-stone hover:text-red-deep disabled:pointer-events-none disabled:opacity-60 sm:ml-auto"
+          >
+            <Flag size={14} /> {alreadyReported ? "Denunciado" : "Denunciar"}
+          </button>
+        )}
       </div>
+
+      <ReportDialog key={`report-${item.id}-${reportOpen}`} target={reportOpen ? { type: "item", id: item.id } : null} onClose={() => setReportOpen(false)} />
 
       <ConfirmDialog
         open={confirmOpen}

@@ -1,13 +1,14 @@
 import type { Item } from "@/lib/types";
+import { reasonLabel } from "@/lib/reports";
 
-/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010 e 0011). */
-export type NotificationType = "platform" | "comment" | "upvote" | "comment_upvote";
+/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011 e 0013). */
+export type NotificationType = "platform" | "comment" | "upvote" | "comment_upvote" | "report" | "comment_report";
 
 export type AppNotification = {
   id: string;
   type: NotificationType;
   read: boolean;
-  /** Última atualização: um novo upvote traz a notificação de volta para o topo. */
+  /** Última atualização: um novo upvote (ou denúncia) traz a notificação de volta para o topo. */
   date: string;
   itemId: string | null;
   itemKind: Item["kind"] | null;
@@ -18,19 +19,23 @@ export type AppNotification = {
   /** Mensagem da plataforma. */
   title: string | null;
   body: string | null;
-  /** Upvotes do post ou do comentário (tipos "upvote" e "comment_upvote"). */
+  /** Upvotes ou denúncias do post/comentário. */
   count: number;
+  /** Motivo da última denúncia (tipos "report" e "comment_report", só para admins). */
+  reportReason: string | null;
 };
 
 /**
  * Preferências de notificação (tabela notification_settings). `enabled` desliga tudo; os
- * outros campos desligam tipo por tipo. Ainda não há tela para mudar: ela vem com o perfil.
+ * outros campos desligam tipo por tipo (`reports` só faz diferença para admins).
+ * Ainda não há tela para mudar: ela vem com o perfil.
  */
 export type NotificationSettings = {
   enabled: boolean;
   platform: boolean;
   comments: boolean;
   upvotes: boolean;
+  reports: boolean;
 };
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -38,14 +43,18 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   platform: true,
   comments: true,
   upvotes: true,
+  reports: true,
 };
 
-const quote = (title: string | null) => `“${title ?? "seu post"}”`;
+const quote = (title: string | null, fallback = "seu post") => `“${title ?? fallback}”`;
 
 function snippet(text: string, max = 110) {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
 }
+
+const upvotes = (count: number) => `${count} ${count === 1 ? "upvote" : "upvotes"}`;
+const reports = (count: number) => `${count} ${count === 1 ? "denúncia" : "denúncias"}`;
 
 /** Texto da notificação: a frase principal e, quando houver, um detalhe abaixo. */
 export function notificationText(n: AppNotification): { text: string; detail: string | null } {
@@ -64,10 +73,20 @@ export function notificationText(n: AppNotification): { text: string; detail: st
         text: `Seu comentário em ${quote(n.itemTitle)} teve ${upvotes(n.count)}`,
         detail: n.commentBody ? snippet(n.commentBody) : null,
       };
+    case "report":
+      return {
+        text: `A publicação ${quote(n.itemTitle, "sem título")} foi denunciada (${reports(n.count)})`,
+        detail: n.reportReason ? `Último motivo: ${reasonLabel(n.reportReason)}` : null,
+      };
+    case "comment_report":
+      return {
+        text: `Um comentário em ${quote(n.itemTitle, "uma publicação")} foi denunciado (${reports(n.count)})`,
+        detail: [n.reportReason && `Último motivo: ${reasonLabel(n.reportReason)}`, n.commentBody && snippet(n.commentBody, 80)]
+          .filter(Boolean)
+          .join(" · ") || null,
+      };
   }
 }
-
-const upvotes = (count: number) => `${count} ${count === 1 ? "upvote" : "upvotes"}`;
 
 /** Para onde a notificação leva ao clicar (mensagem da plataforma não leva a lugar nenhum). */
 export function notificationHref(n: AppNotification): string | null {
