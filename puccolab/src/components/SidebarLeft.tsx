@@ -9,7 +9,7 @@ import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
 
 const sideLink =
-  "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0";
+  "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0 focus-visible:bg-chip focus-visible:outline-none";
 const sideActive =
   "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 

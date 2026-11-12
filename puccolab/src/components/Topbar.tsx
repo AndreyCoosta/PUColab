@@ -46,7 +46,7 @@ export default function Topbar() {
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label={menuOpen ? "Fechar menu de matérias" : "Abrir menu de matérias"}
           aria-expanded={menuOpen}
-          className="group inline-flex rounded-xl p-1.5 text-ink transition-transform hover:bg-chip active:scale-90 min-[761px]:hidden"
+          className="group inline-flex rounded-xl p-1.5 text-ink transition-transform hover:bg-chip focus-visible:bg-chip focus-visible:outline-none active:scale-90 min-[761px]:hidden"
         >
           <MenuIcon open={menuOpen} animate={hydrated} />
         </button>
@@ -56,7 +56,7 @@ export default function Topbar() {
           aria-label={sidebarCollapsed ? "Expandir menu lateral" : "Minimizar menu lateral"}
           title={sidebarCollapsed ? "Expandir menu lateral" : "Minimizar menu lateral"}
           aria-expanded={!sidebarCollapsed}
-          className="group hidden rounded-xl p-2 text-ink transition-transform hover:bg-chip active:scale-90 min-[761px]:inline-flex"
+          className="group hidden rounded-xl p-2 text-ink transition-transform hover:bg-chip focus-visible:bg-chip focus-visible:outline-none active:scale-90 min-[761px]:inline-flex"
         >
           {/* Menu aberto: X (minimizar). Minimizado: três barras (expandir). */}
           <MenuIcon open={!sidebarCollapsed} animate={hydrated} />
