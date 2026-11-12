@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
+import LabelInput from "@/components/LabelInput";
 import { useUI } from "@/store/useUI";
 
 type Mode = "login" | "signup";
@@ -68,7 +69,6 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
     }
   }
 
-  const label = "mb-[13px] flex flex-col gap-1.5 text-[.82rem] font-medium text-stone";
   const tab = (m: Mode) =>
     `flex-1 rounded-[7px] px-[13px] py-[7px] text-[.85rem] font-medium ${mode === m ? "bg-blue-mist text-blue-deep" : "text-stone"}`;
 
@@ -87,27 +87,19 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
 
       <form onSubmit={submit} noValidate>
         {mode === "signup" && (
-          <label className={label}>
-            Seu nome
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Como quer aparecer" className="field" />
-          </label>
+          <LabelInput label="Seu nome" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="nickname" className="mb-4" />
         )}
-        <label className={label}>
-          E-mail
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required className="field" />
-        </label>
-        <label className={label}>
-          Senha
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            minLength={6}
-            required
-            className="field"
-          />
-        </label>
+        <LabelInput label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required className="mb-4" />
+        <LabelInput
+          label="Senha"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          minLength={6}
+          required
+          className="mb-4"
+        />
 
         {error && <p className="mb-2 text-[.82rem] text-red-deep">{error}</p>}
         {info && <p className="mb-2 text-[.82rem] text-green-deep">{info}</p>}
