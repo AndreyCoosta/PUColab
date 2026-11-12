@@ -12,6 +12,7 @@ import LabelInput from "@/components/LabelInput";
 import Checkbox from "@/components/Checkbox";
 import DateField from "@/components/DateField";
 import TimeField from "@/components/TimeField";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 const DAY = 86_400_000;
 
@@ -84,6 +85,8 @@ function EventPanel({ editor }: { editor: Editor }) {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Confirmações no visual do site (no lugar do aviso do navegador).
+  const [confirm, setConfirm] = useState<"delete" | "discard" | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -102,7 +105,8 @@ function EventPanel({ editor }: { editor: Editor }) {
 
   function requestClose() {
     if (busy) return;
-    if (dirty && !window.confirm("Descartar as alterações do evento?")) return;
+    if (confirm) return; // a confirmação aberta cuida do próprio Esc
+    if (dirty) return setConfirm("discard");
     closeEditor();
   }
   // Esc ouvido na página inteira, sempre com a versão atual de requestClose.
@@ -173,11 +177,10 @@ function EventPanel({ editor }: { editor: Editor }) {
 
   async function del() {
     if (!editing || busy) return;
-    const repeats = editor.event.recurrence !== "none";
-    if (!window.confirm(repeats ? "Apagar este evento e todas as repetições?" : "Apagar este evento?")) return;
     setBusy(true);
     const res = await remove(editor.event.id);
     setBusy(false);
+    setConfirm(null);
     if (!res.ok) return setError(res.error);
     showToast("Evento apagado.");
     closeEditor();
@@ -319,7 +322,7 @@ function EventPanel({ editor }: { editor: Editor }) {
 
             <div className="flex items-center gap-2">
               {editing && (
-                <button type="button" onClick={del} disabled={busy} className="btn btn-ghost text-red-deep">
+                <button type="button" onClick={() => setConfirm("delete")} disabled={busy} className="btn btn-ghost text-red-deep">
                   <Trash2 size={15} /> Apagar
                 </button>
               )}
@@ -333,6 +336,36 @@ function EventPanel({ editor }: { editor: Editor }) {
           </form>
         )}
       </div>
+      <ConfirmDialog
+        open={confirm === "delete"}
+        title={editing && editor.event.recurrence !== "none" ? "Apagar este evento e as repetições?" : "Apagar este evento?"}
+        message={
+          <p>
+            <strong className="text-ink">
+              {editing && editor.event.recurrence !== "none"
+                ? "Todas as datas em que ele se repete somem do calendário."
+                : "Ele some do calendário de todo mundo."}
+            </strong>{" "}
+            Não dá para desfazer.
+          </p>
+        }
+        confirmLabel="Apagar evento"
+        busyLabel="Apagando…"
+        busy={busy}
+        onConfirm={del}
+        onCancel={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === "discard"}
+        title="Descartar as alterações?"
+        message={<p>O que você preencheu neste evento vai ser perdido.</p>}
+        confirmLabel="Descartar"
+        onConfirm={() => {
+          setConfirm(null);
+          closeEditor();
+        }}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

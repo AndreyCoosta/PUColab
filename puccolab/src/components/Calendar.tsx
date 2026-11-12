@@ -105,7 +105,8 @@ export default function Calendar() {
       {/* Fechado, o botão ocupa a caixa inteira: o sombreado do mouse cobre a seção toda. */}
       <section
         aria-label="Calendário"
-        className={`overflow-hidden rounded-xl border border-rule bg-surface ${collapsed ? "" : "p-4"}`}
+        // shrink-0: na coluna da direita (flex com altura máxima) o calendário não pode ser espremido
+        className={`shrink-0 overflow-hidden rounded-xl border border-rule bg-surface ${collapsed ? "" : "p-4"}`}
       >
         <button
           type="button"
@@ -156,19 +157,23 @@ export default function Calendar() {
                   onClick={() => setSelected({ y: year, m: month, d })}
                   aria-pressed={isSel}
                   aria-label={`${d} de ${MONTHS[month]} de ${year}${today ? " (hoje)" : ""}${list.length ? `, ${list.length} ${list.length === 1 ? "evento" : "eventos"}` : ""}`}
-                  className={`relative flex aspect-square items-center justify-center rounded-[10px] text-[.85rem] tabular-nums transition-colors ${
+                  // Dia com evento: fundo na cor do (primeiro) evento e número em negrito.
+                  style={!isSel && colors.length ? { background: `color-mix(in srgb, ${colors[0]} 22%, transparent)` } : undefined}
+                  className={`relative flex aspect-square items-center justify-center rounded-[10px] text-[.85rem] tabular-nums transition-[filter,background-color] ${
                     isSel
-                      ? "bg-blue-mist font-semibold text-blue-deep"
+                      ? "bg-blue-mist font-semibold text-blue-deep ring-1 ring-inset ring-blue"
                       : today
                         ? "font-semibold text-blue-deep ring-1 ring-inset ring-blue hover:bg-paper"
-                        : "hover:bg-paper"
+                        : colors.length
+                          ? "font-semibold text-ink hover:brightness-125"
+                          : "hover:bg-paper"
                   }`}
                 >
                   {d}
                   {colors.length > 0 && (
-                    <span className="absolute bottom-[4px] flex gap-[3px]">
+                    <span className="absolute bottom-[3px] flex gap-[3px]">
                       {colors.map((c) => (
-                        <span key={c} className="size-[5px] rounded-full" style={{ background: c }} />
+                        <span key={c} className="size-[6px] rounded-full" style={{ background: c }} />
                       ))}
                     </span>
                   )}
@@ -184,7 +189,8 @@ export default function Calendar() {
                 <span className="font-normal text-stone"> · {WEEKDAYS_SHORT[new Date(day.y, day.m, day.d).getDay()]}</span>
               </p>
               {dayOccurrences.length > 0 ? (
-                <ul className="grid gap-2">
+                // muitos eventos no dia: a lista rola e o calendário continua à vista
+                <ul className="-mr-1.5 grid max-h-[260px] gap-2 overflow-y-auto pr-1.5">
                   {dayOccurrences.map((o) => (
                     <EventRow key={`${o.event.id}-${o.start.getTime()}`} occurrence={o} />
                   ))}
@@ -212,7 +218,7 @@ export default function Calendar() {
 
       {/* Próximos eventos, de hoje em diante; clicar leva ao dia no calendário. */}
       {upcoming.length > 0 && !collapsed && (
-        <section aria-label="Próximos eventos" className="rounded-xl border border-rule bg-surface">
+        <section aria-label="Próximos eventos" className="shrink-0 rounded-xl border border-rule bg-surface">
           <button
             type="button"
             onClick={() => setListOpen(!listOpen)}
@@ -223,7 +229,7 @@ export default function Calendar() {
             <span className="font-display text-[.95rem] font-semibold">Próximos eventos</span>
             <ChevronDown size={16} className={`text-stone transition-transform ${listOpen ? "" : "-rotate-90"}`} />
           </button>
-          <ul id="proximos-eventos" hidden={!listOpen} className="divide-y divide-rule border-t border-rule">
+          <ul id="proximos-eventos" hidden={!listOpen} className="max-h-[340px] divide-y divide-rule overflow-y-auto border-t border-rule">
             {upcoming.map((o) => {
               const d = o.start;
               return (
