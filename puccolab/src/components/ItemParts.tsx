@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { tagColor } from "@/lib/utils";
-import type { ScanStatus } from "@/lib/types";
+import type { Item, ScanStatus } from "@/lib/types";
 
 type VoteSize = "sm" | "md" | "lg";
 const VOTE_SIZES: Record<VoteSize, { btn: string; icon: number; score: string }> = {
@@ -109,6 +109,20 @@ export function SubjectTag({ code, name }: { code: string; name: string }) {
 
 export function TypeTag({ label }: { label: string }) {
   return <span className={`rounded px-2 py-[3px] text-[.72rem] font-medium ${tagColor(label)}`}>{label}</span>;
+}
+
+/** Selos de moderação: publicação de teste (amarelo) e suspensa (vermelho). Só admins e o autor veem. */
+export function ModerationBadges({ item }: { item: Pick<Item, "isTest" | "suspended"> }) {
+  return (
+    <>
+      {item.isTest && (
+        <span className="rounded bg-gold-mist px-2 py-[3px] text-[.72rem] font-semibold text-gold-deep">Teste</span>
+      )}
+      {item.suspended && (
+        <span className="rounded bg-red-mist px-2 py-[3px] text-[.72rem] font-semibold text-red-deep">Suspensa</span>
+      )}
+    </>
+  );
 }
 
 /** Selo de verificação, só para material que ainda não foi aprovado (quem vê é o autor). */

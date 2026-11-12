@@ -27,6 +27,9 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const [category, setCategory] = useState(isUpload ? DOC_TYPES[0] : FORUM_TAGS[0]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const isAdmin = useStore((s) => s.user?.isAdmin ?? false);
+  /** Publicação de teste (só admins): visível só para admins, para testar as funções. */
+  const [isTest, setIsTest] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   // Trava contra envio duplo. O estado `sending` só muda na próxima renderização, então
@@ -102,6 +105,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       text: text.trim(),
       category,
       file: isUpload ? file : null,
+      isTest: isAdmin && isTest,
     });
     if (!res.ok) return fail(res.error);
     const id = res.id;
@@ -200,6 +204,16 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
           <span id="arquivo-regras" className="mt-0.5 text-[.74rem] font-normal text-stone-light">
             PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB. O arquivo passa por antivírus
             e o material só aparece para a turma depois de aprovado.
+          </span>
+        </label>
+      )}
+
+      {isAdmin && (
+        <label className={`mb-3 flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-2.5 ${isTest ? "border-gold bg-gold-mist" : "border-rule"}`}>
+          <input type="checkbox" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} className="mt-0.5 accent-[var(--color-gold)]" />
+          <span className="text-[.84rem]">
+            <span className="block font-medium text-ink">Publicação de teste</span>
+            <span className="block text-[.78rem] text-stone">Só admins veem. Notificações geradas por ela chegam em amarelo.</span>
           </span>
         </label>
       )}

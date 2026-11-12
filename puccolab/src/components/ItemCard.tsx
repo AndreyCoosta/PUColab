@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { ScanBadge, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { ModerationBadges, ScanBadge, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -25,6 +25,7 @@ export default function ItemCard({ item }: { item: Item }) {
           <SubjectTag code={item.subjectCode} name={item.subjectName} />
           <TypeTag label={isMaterial ? item.docType : item.tag} />
           {isMaterial && <ScanBadge status={item.scanStatus} />}
+          <ModerationBadges item={item} />
         </div>
 
         <Link href={itemHref(item)} className="group mb-2 mt-0.5 block">

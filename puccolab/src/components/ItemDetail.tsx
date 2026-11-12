@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bookmark, Download, FileText, Flag, Share2, ShieldAlert, Hourglass, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, Bookmark, Download, FileText, Flag, FlaskConical, Hourglass, RotateCcw, Share2, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
@@ -11,7 +11,8 @@ import CommentsSection from "@/components/CommentsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
-import { EmptyState, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, ModerationBadges, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { adminApi } from "@/lib/admin";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -89,11 +90,36 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const [confirmOpen, setConfirmOpen] = useState(false);
   const alreadyReported = useStore((s) => s.reported.items.includes(id));
   const [reportOpen, setReportOpen] = useState(false);
+  const isAdmin = useStore((s) => s.user?.isAdmin ?? false);
+  const reload = useStore((s) => s.load);
+  /** Ação de moderação aberta (admin): suspender, ou apagar conteúdo de outra pessoa. */
+  const [modAction, setModAction] = useState<"suspend" | "delete" | null>(null);
+  const [modReason, setModReason] = useState("");
+  const [modBusy, setModBusy] = useState(false);
 
   const item = items.find((i) => i.id === id && i.kind === kind);
   // Recém-apagado: não pisca "não encontrado" enquanto a navegação acontece.
   if (!item && deleting) return null;
   if (!item) return <EmptyState title={kind === "material" ? "Material não encontrado." : "Fórum não encontrado."} />;
+  const isAuthor = userId === item.authorId;
+
+  async function suspend() {
+    setModBusy(true);
+    const res = await adminApi.suspend(id, modReason);
+    if (res.ok) await reload();
+    setModBusy(false);
+    setModAction(null);
+    setModReason("");
+    showToast(res.ok ? "Publicação suspensa. O autor foi avisado." : res.error);
+  }
+
+  async function unsuspend() {
+    setModBusy(true);
+    const res = await adminApi.unsuspend(id);
+    if (res.ok) await reload();
+    setModBusy(false);
+    showToast(res.ok ? "Publicação reativada." : res.error);
+  }
 
   const related = items.filter((i) => i.subjectCode === item.subjectCode && i.id !== id).slice(0, 3);
 
@@ -114,17 +140,21 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
     addDownload(m.id);
   }
 
-  async function confirmDelete() {
+  /** `reason`: só quando a moderação apaga conteúdo de outra pessoa (vai no aviso ao autor). */
+  async function confirmDelete(reason?: string) {
     if (deleting) return;
     setDeleting(true);
-    const res = await deleteItem(id);
+    const res = await deleteItem(id, reason);
     if (!res.ok) {
       setDeleting(false);
       setConfirmOpen(false);
+      setModAction(null);
       showToast(res.error);
       return;
     }
-    showToast(item!.kind === "material" ? "Material apagado." : "Fórum apagado.");
+    showToast(
+      isAuthor ? (item!.kind === "material" ? "Material apagado." : "Fórum apagado.") : "Publicação apagada. O autor foi avisado.",
+    );
     router.replace(`/materias/${item!.subjectCode}`);
   }
 
@@ -154,6 +184,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <SubjectTag code={item.subjectCode} name={item.subjectName} />
             <TypeTag label={item.kind === "material" ? item.docType : item.tag} />
+            <ModerationBadges item={item} />
           </div>
           <h1 className="mt-1.5 text-[clamp(1.3rem,2.6vw,1.85rem)] font-semibold">{item.title}</h1>
           <p className="mt-2 text-[.85rem] text-stone">
@@ -177,6 +208,26 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         </div>
       )}
 
+      {item.isTest && (
+        <div role="note" className="mb-[18px] flex items-start gap-2.5 rounded-xl bg-gold-mist px-4 py-3 text-[.87rem] text-gold-deep">
+          <FlaskConical size={17} className="mt-px shrink-0" />
+          <p>
+            <strong>Publicação de teste.</strong> Só admins veem. Comentários, votos e denúncias aqui geram notificações
+            amarelas (de teste).
+          </p>
+        </div>
+      )}
+      {item.suspended && (
+        <div role="note" className="mb-[18px] flex items-start gap-2.5 rounded-xl bg-red-mist px-4 py-3 text-[.87rem] text-red-deep">
+          <Ban size={17} className="mt-px shrink-0" />
+          <p>
+            <strong>Publicação suspensa pela moderação.</strong>{" "}
+            {item.suspended.reason ? `Motivo: ${item.suspended.reason}. ` : ""}
+            {isAuthor ? "Ela não aparece para mais ninguém." : "Só admins e o autor veem."}
+          </p>
+        </div>
+      )}
+
       <div className="mb-[26px] flex flex-wrap gap-2">
         {item.kind === "material" && item.filePath && item.scanStatus === "clean" && (
           <button type="button" onClick={() => download(item)} className="btn btn-primary">
@@ -189,32 +240,86 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         <button type="button" onClick={share} className="btn btn-ghost">
           <Share2 size={13} /> Compartilhar
         </button>
-        {userId === item.authorId && (
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            disabled={deleting}
-            aria-haspopup="dialog"
-            className="btn btn-ghost text-red-deep hover:bg-red-mist disabled:opacity-60 sm:ml-auto"
-          >
-            <Trash2 size={14} /> Apagar
-          </button>
-        )}
-        {userId !== item.authorId && (
-          <button
-            type="button"
-            onClick={() => (userId ? setReportOpen(true) : showToast("Entre na sua conta para denunciar."))}
-            disabled={alreadyReported}
-            aria-haspopup="dialog"
-            title={alreadyReported ? "Você já denunciou esta publicação" : undefined}
-            className="btn btn-ghost text-stone hover:text-red-deep disabled:pointer-events-none disabled:opacity-60 sm:ml-auto"
-          >
-            <Flag size={14} /> {alreadyReported ? "Denunciado" : "Denunciar"}
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          {!isAuthor && (
+            <button
+              type="button"
+              onClick={() => (userId ? setReportOpen(true) : showToast("Entre na sua conta para denunciar."))}
+              disabled={alreadyReported}
+              aria-haspopup="dialog"
+              title={alreadyReported ? "Você já denunciou esta publicação" : undefined}
+              className="btn btn-ghost text-stone hover:text-red-deep disabled:pointer-events-none disabled:opacity-60"
+            >
+              <Flag size={14} /> {alreadyReported ? "Denunciado" : "Denunciar"}
+            </button>
+          )}
+          {isAdmin &&
+            (item.suspended ? (
+              <button type="button" onClick={unsuspend} disabled={modBusy} className="btn btn-ghost text-stone hover:text-ink disabled:opacity-60">
+                <RotateCcw size={14} /> Reativar
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setModAction("suspend")}
+                aria-haspopup="dialog"
+                className="btn btn-ghost text-stone hover:text-red-deep"
+              >
+                <Ban size={14} /> Suspender
+              </button>
+            ))}
+          {(isAuthor || isAdmin) && (
+            <button
+              type="button"
+              onClick={() => (isAuthor ? setConfirmOpen(true) : setModAction("delete"))}
+              disabled={deleting}
+              aria-haspopup="dialog"
+              className="btn btn-ghost text-red-deep hover:bg-red-mist disabled:opacity-60"
+            >
+              <Trash2 size={14} /> Apagar
+            </button>
+          )}
+        </div>
       </div>
 
       <ReportDialog key={`report-${item.id}-${reportOpen}`} target={reportOpen ? { type: "item", id: item.id } : null} onClose={() => setReportOpen(false)} />
+
+      {/* Moderação (admin em conteúdo de outra pessoa, ou suspensão): pede um motivo opcional, que vai para o autor. */}
+      <ConfirmDialog
+        open={modAction !== null}
+        title={modAction === "suspend" ? "Suspender esta publicação?" : "Apagar esta publicação (moderação)?"}
+        message={
+          <>
+            <p>
+              {modAction === "suspend" ? (
+                "Ela some para o público, as denúncias abertas dela são marcadas como resolvidas e o autor é avisado. Dá para reativar depois."
+              ) : (
+                <strong className="text-ink">Depois de apagada, a publicação não poderá ser recuperada.</strong>
+              )}
+            </p>
+            {modAction === "delete" && <p>Comentários, votos e o arquivo anexado também serão apagados. O autor é avisado.</p>}
+            <label className="mt-1 flex flex-col gap-1 text-[.82rem] font-medium text-stone">
+              Motivo para o autor (opcional)
+              <textarea
+                value={modReason}
+                onChange={(e) => setModReason(e.target.value)}
+                rows={2}
+                maxLength={500}
+                placeholder="Ex.: conteúdo ofensivo, material sem autorização…"
+                className="field resize-y"
+              />
+            </label>
+          </>
+        }
+        confirmLabel={modAction === "suspend" ? "Suspender" : "Apagar definitivamente"}
+        busyLabel={modAction === "suspend" ? "Suspendendo…" : "Apagando…"}
+        busy={modBusy || deleting}
+        onConfirm={() => (modAction === "suspend" ? suspend() : confirmDelete(modReason))}
+        onCancel={() => {
+          setModAction(null);
+          setModReason("");
+        }}
+      />
 
       <ConfirmDialog
         open={confirmOpen}
@@ -234,7 +339,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         confirmLabel="Apagar definitivamente"
         busyLabel="Apagando…"
         busy={deleting}
-        onConfirm={confirmDelete}
+        onConfirm={() => confirmDelete()}
         onCancel={() => setConfirmOpen(false)}
       />
 

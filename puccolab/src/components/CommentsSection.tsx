@@ -25,13 +25,18 @@ export default function CommentsSection({ item }: { item: Item }) {
   /** Comentário com a janela de denúncia aberta. */
   const [toReport, setToReport] = useState<string | null>(null);
 
+  /** Motivo, quando um admin apaga o comentário de outra pessoa (vai no aviso ao autor). */
+  const [modReason, setModReason] = useState("");
+  const moderating = toDelete !== null && item.comments.find((c) => c.id === toDelete)?.authorId !== user?.id;
+
   async function confirmDelete() {
     if (!toDelete || deleting) return;
     setDeleting(true);
-    const res = await deleteComment(item.id, toDelete);
+    const res = await deleteComment(item.id, toDelete, moderating ? modReason : undefined);
     setDeleting(false);
     setToDelete(null);
-    showToast(res.ok ? "Comentário apagado." : res.error);
+    setModReason("");
+    showToast(res.ok ? (moderating ? "Comentário apagado. O autor foi avisado." : "Comentário apagado.") : res.error);
   }
 
   async function submit(e: React.FormEvent) {
@@ -92,12 +97,12 @@ export default function CommentsSection({ item }: { item: Item }) {
                 <span className="min-w-0 flex-1">
                   <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
                 </span>
-                {user?.id === c.authorId && (
+                {(user?.id === c.authorId || user?.isAdmin) && (
                   <button
                     type="button"
                     onClick={() => setToDelete(c.id)}
-                    aria-label="Apagar comentário"
-                    title="Apagar comentário"
+                    aria-label={user?.id === c.authorId ? "Apagar comentário" : "Apagar comentário (moderação)"}
+                    title={user?.id === c.authorId ? "Apagar comentário" : "Apagar comentário (moderação)"}
                     aria-haspopup="dialog"
                     className="-my-1.5 -mr-1.5 flex size-8 items-center justify-center rounded-lg text-stone-light hover:bg-red-mist hover:text-red-deep"
                   >
@@ -135,17 +140,35 @@ export default function CommentsSection({ item }: { item: Item }) {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Apagar este comentário?"
+        title={moderating ? "Apagar este comentário (moderação)?" : "Apagar este comentário?"}
         message={
-          <p>
-            <strong className="text-ink">Depois de apagado, o comentário não poderá ser recuperado.</strong>
-          </p>
+          <>
+            <p>
+              <strong className="text-ink">Depois de apagado, o comentário não poderá ser recuperado.</strong>
+            </p>
+            {moderating && (
+              <label className="mt-1 flex flex-col gap-1 text-[.82rem] font-medium text-stone">
+                Motivo para o autor (opcional)
+                <textarea
+                  value={modReason}
+                  onChange={(e) => setModReason(e.target.value)}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Ex.: ofensivo, spam…"
+                  className="field resize-y"
+                />
+              </label>
+            )}
+          </>
         }
         confirmLabel="Apagar definitivamente"
         busyLabel="Apagando…"
         busy={deleting}
         onConfirm={confirmDelete}
-        onCancel={() => setToDelete(null)}
+        onCancel={() => {
+          setToDelete(null);
+          setModReason("");
+        }}
       />
     </div>
   );

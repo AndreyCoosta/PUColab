@@ -20,6 +20,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Apagar publicações e comentários** — o autor apaga o próprio material, fórum ou comentário, com janela de confirmação.
 - **Notificações** (sino no topo, com o número de não lidas e atualização em tempo real) — comentários no seu post, upvotes no seu post e nos seus comentários (uma notificação só por post ou comentário, que volta para o topo e atualiza o total a cada novo upvote) e mensagens da plataforma.
 - **Denúncias** — qualquer post, material ou comentário de outra pessoa pode ser denunciado, com o motivo (spam, assédio, discurso de ódio, violência, conteúdo sexual, suicídio/automutilação, informação falsa, plágio, fraude acadêmica, dados pessoais ou outro) e detalhes opcionais. Uma denúncia por pessoa por conteúdo; a denúncia guarda uma cópia do conteúdo para a moderação, e o total de denúncias de cada conteúdo só é visível para admins (que recebem uma notificação).
+- **Conta de admin** — permissão separada do vínculo (aluno/ex-aluno/professor). No menu lateral, o admin tem o **Painel de controle** (visão geral, fila de denúncias agrupadas por conteúdo com resolver/descartar/suspender/apagar, conteúdo fora do ar — bloqueado pelo antivírus, em análise ou suspenso — e envio de notificação para todos ou por matéria, vínculo, curso, pessoas específicas ou só admins) e a **Área de testes** (notificação de teste, publicações de teste visíveis só para admins e limpeza dos dados de teste). Admins podem suspender, reativar e apagar publicações e apagar comentários de outras pessoas; o autor recebe um aviso com o motivo. No sino, o admin vê três cores: normal, **vermelha** (denúncias e material bloqueado) e **amarela** (testes).
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
@@ -113,7 +114,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql` e `0013_denuncias.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql` e `0017_admin.sql` (a 0017 não depende da 0014–0016, do calendário, que chegam com a branch `Professor`).
 
 Depois abra <http://localhost:3000>.
 
@@ -138,6 +139,8 @@ puccolab/src/
 │   │   └── [code]/        # /materias/INF1010  → página da matéria
 │   ├── material/[id]/     # /material/m1       → detalhe do material
 │   ├── post/[id]/         # /post/p1           → detalhe do fórum
+│   ├── admin/             # /admin             → painel de controle (só admins)
+│   │   └── testes/        # /admin/testes      → área de testes (só admins)
 │   ├── login/             # /login             → entrar / criar conta
 │   ├── auth/confirm/      # destino do link de confirmação de e-mail
 │   ├── api/               # rotas do servidor: verificação (scan/[id], cron/scan), download/[id],
@@ -145,6 +148,7 @@ puccolab/src/
 │   ├── layout.tsx         # topbar + sidebars + tema salvo (fontes via next/font)
 │   └── globals.css        # tema do Tailwind (cores e fontes)
 ├── components/            # Topbar, Sidebars, Calendar, ItemCard, ItemDetail, PublishForm, ConfirmDialog, NotificationBell, ReportDialog...
+│   └── admin/             # painel de controle, fila de denúncias, conteúdo moderado, envio de notificação, área de testes
 ├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, files.ts, scan/ (VirusTotal), supabase/ (clientes e migrações)
 ├── store/                 # useStore (dados do Supabase), useNotifications (sino) e useUI (busca, filtros, menu, toast)
 └── proxy.ts               # renova a sessão do Supabase a cada requisição
@@ -201,7 +205,8 @@ python3 -m http.server
 - O cadastro aceita qualquer e-mail; ainda não há restrição a e-mails/matrículas da PUC.
 - Todos os itens são carregados de uma vez (sem paginação) — suficiente para o volume atual.
 - Ainda não há tela para editar publicações nem comentários (apagar já é possível).
-- Só o autor apaga o que publicou. A permissão de admin já existe (`profiles.is_admin`), mas por enquanto só faz o admin receber as notificações de denúncia; o painel de moderação ainda não existe. Para tornar alguém admin, no SQL Editor: `update public.profiles set is_admin = true where id = (select id from auth.users where email = 'email@da.pessoa');`
+- Para tornar alguém admin (só pelo SQL Editor, de propósito): `update public.profiles set is_admin = true where id = (select id from auth.users where email = 'email@da.pessoa');`. Quem é admin não é público: o site pergunta pela função `is_admin()`, que só responde sobre a própria conta.
+- Ainda não há registro (log) das ações de moderação além do status das denúncias, nem suspensão de contas de usuário — só de publicações.
 - As notificações podem ser desligadas por completo ou tipo por tipo (tabela `notification_settings`), mas ainda não há tela para isso: ela virá com o perfil do usuário.
 - Mensagens da plataforma já podem ser enviadas pelo servidor (`sendPlatformNotification`, com a chave secreta), mas ainda não há tela para escrevê-las: ela virá com as contas de admin.
 - Os comentários são reordenados por votos ao abrir a página ou quando entra/sai um comentário, não a cada voto (para o comentário não "pular" debaixo do mouse).

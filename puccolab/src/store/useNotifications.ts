@@ -19,6 +19,7 @@ type Row = {
   body: string | null;
   count: number;
   read_at: string | null;
+  is_test: boolean;
   updated_at: string;
   items: { title: string; kind: Item["kind"] } | null;
   comments: { body: string } | null;
@@ -27,7 +28,7 @@ type Row = {
 };
 
 // notifications chega em profiles por user_id e por actor_id: o "!fk" escolhe o ator.
-const COLS = `id, type, item_id, title, body, count, read_at, updated_at,
+const COLS = `id, type, item_id, title, body, count, read_at, is_test, updated_at,
   items(title, kind), comments(body), actor:profiles!notifications_actor_id_fkey(display_name),
   report:reports!notifications_report_id_fkey(reason)`;
 
@@ -49,6 +50,7 @@ function toNotification(r: Row): AppNotification {
     body: r.body,
     count: r.count,
     reportReason: r.report?.reason ?? null,
+    isTest: r.is_test,
   };
 }
 

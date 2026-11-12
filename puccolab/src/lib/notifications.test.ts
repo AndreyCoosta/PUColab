@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
+import { notificationCategory, notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
 
 const base: AppNotification = {
   id: "n1",
@@ -15,6 +15,7 @@ const base: AppNotification = {
   body: null,
   count: 1,
   reportReason: null,
+  isTest: false,
 };
 
 describe("texto das notificações", () => {
@@ -71,5 +72,32 @@ describe("notificações de denúncia (para admins)", () => {
       text: "Um comentário em “Dúvida sobre recursão” foi denunciado (1 denúncia)",
       detail: "Último motivo: Assédio ou bullying · texto ofensivo",
     });
+  });
+});
+
+describe("cores das notificações (admin)", () => {
+  it("normais, de admin (vermelhas) e de teste (amarelas)", () => {
+    expect(notificationCategory({ type: "comment", isTest: false })).toBe("normal");
+    expect(notificationCategory({ type: "moderation", isTest: false })).toBe("normal");
+    expect(notificationCategory({ type: "report", isTest: false })).toBe("admin");
+    expect(notificationCategory({ type: "comment_report", isTest: false })).toBe("admin");
+    expect(notificationCategory({ type: "blocked", isTest: false })).toBe("admin");
+    // teste vence: denúncia num post de teste é amarela
+    expect(notificationCategory({ type: "report", isTest: true })).toBe("test");
+    expect(notificationCategory({ type: "platform", isTest: true })).toBe("test");
+  });
+
+  it("material bloqueado: título guardado na notificação e leva ao painel", () => {
+    const n = { ...base, type: "blocked" as const, itemTitle: null, title: "Lista 3", body: "11 antivírus identificaram o arquivo como malicioso." };
+    expect(notificationText(n)).toEqual({
+      text: "O material “Lista 3” foi bloqueado pelo antivírus",
+      detail: "11 antivírus identificaram o arquivo como malicioso.",
+    });
+    expect(notificationHref(n)).toBe("/admin?aba=conteudo");
+  });
+
+  it("aviso da moderação ao autor", () => {
+    const n = { ...base, type: "moderation" as const, title: "Sua publicação foi suspensa pela moderação", body: "“X” — Motivo: spam" };
+    expect(notificationText(n)).toEqual({ text: "Sua publicação foi suspensa pela moderação", detail: "“X” — Motivo: spam" });
   });
 });

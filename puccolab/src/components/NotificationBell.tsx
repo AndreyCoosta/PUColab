@@ -2,24 +2,42 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare } from "lucide-react";
+import { Bell, CheckCheck, ChevronUp, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useNotifications } from "@/store/useNotifications";
-import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
+import {
+  notificationCategory,
+  notificationHref,
+  notificationText,
+  type AppNotification,
+  type NotificationCategory,
+} from "@/lib/notifications";
 import { timeAgo } from "@/lib/utils";
 
 const ICONS = {
   platform: { Icon: Megaphone, color: "bg-blue-mist text-blue-deep", label: "PUColab" },
   comment: { Icon: MessageSquare, color: "bg-chip text-stone", label: "Comentário" },
   upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+  comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
   report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
   comment_report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
-  comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+  blocked: { Icon: ShieldAlert, color: "bg-red-mist text-red-deep", label: "Antivírus" },
+  moderation: { Icon: ShieldCheck, color: "bg-chip text-stone", label: "Moderação" },
 } as const;
+
+/** Cores por categoria: normal (azul), de admin (vermelha) e de teste (amarela). */
+const CATEGORY: Record<NotificationCategory, { unread: string; chip: string | null; dot: string; border: string }> = {
+  normal: { unread: "bg-blue-mist/40", chip: null, dot: "bg-blue", border: "border-l-transparent" },
+  admin: { unread: "bg-red-mist/60", chip: "bg-red-mist text-red-deep", dot: "bg-red", border: "border-l-red" },
+  test: { unread: "bg-gold-mist/70", chip: "bg-gold-mist text-gold-deep", dot: "bg-gold", border: "border-l-gold" },
+};
 
 function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { text, detail } = notificationText(n);
-  const { Icon, color, label } = ICONS[n.type];
+  const category = notificationCategory(n);
+  const style = CATEGORY[category];
+  const { Icon, color, label } = category === "test" ? { ...ICONS[n.type], color: "bg-gold-mist text-gold-deep" } : ICONS[n.type];
   const clickable = notificationHref(n) !== null || !n.read;
+  const tag = category === "test" ? "Teste" : category === "admin" ? `Admin · ${label}` : n.type === "platform" ? label : null;
   return (
     <li>
       <button
@@ -27,20 +45,30 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
         role="menuitem"
         onClick={() => onOpen(n)}
         disabled={!clickable}
-        className={`flex w-full gap-3 px-4 py-3 text-left transition-colors enabled:hover:bg-paper ${n.read ? "" : "bg-blue-mist/40"}`}
+        className={`flex w-full gap-3 border-l-[3px] px-4 py-3 text-left transition-colors enabled:hover:bg-paper ${style.border} ${n.read ? "" : style.unread}`}
       >
         <span aria-hidden className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${color}`}>
-          <Icon size={16} strokeWidth={n.type === "upvote" || n.type === "comment_upvote" ? 2.6 : 2} />
+          {category === "test" && n.type === "platform" ? (
+            <FlaskConical size={16} />
+          ) : (
+            <Icon size={16} strokeWidth={n.type === "upvote" || n.type === "comment_upvote" ? 2.6 : 2} />
+          )}
         </span>
         <span className="min-w-0 flex-1">
-          {n.type === "platform" && (
-            <span className="mb-0.5 block text-[.7rem] font-semibold uppercase tracking-wide text-blue-deep">{label}</span>
+          {tag && (
+            <span
+              className={`mb-1 inline-block rounded px-1.5 py-px text-[.66rem] font-semibold uppercase tracking-wide ${
+                style.chip ?? "px-0 text-blue-deep"
+              }`}
+            >
+              {tag}
+            </span>
           )}
           <span className={`block text-[.87rem] leading-snug ${n.read ? "text-stone" : "font-medium text-ink"}`}>{text}</span>
           {detail && <span className="mt-0.5 block text-[.8rem] leading-snug text-stone">{detail}</span>}
           <span className="mt-1 block text-[.74rem] text-stone-light">{timeAgo(n.date)}</span>
         </span>
-        {!n.read && <span aria-label="Não lida" className="mt-2 size-2 shrink-0 rounded-full bg-blue" />}
+        {!n.read && <span aria-label="Não lida" className={`mt-2 size-2 shrink-0 rounded-full ${style.dot}`} />}
       </button>
     </li>
   );

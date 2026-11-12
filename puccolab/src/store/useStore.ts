@@ -31,6 +31,9 @@ type ItemRow = {
   file_name: string | null;
   scan_status: ScanStatus;
   scan_reason: string | null;
+  is_test: boolean;
+  suspended_at: string | null;
+  suspension_reason: string | null;
   subjects: { name: string } | null;
   profiles: { display_name: string | null } | null;
   comments: CommentRow[];
@@ -40,7 +43,7 @@ type ItemRow = {
 // e sem a dica o PostgREST responde 300 (relação ambígua).
 const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return {
@@ -64,6 +67,8 @@ function toItem(r: ItemRow): Item {
     date: r.created_at,
     score: r.score,
     comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
+    isTest: r.is_test,
+    suspended: r.suspended_at ? { at: r.suspended_at, reason: r.suspension_reason } : null,
   };
   return r.kind === "material"
     ? {
@@ -88,6 +93,8 @@ export type NewItem = {
   text: string;
   category: string;
   file?: File | null;
+  /** Publicação de teste (só admins): visível só para admins. */
+  isTest?: boolean;
 };
 
 /** Resultado das ações: `error` é uma mensagem pronta pra mostrar ao usuário. */
@@ -96,9 +103,12 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const NEED_LOGIN = "Entre na sua conta para continuar.";
 
 /** DELETE numa rota do servidor; a rota devolve { error } com a mensagem pronta. */
-async function apiDelete(url: string, fallback: string): Promise<Result> {
+async function apiDelete(url: string, fallback: string, reason?: string): Promise<Result> {
   try {
-    const res = await fetch(url, { method: "DELETE" });
+    const res = await fetch(url, {
+      method: "DELETE",
+      ...(reason ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ reason }) } : {}),
+    });
     if (res.ok) return { ok: true };
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, error: body?.error ?? fallback };
@@ -130,8 +140,9 @@ type State = {
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
   checkScan: (id: string) => Promise<void>;
-  deleteItem: (id: string) => Promise<Result>;
-  deleteComment: (itemId: string, commentId: string) => Promise<Result>;
+  /** `reason`: motivo da moderação, quando um admin apaga o conteúdo de outra pessoa. */
+  deleteItem: (id: string, reason?: string) => Promise<Result>;
+  deleteComment: (itemId: string, commentId: string, reason?: string) => Promise<Result>;
   report: (target: ReportTarget, reason: ReportReason, details: string) => Promise<Result>;
   ensureSubject: (code: string, name: string) => Promise<Result>;
 };
@@ -281,7 +292,7 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  addItem: async ({ kind, subjectCode, title, text, category, file }) => {
+  addItem: async ({ kind, subjectCode, title, text, category, file, isTest = false }) => {
     const { user } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
     const supabase = createClient();
@@ -310,6 +321,7 @@ export const useStore = create<State>()((set, get) => ({
         tag: kind === "post" ? category : null,
         file_path: filePath,
         file_name: filePath ? file!.name : null,
+        is_test: isTest,
       })
       .select(ITEM_COLS)
       .single();
@@ -362,9 +374,9 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  deleteItem: async (id) => {
+  deleteItem: async (id, reason) => {
     if (!get().user) return { ok: false, error: NEED_LOGIN };
-    const res = await apiDelete(`/api/items/${id}`, "Não foi possível apagar a publicação.");
+    const res = await apiDelete(`/api/items/${id}`, "Não foi possível apagar a publicação.", reason);
     if (!res.ok) return res;
     set((s) => {
       const myVotes = { ...s.myVotes };
@@ -378,9 +390,9 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  deleteComment: async (itemId, commentId) => {
+  deleteComment: async (itemId, commentId, reason) => {
     if (!get().user) return { ok: false, error: NEED_LOGIN };
-    const res = await apiDelete(`/api/comments/${commentId}`, "Não foi possível apagar o comentário.");
+    const res = await apiDelete(`/api/comments/${commentId}`, "Não foi possível apagar o comentário.", reason);
     if (!res.ok) return res;
     set((s) => {
       const myCommentVotes = { ...s.myCommentVotes };

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, BookOpen, ChevronDown, Home } from "lucide-react";
+import { Bookmark, BookOpen, ChevronDown, Home, LayoutDashboard, Wrench } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import type { Subject } from "@/lib/types";
 import { useUI } from "@/store/useUI";
@@ -71,6 +71,7 @@ export default function SidebarLeft() {
   const subjects = useAllSubjects();
   const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav, closeMenu } = useUI();
   const mySubjects = useStore((s) => s.mySubjects);
+  const isAdmin = useStore((s) => s.user?.isAdmin ?? false);
   // "Minhas disciplinas" (do cadastro ou da página da matéria) vêm primeiro; todas, por departamento, depois.
   const mine = mySubjects.map((c) => subjects.find((s) => s.code === c)).filter((s): s is Subject => !!s);
   const { depts, order } = groupByDept(subjects);
@@ -132,6 +133,30 @@ export default function SidebarLeft() {
             <span className="rail-tip" aria-hidden>Salvos</span>
           </button>
         </nav>
+
+        {isAdmin && (
+          <nav aria-label="Administração" className="flex flex-col gap-0.5 border-t border-rule pt-3">
+            <span className={`px-2.5 pb-1 text-[.72rem] font-semibold uppercase tracking-wide text-red-deep ${hideRail}`}>Admin</span>
+            <Link
+              href="/admin"
+              onClick={closeMenu}
+              aria-label="Painel de controle"
+              className={`${sideLink} ${railLink} ${pathname === "/admin" ? sideActive : "[&_svg]:text-stone"}`}
+            >
+              <LayoutDashboard size={15} /> <span className={hideRail}>Painel de controle</span>
+              <span className="rail-tip" aria-hidden>Painel de controle</span>
+            </Link>
+            <Link
+              href="/admin/testes"
+              onClick={closeMenu}
+              aria-label="Área de testes"
+              className={`${sideLink} ${railLink} ${pathname === "/admin/testes" ? sideActive : "[&_svg]:text-stone"}`}
+            >
+              <Wrench size={15} /> <span className={hideRail}>Área de testes</span>
+              <span className="rail-tip" aria-hidden>Área de testes</span>
+            </Link>
+          </nav>
+        )}
 
         <div className={`divide-y divide-rule border-t border-rule ${hideRail}`}>
           {mine.length > 0 && (

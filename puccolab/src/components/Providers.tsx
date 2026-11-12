@@ -8,8 +8,13 @@ import { useNotifications } from "@/store/useNotifications";
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY } from "@/lib/sidebar";
 
 async function loadProfile(userId: string) {
-  const { data } = await createClient().from("profiles").select("id, display_name").eq("id", userId).single();
-  return { id: userId, displayName: data?.display_name ?? "Anônimo" };
+  const supabase = createClient();
+  // is_admin não é público (migração 0017): a função responde só sobre quem está logado.
+  const [{ data }, admin] = await Promise.all([
+    supabase.from("profiles").select("id, display_name").eq("id", userId).single(),
+    supabase.rpc("is_admin"),
+  ]);
+  return { id: userId, displayName: data?.display_name ?? "Anônimo", isAdmin: admin.data === true };
 }
 
 /** Carrega os dados do Supabase depois que a página monta e acompanha login/logout. */
