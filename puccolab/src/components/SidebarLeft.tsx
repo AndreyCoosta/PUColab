@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, BookOpen, ChevronDown, Home } from "lucide-react";
-import { useAllSubjects } from "@/store/useStore";
+import { useAllSubjects, useStore } from "@/store/useStore";
+import type { Subject } from "@/lib/types";
 import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
 
@@ -39,12 +40,39 @@ function useCollapsedDepts() {
   return { collapsed, toggle };
 }
 
+/** Chave da seção "Minhas disciplinas" na lista de seções encolhidas. */
+const MINE = "__minhas__";
+
+function SubjectLink({ s, active, onClick }: { s: Subject; active: boolean; onClick: () => void }) {
+  return (
+    <Link
+      href={`/materias/${s.code}`}
+      onClick={onClick}
+      title={s.name}
+      className={`flex w-full items-baseline gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-paper"}`}
+    >
+      <span
+        className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}
+      >
+        {s.code}
+      </span>
+      <span
+        className={`text-[.85rem] leading-snug ${active ? "text-blue-deep" : "text-ink"}`}
+      >
+        {s.name}
+      </span>
+    </Link>
+  );
+}
+
 export default function SidebarLeft() {
   const pathname = usePathname();
   const router = useRouter();
   const subjects = useAllSubjects();
   const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav } = useUI();
-  // TODO: mostrar só as disciplinas do curso do usuário quando o perfil tiver o curso.
+  const mySubjects = useStore((s) => s.mySubjects);
+  // "Minhas disciplinas" (do cadastro ou da página da matéria) vêm primeiro; todas, por departamento, depois.
+  const mine = mySubjects.map((c) => subjects.find((s) => s.code === c)).filter((s): s is Subject => !!s);
   const { depts, order } = groupByDept(subjects);
   const { collapsed, toggle } = useCollapsedDepts();
 
@@ -106,6 +134,25 @@ export default function SidebarLeft() {
         </nav>
 
         <div className={`divide-y divide-rule border-t border-rule ${hideRail}`}>
+          {mine.length > 0 && (
+            <div className="py-1.5">
+              <button
+                type="button"
+                onClick={() => toggle(MINE)}
+                aria-expanded={!collapsed.includes(MINE)}
+                aria-controls="depto-minhas"
+                className="flex w-full items-center justify-between rounded-[10px] px-2.5 pb-1 pt-2 text-left text-[.8rem] font-semibold text-blue-deep"
+              >
+                <span>Minhas disciplinas</span>
+                <ChevronDown size={15} className={`transition-transform ${collapsed.includes(MINE) ? "-rotate-90" : ""}`} />
+              </button>
+              <div id="depto-minhas" hidden={collapsed.includes(MINE)}>
+                {mine.map((s) => (
+                  <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={resetNav} />
+                ))}
+              </div>
+            </div>
+          )}
           {order.map((d) => {
             const isOpen = !collapsed.includes(d);
             const listId = `depto-${d.replace(/\W+/g, "-")}`;
@@ -125,29 +172,9 @@ export default function SidebarLeft() {
                   />
                 </button>
                 <div id={listId} hidden={!isOpen}>
-                  {depts[d].map((s) => {
-                    const active = activeCode === s.code;
-                    return (
-                      <Link
-                        key={s.code}
-                        href={`/materias/${s.code}`}
-                        onClick={resetNav}
-                        title={s.name}
-                        className={`flex w-full items-baseline gap-2 rounded-[10px] px-2.5 py-1.5 text-left ${active ? "bg-blue-mist" : "hover:bg-paper"}`}
-                      >
-                        <span
-                          className={`shrink-0 font-mono text-[.76rem] ${active ? "font-semibold text-blue-deep" : "text-stone"}`}
-                        >
-                          {s.code}
-                        </span>
-                        <span
-                          className={`text-[.85rem] leading-snug ${active ? "text-blue-deep" : "text-ink"}`}
-                        >
-                          {s.name}
-                        </span>
-                      </Link>
-                    );
-                  })}
+                  {depts[d].map((s) => (
+                    <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={resetNav} />
+                  ))}
                 </div>
               </div>
             );

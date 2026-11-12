@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, MailCheck, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAllSubjects, useStore } from "@/store/useStore";
+import type { Subject } from "@/lib/types";
 import { useUI } from "@/store/useUI";
 import { authMessage } from "@/lib/auth";
 import { COURSES, PERIOD_OPTIONS, ROLES, type Role } from "@/lib/courses";
@@ -26,9 +27,17 @@ const STEP_TITLES: Record<Step, string> = {
   access: "E-mail e senha",
 };
 
+function titleOf(s: Step, role: Role) {
+  return s === "subjects" && role === "aluno" ? "Suas disciplinas" : STEP_TITLES[s];
+}
+
+/** Disciplina no currículo do curso e o período recomendado (tabela course_subjects). */
+type CurriculumRow = { subject_code: string; period: number | null };
+
 /** Etapas de cada vínculo: o formulário vai de cartão em cartão. */
 function stepsFor(role: Role): Step[] {
   if (role === "professor") return ["role", "name", "departments", "subjects", "access"];
+  if (role === "aluno") return ["role", "name", "course", "subjects", "access"];
   return ["role", "name", "course", "access"];
 }
 
@@ -50,6 +59,10 @@ export default function SignupForm({ next }: { next: string }) {
   const [depts, setDepts] = useState<string[]>([""]);
   const [codes, setCodes] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
+  // Currículo do curso digitado; null enquanto carrega.
+  const [curriculum, setCurriculum] = useState<CurriculumRow[] | null>(null);
+  // Curso e período cujas disciplinas já foram marcadas: voltar e avançar não desfaz o que a pessoa mudou.
+  const prefilled = useRef("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -77,10 +90,42 @@ export default function SignupForm({ next }: { next: string }) {
     el?.focus();
   }, [index]);
 
+  // Aluno: ao abrir a etapa de disciplinas, busca o currículo do curso e marca as do período.
+  useEffect(() => {
+    if (step !== "subjects" || role !== "aluno") return;
+    const key = `${course.trim().toLowerCase()}|${period}`;
+    let alive = true;
+    createClient()
+      .from("course_subjects")
+      .select("subject_code, period")
+      .ilike("course", course.trim().replace(/[\\%_]/g, "\\$&"))
+      .then(({ data }) => {
+        if (!alive) return;
+        const rows = (data ?? []) as CurriculumRow[];
+        setCurriculum(rows);
+        if (prefilled.current !== key) {
+          prefilled.current = key;
+          setCodes(rows.filter((r) => String(r.period) === period).map((r) => r.subject_code));
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [step, role, course, period]);
+
   const allDepts = useMemo(() => [...new Set(subjects.map((s) => s.dept))].sort((a, b) => a.localeCompare(b)), [subjects]);
-  const deptSubjects = subjects.filter((s) => depts.includes(s.dept));
   const q = filter.trim().toLowerCase();
-  const shownSubjects = q ? deptSubjects.filter((s) => s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) : deptSubjects;
+  const matches = (s: Subject) => s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+  // Professor: disciplinas dos departamentos escolhidos. Aluno: as do currículo do curso, por período;
+  // filtrando, procura em todas (para achar optativas e disciplinas de outros cursos).
+  const periodOf = new Map((curriculum ?? []).map((r) => [r.subject_code, r.period]));
+  const baseSubjects =
+    role === "professor"
+      ? subjects.filter((s) => depts.includes(s.dept))
+      : periodOf.size
+        ? subjects.filter((s) => periodOf.has(s.code)).sort((a, b) => (periodOf.get(a.code) ?? 99) - (periodOf.get(b.code) ?? 99) || a.code.localeCompare(b.code))
+        : subjects;
+  const shownSubjects = q ? (role === "professor" ? baseSubjects : subjects).filter(matches) : baseSubjects;
 
   /** Motivo para não sair da etapa, ou null se está completa. */
   function problem(s: Step): string | null {
@@ -109,7 +154,11 @@ export default function SignupForm({ next }: { next: string }) {
   }
 
   function chooseRole(r: Role) {
-    if (r !== role) setReached(0); // as etapas seguintes mudam com o vínculo
+    if (r !== role) {
+      setReached(0); // as etapas seguintes mudam com o vínculo
+      setCodes([]);
+      prefilled.current = "";
+    }
     setRole(r);
     setError("");
   }
@@ -147,10 +196,14 @@ export default function SignupForm({ next }: { next: string }) {
     const p = problem("access");
     if (p) return setError(p);
 
-    // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil (migração 0009).
+    // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil e as disciplinas
+    // em user_subjects (migrações 0009 e 0011).
     const data: Record<string, unknown> = { display_name: name.trim().slice(0, 40), role };
     if (role !== "professor") data.course = course.trim().slice(0, 120);
-    if (role === "aluno") data.period = period;
+    if (role === "aluno") {
+      data.period = period;
+      data.subject_codes = codes;
+    }
     if (role === "professor") {
       data.departments = chosenDepts;
       data.subject_codes = codes;
@@ -216,7 +269,7 @@ export default function SignupForm({ next }: { next: string }) {
                     onClick={() => canOpen && goTo(i)}
                     disabled={!canOpen}
                     aria-current={i === index ? "step" : undefined}
-                    aria-label={`Etapa ${i + 1}: ${STEP_TITLES[s]}`}
+                    aria-label={`Etapa ${i + 1}: ${titleOf(s, role)}`}
                     className={`rounded-full transition-all duration-200 ${
                       i === index ? "h-2.5 w-6 bg-blue" : i < index ? "size-2.5 bg-blue/60 hover:bg-blue" : canOpen ? "size-2.5 bg-rule hover:bg-stone-light" : "size-2.5 bg-rule"
                     } disabled:cursor-default focus-visible:outline-offset-4`}
@@ -226,7 +279,7 @@ export default function SignupForm({ next }: { next: string }) {
             </nav>
           </div>
 
-          <h1 className="mb-5 text-[1.35rem] font-semibold leading-tight">{STEP_TITLES[step]}</h1>
+          <h1 className="mb-5 text-[1.35rem] font-semibold leading-tight">{titleOf(step, role)}</h1>
 
           {step === "role" && (
             <div role="radiogroup" aria-label="Vínculo com a PUC" className="grid gap-2">
@@ -325,7 +378,13 @@ export default function SignupForm({ next }: { next: string }) {
           {step === "subjects" && (
             <>
               <p className="-mt-3 mb-3 text-[.84rem] text-stone">
-                Opcional{codes.length ? ` · ${codes.length} escolhidas` : ""}. Você pode pular esta etapa.
+                {role === "aluno"
+                  ? curriculum === null
+                    ? "Carregando o currículo do seu curso…"
+                    : periodOf.size
+                      ? `Marcamos as do seu período no currículo. Ajuste como quiser${codes.length ? ` · ${codes.length} escolhidas` : ""}.`
+                      : `Ainda não temos o currículo do seu curso: procure suas disciplinas${codes.length ? ` · ${codes.length} escolhidas` : ""}.`
+                  : `Opcional${codes.length ? ` · ${codes.length} escolhidas` : ""}. Você pode pular esta etapa.`}
               </p>
               <div className="rounded-xl border border-rule">
                 <input
@@ -337,8 +396,15 @@ export default function SignupForm({ next }: { next: string }) {
                   className="w-full border-b border-rule bg-transparent px-3 py-2.5 text-[.88rem] outline-none"
                 />
                 <ul className="max-h-64 overflow-y-auto p-1.5">
-                  {shownSubjects.map((s) => (
+                  {shownSubjects.map((s, i) => (
                     <li key={s.code}>
+                      {/* Aluno sem filtro: título de cada período do currículo */}
+                      {role === "aluno" && !q && periodOf.size > 0 && periodOf.get(s.code) !== periodOf.get(shownSubjects[i - 1]?.code ?? "") && (
+                        <p className={`px-2 pb-1 text-[.74rem] font-semibold uppercase tracking-[.04em] text-stone ${i === 0 ? "pt-1" : "pt-3"}`}>
+                          {periodOf.get(s.code) ? `${periodOf.get(s.code)}º período` : "Sem período fixo"}
+                          {String(periodOf.get(s.code)) === period && " · o seu"}
+                        </p>
+                      )}
                       <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-chip">
                         <input type="checkbox" checked={codes.includes(s.code)} onChange={() => toggleCode(s.code)} className="size-4 accent-[var(--color-blue)]" />
                         <span className="shrink-0 font-mono text-[.76rem] text-stone">{s.code}</span>

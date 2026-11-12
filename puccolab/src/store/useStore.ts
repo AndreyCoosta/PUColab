@@ -114,12 +114,15 @@ type State = {
   /** Votos do usuário em comentários, por id do comentário. */
   myCommentVotes: Record<string, number>;
   user: Profile | null;
+  /** Códigos das disciplinas do usuário ("Minhas disciplinas", tabela user_subjects). */
+  mySubjects: string[];
   loadError: string | null;
   load: () => Promise<void>;
   setUser: (user: Profile | null) => Promise<void>;
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
+  toggleMySubject: (code: string) => Promise<Result>;
   addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
@@ -137,6 +140,7 @@ export const useStore = create<State>()((set, get) => ({
   myVotes: {},
   myCommentVotes: {},
   user: null,
+  mySubjects: [],
   loadError: null,
 
   load: async () => {
@@ -158,20 +162,22 @@ export const useStore = create<State>()((set, get) => ({
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {} });
+      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [] });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved] = await Promise.all([
+    const [votes, commentVotes, saved, mine] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
+      supabase.from("user_subjects").select("subject_code").order("created_at"),
     ]);
     set({
       user,
       myVotes: Object.fromEntries((votes.data ?? []).map((v) => [v.item_id, v.value])),
       myCommentVotes: Object.fromEntries((commentVotes.data ?? []).map((v) => [v.comment_id, v.value])),
       savedIds: (saved.data ?? []).map((s) => s.item_id),
+      mySubjects: (mine.data ?? []).map((s) => s.subject_code),
     });
   },
 
@@ -240,6 +246,25 @@ export const useStore = create<State>()((set, get) => ({
     if (error) {
       flip();
       return { ok: false, error: "Não foi possível salvar." };
+    }
+    return { ok: true };
+  },
+
+  toggleMySubject: async (code) => {
+    const { user, mySubjects } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    const had = mySubjects.includes(code);
+    const flip = () =>
+      set((s) => ({ mySubjects: s.mySubjects.includes(code) ? s.mySubjects.filter((x) => x !== code) : [...s.mySubjects, code] }));
+
+    flip();
+    const table = createClient().from("user_subjects");
+    const { error } = had
+      ? await table.delete().eq("subject_code", code)
+      : await table.insert({ user_id: user.id, subject_code: code });
+    if (error) {
+      flip();
+      return { ok: false, error: /limite/i.test(error.message) ? "Você já tem o máximo de 60 disciplinas." : "Não foi possível atualizar suas disciplinas." };
     }
     return { ok: true };
   },

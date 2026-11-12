@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Check, Plus } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
@@ -58,6 +59,25 @@ export function SubjectsDirectory() {
   );
 }
 
+/** Põe ou tira a matéria de "Minhas disciplinas". */
+function MySubjectButton({ code }: { code: string }) {
+  const mine = useStore((s) => s.mySubjects.includes(code));
+  const toggleMySubject = useStore((s) => s.toggleMySubject);
+  const showToast = useUI((s) => s.showToast);
+
+  async function toggle() {
+    const res = await toggleMySubject(code);
+    showToast(res.ok ? (mine ? "Removida das suas disciplinas." : "Adicionada às suas disciplinas.") : res.error);
+  }
+
+  return (
+    <button type="button" onClick={toggle} aria-pressed={mine} className={`btn shrink-0 ${mine ? "btn-ghost text-blue-deep" : "btn-secondary"}`}>
+      {mine ? <Check size={15} /> : <Plus size={15} />}
+      {mine ? "Nas minhas disciplinas" : "Adicionar às minhas"}
+    </button>
+  );
+}
+
 export function SubjectView({ code }: { code: string }) {
   const items = useStore((s) => s.items);
   const subjects = useAllSubjects();
@@ -68,11 +88,16 @@ export function SubjectView({ code }: { code: string }) {
   return (
     <>
       <div className="mb-1.5 rounded-xl border border-rule bg-surface px-[22px] py-5">
-        <span className="eyebrow">
-          {subject.dept} · <span className="font-mono">{subject.code}</span>
-        </span>
-        {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
-        <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="eyebrow">
+              {subject.dept} · <span className="font-mono">{subject.code}</span>
+            </span>
+            {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
+            <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
+          </div>
+          <MySubjectButton code={subject.code} />
+        </div>
         <p className="mt-2 text-[.82rem] text-stone">
           {list.filter((i) => i.kind === "material").length} materiais · {list.filter((i) => i.kind === "post").length} fóruns
         </p>
