@@ -12,7 +12,7 @@ type CommentRow = {
   body: string;
   created_at: string;
   score: number;
-  profiles: { display_name: string | null } | null;
+  profiles: { display_name: string | null; role: string | null } | null;
 };
 type ItemRow = {
   id: string;
@@ -35,21 +35,22 @@ type ItemRow = {
   suspended_at: string | null;
   suspension_reason: string | null;
   subjects: { name: string } | null;
-  profiles: { display_name: string | null } | null;
+  profiles: { display_name: string | null; role: string | null } | null;
   comments: CommentRow[];
 };
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
-const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name)";
+const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, subjects(name), profiles!items_author_id_fkey(display_name, role), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return {
     id: c.id,
     authorId: c.author_id,
     author: c.profiles?.display_name ?? "Anônimo",
+    authorIsProfessor: c.profiles?.role === "professor",
     body: c.body,
     date: c.created_at,
     score: c.score,
@@ -64,6 +65,7 @@ function toItem(r: ItemRow): Item {
     subjectName: r.subjects?.name ?? r.subject_code,
     title: r.title,
     author: r.profiles?.display_name ?? "Anônimo",
+    authorIsProfessor: r.profiles?.role === "professor",
     date: r.created_at,
     score: r.score,
     comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
@@ -135,7 +137,6 @@ type State = {
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
-  toggleMySubject: (code: string) => Promise<Result>;
   addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
@@ -269,25 +270,6 @@ export const useStore = create<State>()((set, get) => ({
     if (error) {
       flip();
       return { ok: false, error: "Não foi possível salvar." };
-    }
-    return { ok: true };
-  },
-
-  toggleMySubject: async (code) => {
-    const { user, mySubjects } = get();
-    if (!user) return { ok: false, error: NEED_LOGIN };
-    const had = mySubjects.includes(code);
-    const flip = () =>
-      set((s) => ({ mySubjects: s.mySubjects.includes(code) ? s.mySubjects.filter((x) => x !== code) : [...s.mySubjects, code] }));
-
-    flip();
-    const table = createClient().from("user_subjects");
-    const { error } = had
-      ? await table.delete().eq("subject_code", code)
-      : await table.insert({ user_id: user.id, subject_code: code });
-    if (error) {
-      flip();
-      return { ok: false, error: /limite/i.test(error.message) ? "Você já tem o máximo de 60 disciplinas." : "Não foi possível atualizar suas disciplinas." };
     }
     return { ok: true };
   },

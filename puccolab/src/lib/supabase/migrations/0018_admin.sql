@@ -1,5 +1,6 @@
--- 0017: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0016.
--- (Numerada 0017 porque a branch Professor já usa 0014–0016 para o calendário; não depende delas.)
+-- 0018: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0017.
+-- (Criada como 0014 e depois 0017; renumerada porque a main já usa 0014–0017 para o calendário.
+--  As regras de tipo de notificação abaixo já incluem os tipos do calendário, event e event_reminder.)
 --
 -- O que entra:
 --   • Quem é admin deixa de ser público (profiles.is_admin sai da leitura geral).
@@ -61,7 +62,8 @@ alter table public.notifications add column is_test boolean not null default fal
 
 alter table public.notifications drop constraint notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in (
-  'platform', 'comment', 'upvote', 'comment_upvote', 'report', 'comment_report', 'blocked', 'moderation'
+  'platform', 'comment', 'upvote', 'comment_upvote', 'report', 'comment_report', 'blocked', 'moderation',
+  'event', 'event_reminder'
 ));
 alter table public.notifications drop constraint notifications_fields;
 alter table public.notifications add constraint notifications_fields check (
@@ -73,6 +75,8 @@ alter table public.notifications add constraint notifications_fields check (
   or (type = 'comment_report' and item_id is not null and comment_id is not null)
   or (type = 'blocked' and item_id is not null)
   or (type = 'moderation' and title is not null)
+  or (type = 'event' and event_id is not null)
+  or (type = 'event_reminder' and event_id is not null and event_date is not null)
 );
 create unique index notifications_blocked_once on public.notifications (user_id, item_id) where type = 'blocked';
 
@@ -88,6 +92,8 @@ language sql stable security definer set search_path = '' as $$
       when 'report' then s.reports
       when 'comment_report' then s.reports
       when 'blocked' then s.reports
+      when 'event' then s.events
+      when 'event_reminder' then s.events
       else false end
       from public.notification_settings s
      where s.user_id = target

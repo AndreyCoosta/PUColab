@@ -5,6 +5,7 @@ import Topbar from "@/components/Topbar";
 import AppShell from "@/components/AppShell";
 import Providers from "@/components/Providers";
 import PublishDialog from "@/components/PublishDialog";
+import EventDialog from "@/components/EventDialog";
 import { THEME_KEY } from "@/lib/theme";
 import { SIDEBAR_BOOT_SCRIPT } from "@/lib/sidebar";
 
@@ -47,6 +48,7 @@ export default function RootLayout({
         <Topbar />
         <AppShell>{children}</AppShell>
         <PublishDialog />
+        <EventDialog />
       </body>
     </html>
   );

@@ -9,7 +9,7 @@ import {
   type NotificationSettings,
   type NotificationType,
 } from "@/lib/notifications";
-import type { Item } from "@/lib/types";
+import type { CalendarKind, Item } from "@/lib/types";
 
 type Row = {
   id: string;
@@ -25,12 +25,16 @@ type Row = {
   comments: { body: string } | null;
   actor: { display_name: string | null } | null;
   report: { reason: string } | null;
+  event_id: string | null;
+  event_date: string | null;
+  event: { id: string; title: string | null; kind: CalendarKind; starts_at: string; subjects: { name: string } | null } | null;
 };
 
 // notifications chega em profiles por user_id e por actor_id: o "!fk" escolhe o ator.
 const COLS = `id, type, item_id, title, body, count, read_at, is_test, updated_at,
   items(title, kind), comments(body), actor:profiles!notifications_actor_id_fkey(display_name),
-  report:reports!notifications_report_id_fkey(reason)`;
+  report:reports!notifications_report_id_fkey(reason), event_id, event_date,
+  event:calendar_events(id, title, kind, starts_at, subjects(name))`;
 
 /** Quantas notificações a lista mostra (as mais recentes). */
 const LIMIT = 30;
@@ -51,6 +55,10 @@ function toNotification(r: Row): AppNotification {
     count: r.count,
     reportReason: r.report?.reason ?? null,
     isTest: r.is_test,
+    event: r.event
+      ? { id: r.event.id, title: r.event.title, kind: r.event.kind, startsAt: r.event.starts_at, subjectName: r.event.subjects?.name ?? null }
+      : null,
+    eventDate: r.event_date,
   };
 }
 
@@ -151,7 +159,7 @@ export const useNotifications = create<State>()((set, get) => ({
     if (!userId) return;
     const { data } = await createClient()
       .from("notification_settings")
-      .select("enabled, platform, comments, upvotes, reports")
+      .select("enabled, platform, comments, upvotes, reports, events")
       .maybeSingle();
     if (get().userId === userId) set({ settings: data ?? DEFAULT_NOTIFICATION_SETTINGS });
   },

@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Chamadas do painel de admin. Todas vão para funções do banco (migração 0017) que conferem
+ * Chamadas do painel de admin. Todas vão para funções do banco (migração 0018) que conferem
  * is_admin() antes de qualquer coisa: quem não é admin recebe erro, mesmo chamando direto.
  */
 

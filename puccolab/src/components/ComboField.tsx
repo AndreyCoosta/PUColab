@@ -15,6 +15,8 @@ type Props = {
   allowCustom?: boolean;
   maxLength?: number;
   className?: string;
+  /** Com allowCustom: false mostra sempre a lista inteira (ex.: horários), sem filtrar pelo texto. */
+  filter?: boolean;
 };
 
 /**
@@ -22,7 +24,7 @@ type Props = {
  * Com `allowCustom`, digitar filtra a lista e o texto digitado vale como valor; sem ele, só dá
  * para escolher uma opção. Teclado: setas, Enter, Esc.
  */
-export default function ComboField({ label, value, onChange, options, allowCustom = false, maxLength, className = "" }: Props) {
+export default function ComboField({ label, value, onChange, options, allowCustom = false, maxLength, className = "", filter = true }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -30,7 +32,7 @@ export default function ComboField({ label, value, onChange, options, allowCusto
 
   const selected = options.find((o) => o.value === value);
   const shown = allowCustom ? value : (selected?.label ?? "");
-  const q = allowCustom ? value.trim().toLowerCase() : "";
+  const q = allowCustom && filter ? value.trim().toLowerCase() : "";
   const filtered = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
 
   // Fecha ao tocar fora.
@@ -41,9 +43,13 @@ export default function ComboField({ label, value, onChange, options, allowCusto
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  // Mantém a opção marcada pelo teclado visível na lista.
+  // Mantém a opção marcada pelo teclado visível na lista; ao abrir, mostra a escolhida.
   useEffect(() => {
-    if (open && active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+    if (!open) return;
+    const i = active >= 0 ? active : filtered.findIndex((o) => o.value === value);
+    if (i >= 0) document.getElementById(`${listId}-${i}`)?.scrollIntoView({ block: active >= 0 ? "nearest" : "center" });
+    // só ao abrir e ao mover pelo teclado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, active, listId]);
 
   function choose(o: ComboOption) {
@@ -63,6 +69,9 @@ export default function ComboField({ label, value, onChange, options, allowCusto
       e.preventDefault(); // escolhe a opção em vez de enviar o formulário
       choose(filtered[active]);
     } else if (e.key === "Escape" && open) {
+      // Esc fecha só a lista: preventDefault avisa quem ouve no document (ex.: o painel de
+      // evento), já que no Next o React também ouve no document e stopPropagation não basta.
+      e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     } else if (!allowCustom && (e.key === " " || e.key === "Enter") && !open) {
@@ -72,7 +81,12 @@ export default function ComboField({ label, value, onChange, options, allowCusto
   }
 
   return (
-    <div ref={boxRef} className={`relative ${className}`}>
+    <div
+      ref={boxRef}
+      className={`relative ${className}`}
+      // Sair do campo pelo teclado (Tab) também fecha a lista.
+      onBlur={(e) => !boxRef.current?.contains(e.relatedTarget as Node | null) && setOpen(false)}
+    >
       <LabelInput
         label={label}
         type="text"
@@ -92,7 +106,7 @@ export default function ComboField({ label, value, onChange, options, allowCusto
         }}
         onClick={() => setOpen(allowCustom ? true : !open)}
         onKeyDown={onKeyDown}
-        className={allowCustom ? "" : "[&_input]:cursor-pointer"}
+        className={`[&_input]:pr-10 [&_input]:text-ellipsis ${allowCustom ? "" : "[&_input]:cursor-pointer"}`}
       />
       <ChevronDown
         size={18}
@@ -105,6 +119,8 @@ export default function ComboField({ label, value, onChange, options, allowCusto
           id={listId}
           role="listbox"
           aria-label={label}
+          // a lista rola, e o Chrome daria foco a ela no Tab: o Tab deve ir para o próximo campo
+          tabIndex={-1}
           className="absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-60 overflow-y-auto rounded-xl border border-rule bg-surface p-1 shadow-card"
         >
           {filtered.map((o, i) => {

@@ -16,6 +16,8 @@ const base: AppNotification = {
   count: 1,
   reportReason: null,
   isTest: false,
+  event: null,
+  eventDate: null,
 };
 
 describe("texto das notificações", () => {
@@ -99,5 +101,27 @@ describe("cores das notificações (admin)", () => {
   it("aviso da moderação ao autor", () => {
     const n = { ...base, type: "moderation" as const, title: "Sua publicação foi suspensa pela moderação", body: "“X” — Motivo: spam" };
     expect(notificationText(n)).toEqual({ text: "Sua publicação foi suspensa pela moderação", detail: "“X” — Motivo: spam" });
+  });
+});
+
+describe("notificações de evento", () => {
+  const event = { id: "e1", title: "P2", kind: "prova" as const, startsAt: "2026-11-19T17:00:00Z", subjectName: "Estrutura de Dados" };
+  it("aviso do professor: quem marcou, o tipo e o título; a disciplina embaixo", () => {
+    const { text, detail } = notificationText({ ...base, type: "event", actorName: "Prof. Layton", event });
+    expect(text).toBe("Prof. Layton marcou prova “P2”");
+    expect(detail?.startsWith("Estrutura de Dados · ")).toBe(true);
+  });
+  it("lembrete: hoje, amanhã ou dias que faltam", () => {
+    const at = (count: number) => notificationText({ ...base, type: "event_reminder", count, event, eventDate: "2026-11-19" }).text;
+    expect(at(0)).toBe("É hoje: prova “P2”");
+    expect(at(1)).toBe("É amanhã: prova “P2”");
+    expect(at(7)).toBe("Faltam 7 dias: prova “P2”");
+  });
+});
+
+describe("tipo desconhecido", () => {
+  it("mostra o título e o texto que vierem, sem quebrar", () => {
+    const n = { ...base, type: "moderation" as never, title: "Seu post foi revisado", body: "Motivo: spam" };
+    expect(notificationText(n)).toEqual({ text: "Seu post foi revisado", detail: "Motivo: spam" });
   });
 });

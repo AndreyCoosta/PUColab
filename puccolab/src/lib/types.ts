@@ -1,4 +1,13 @@
-export type Comment = { id: string; authorId: string; author: string; body: string; date: string; score: number };
+export type Comment = {
+  id: string;
+  authorId: string;
+  author: string;
+  /** Autor com vínculo de professor (profiles.role). */
+  authorIsProfessor: boolean;
+  body: string;
+  date: string;
+  score: number;
+};
 
 type Base = {
   id: string;
@@ -7,6 +16,8 @@ type Base = {
   subjectName: string;
   title: string;
   author: string;
+  /** Autor com vínculo de professor: tag no nome e selo de verificado no post. */
+  authorIsProfessor: boolean;
   date: string;
   score: number;
   comments: Comment[];
@@ -32,4 +43,37 @@ export type ScanStatus = "pending" | "clean" | "blocked";
 export type Post = Base & { kind: "post"; tag: string; body: string };
 export type Item = Material | Post;
 export type Subject = { code: string; name: string; dept: string };
-export type Profile = { id: string; displayName: string; isAdmin: boolean };
+export type Profile = {
+  id: string;
+  displayName: string;
+  /** Vínculo com a PUC (aluno, ex_aluno, professor) ou null. */
+  role: string | null;
+  /** Permissão de admin (0013). */
+  isAdmin: boolean;
+};
+
+/** Professor ou admin: pode marcar eventos no calendário (0014). */
+export const canManageCalendar = (p: Profile | null) => !!p && (p.role === "professor" || p.isAdmin);
+
+export type CalendarKind = "prova" | "monitoria" | "entrega" | "aula" | "outro";
+export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly";
+export type EventColor = "tomate" | "flamingo" | "tangerina" | "banana" | "salvia" | "manjericao" | "pavao" | "mirtilo" | "lavanda" | "uva" | "grafite";
+export type CalendarEvent = {
+  id: string;
+  subjectCode: string | null;
+  kind: CalendarKind;
+  title: string | null;
+  startsAt: string;
+  /** Fim (exclusivo no dia inteiro: meia-noite do dia seguinte ao último). */
+  endsAt: string | null;
+  allDay: boolean;
+  recurrence: Recurrence;
+  /** Último dia da repetição ("aaaa-mm-dd"), ou null para sempre. */
+  recurrenceUntil: string | null;
+  location: string | null;
+  description: string | null;
+  meetingUrl: string | null;
+  /** Cor escolhida; null usa a cor do tipo. */
+  color: EventColor | null;
+  createdBy: string;
+};

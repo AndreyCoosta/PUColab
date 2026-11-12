@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { ModerationBadges, ScanBadge, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { ModerationBadges, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -29,7 +29,15 @@ export default function ItemCard({ item }: { item: Item }) {
         </div>
 
         <Link href={itemHref(item)} className="group mb-2 mt-0.5 block">
-          <h3 className="text-[1.2rem] font-semibold leading-snug group-hover:text-blue-deep group-hover:underline">{item.title}</h3>
+          <h3 className="text-[1.2rem] font-semibold leading-snug group-hover:text-blue-deep group-hover:underline">
+            {item.title}
+            {item.authorIsProfessor && (
+              <>
+                {" "}
+                <VerifiedBadge />
+              </>
+            )}
+          </h3>
           <p className="mt-1.5 text-[.95rem] leading-relaxed text-stone">{snippet}</p>
         </Link>
 

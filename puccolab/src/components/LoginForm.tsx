@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/auth";
 import { useStore } from "@/store/useStore";
 import LabelInput from "@/components/LabelInput";
+import Checkbox from "@/components/Checkbox";
 import { useUI } from "@/store/useUI";
 
 /** Página de login. A criação de conta fica em /cadastro (SignupForm). */
@@ -18,6 +19,7 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
   const [password, setPassword] = useState("");
   const [error, setError] = useState(linkError ? "Link de confirmação inválido ou expirado." : "");
   const [sending, setSending] = useState(false);
+  const [remember, setRemember] = useState(true); // por enquanto só visual
 
   useEffect(() => {
     if (user) router.replace(next);
@@ -53,10 +55,7 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
 
         {/* Por enquanto só visual: a sessão já fica salva, e a recuperação de senha ainda não existe. */}
         <div className="mb-4 flex items-center justify-between gap-3 text-[.85rem]">
-          <label className="flex cursor-pointer items-center gap-2 text-stone">
-            <input type="checkbox" defaultChecked className="size-4 accent-[var(--color-blue)]" />
-            Mantenha-me conectado
-          </label>
+          <Checkbox label="Mantenha-me conectado" checked={remember} onChange={setRemember} className="text-[.85rem] text-stone" />
           <button type="button" onClick={() => showToast("Recuperação de senha em breve.")} className="font-medium text-blue-deep hover:underline">
             Esqueci minha senha
           </button>

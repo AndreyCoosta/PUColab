@@ -13,6 +13,7 @@ function post(id: string, over: Partial<Item> = {}): Item {
     subjectName: "Estrutura de Dados",
     title: `Post ${id}`,
     author: "Ana",
+    authorIsProfessor: false,
     date: NOW.toISOString(),
     score: 0,
     comments: [],
@@ -164,7 +165,7 @@ describe("filterAndSort", () => {
 });
 
 describe("rankComments", () => {
-  const c = (id: string, score: number, date: string): Comment => ({ id, authorId: "u", author: "Ana", body: "", date, score });
+  const c = (id: string, score: number, date: string): Comment => ({ id, authorId: "u", author: "Ana", authorIsProfessor: false, body: "", date, score });
 
   it("põe os mais votados primeiro e, no empate, o mais antigo", () => {
     const list = [

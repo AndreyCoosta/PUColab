@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronUp, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
+import { showCalendarDay } from "@/store/useCalendar";
 import { useNotifications } from "@/store/useNotifications";
 import {
   notificationCategory,
@@ -22,6 +23,8 @@ const ICONS = {
   comment_report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
   blocked: { Icon: ShieldAlert, color: "bg-red-mist text-red-deep", label: "Antivírus" },
   moderation: { Icon: ShieldCheck, color: "bg-chip text-stone", label: "Moderação" },
+  event: { Icon: CalendarDays, color: "bg-blue-mist text-blue-deep", label: "Calendário" },
+  event_reminder: { Icon: AlarmClock, color: "bg-gold-mist text-gold-deep", label: "Lembrete" },
 } as const;
 
 /** Cores por categoria: normal (azul), de admin (vermelha) e de teste (amarela). */
@@ -35,8 +38,14 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
   const { text, detail } = notificationText(n);
   const category = notificationCategory(n);
   const style = CATEGORY[category];
-  const { Icon, color, label } = category === "test" ? { ...ICONS[n.type], color: "bg-gold-mist text-gold-deep" } : ICONS[n.type];
-  const clickable = notificationHref(n) !== null || !n.read;
+  // Tipo que este site ainda não conhece (ex.: criado no banco por outra branch): ícone genérico.
+  const known = (ICONS as Partial<Record<string, (typeof ICONS)[keyof typeof ICONS]>>)[n.type] ?? {
+    Icon: Bell,
+    color: "bg-chip text-stone",
+    label: "PUColab",
+  };
+  const { Icon, color, label } = category === "test" ? { ...known, color: "bg-gold-mist text-gold-deep" } : known;
+  const clickable = notificationHref(n) !== null || n.event !== null || !n.read;
   const tag = category === "test" ? "Teste" : category === "admin" ? `Admin · ${label}` : n.type === "platform" ? label : null;
   return (
     <li>
@@ -97,6 +106,12 @@ export default function NotificationBell() {
   function openNotification(n: AppNotification) {
     void markRead(n.id);
     const href = notificationHref(n);
+    // Evento do calendário: abre o calendário no dia dele.
+    if (n.event) {
+      setOpen(false);
+      showCalendarDay(n.eventDate ? new Date(`${n.eventDate}T12:00:00`) : new Date(n.event.startsAt));
+      return;
+    }
     if (href) {
       setOpen(false);
       router.push(href);
