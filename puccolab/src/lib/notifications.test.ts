@@ -14,6 +14,7 @@ const base: AppNotification = {
   title: null,
   body: null,
   count: 1,
+  reportReason: null,
 };
 
 describe("texto das notificações", () => {
@@ -51,5 +52,24 @@ describe("destino ao clicar", () => {
     expect(notificationHref(base)).toBe("/post/p1");
     expect(notificationHref({ ...base, itemKind: "material", itemId: "m1" })).toBe("/material/m1");
     expect(notificationHref({ ...base, type: "platform", itemId: null, itemKind: null })).toBeNull();
+  });
+});
+
+describe("notificações de denúncia (para admins)", () => {
+  it("publicação denunciada: total e último motivo", () => {
+    const n = { ...base, type: "report" as const, count: 2, reportReason: "spam" };
+    expect(notificationText(n)).toEqual({
+      text: "A publicação “Dúvida sobre recursão” foi denunciada (2 denúncias)",
+      detail: "Último motivo: Spam ou propaganda",
+    });
+    expect(notificationHref(n)).toBe("/post/p1");
+  });
+
+  it("comentário denunciado: singular, motivo e trecho do comentário", () => {
+    const n = { ...base, type: "comment_report" as const, count: 1, reportReason: "assedio", commentBody: "texto ofensivo" };
+    expect(notificationText(n)).toEqual({
+      text: "Um comentário em “Dúvida sobre recursão” foi denunciado (1 denúncia)",
+      detail: "Último motivo: Assédio ou bullying · texto ofensivo",
+    });
   });
 });

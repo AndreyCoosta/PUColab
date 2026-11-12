@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronUp, Megaphone, MessageSquare } from "lucide-react";
+import { Bell, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare } from "lucide-react";
 import { useNotifications } from "@/store/useNotifications";
 import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
 import { timeAgo } from "@/lib/utils";
@@ -11,6 +11,8 @@ const ICONS = {
   platform: { Icon: Megaphone, color: "bg-blue-mist text-blue-deep", label: "PUColab" },
   comment: { Icon: MessageSquare, color: "bg-chip text-stone", label: "Comentário" },
   upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+  report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
+  comment_report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
   comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
 } as const;
 

@@ -23,11 +23,13 @@ type Row = {
   items: { title: string; kind: Item["kind"] } | null;
   comments: { body: string } | null;
   actor: { display_name: string | null } | null;
+  report: { reason: string } | null;
 };
 
 // notifications chega em profiles por user_id e por actor_id: o "!fk" escolhe o ator.
 const COLS = `id, type, item_id, title, body, count, read_at, updated_at,
-  items(title, kind), comments(body), actor:profiles!notifications_actor_id_fkey(display_name)`;
+  items(title, kind), comments(body), actor:profiles!notifications_actor_id_fkey(display_name),
+  report:reports!notifications_report_id_fkey(reason)`;
 
 /** Quantas notificações a lista mostra (as mais recentes). */
 const LIMIT = 30;
@@ -46,6 +48,7 @@ function toNotification(r: Row): AppNotification {
     title: r.title,
     body: r.body,
     count: r.count,
+    reportReason: r.report?.reason ?? null,
   };
 }
 
@@ -146,7 +149,7 @@ export const useNotifications = create<State>()((set, get) => ({
     if (!userId) return;
     const { data } = await createClient()
       .from("notification_settings")
-      .select("enabled, platform, comments, upvotes")
+      .select("enabled, platform, comments, upvotes, reports")
       .maybeSingle();
     if (get().userId === userId) set({ settings: data ?? DEFAULT_NOTIFICATION_SETTINGS });
   },
