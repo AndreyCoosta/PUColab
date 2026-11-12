@@ -124,7 +124,6 @@ type State = {
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
-  toggleMySubject: (code: string) => Promise<Result>;
   addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
@@ -248,25 +247,6 @@ export const useStore = create<State>()((set, get) => ({
     if (error) {
       flip();
       return { ok: false, error: "Não foi possível salvar." };
-    }
-    return { ok: true };
-  },
-
-  toggleMySubject: async (code) => {
-    const { user, mySubjects } = get();
-    if (!user) return { ok: false, error: NEED_LOGIN };
-    const had = mySubjects.includes(code);
-    const flip = () =>
-      set((s) => ({ mySubjects: s.mySubjects.includes(code) ? s.mySubjects.filter((x) => x !== code) : [...s.mySubjects, code] }));
-
-    flip();
-    const table = createClient().from("user_subjects");
-    const { error } = had
-      ? await table.delete().eq("subject_code", code)
-      : await table.insert({ user_id: user.id, subject_code: code });
-    if (error) {
-      flip();
-      return { ok: false, error: /limite/i.test(error.message) ? "Você já tem o máximo de 60 disciplinas." : "Não foi possível atualizar suas disciplinas." };
     }
     return { ok: true };
   },
