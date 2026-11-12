@@ -67,7 +67,7 @@ export default function SidebarLeft() {
   return (
     <>
       <aside
-        className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-sidebar max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-sidebar ${
+        className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-[var(--header-h,0px)] max-[760px]:z-210 max-[760px]:h-[calc(100dvh-var(--header-h,0px))] max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-sidebar max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-sidebar ${
 "rail-aside min-[761px]:p-3"
         } ${
           menuOpen
@@ -163,7 +163,7 @@ export default function SidebarLeft() {
 
       {menuOpen && (
         <div
-          className="fixed inset-0 z-190 bg-[rgba(20,23,28,.4)] min-[761px]:hidden"
+          className="fixed inset-x-0 bottom-0 top-[var(--header-h,0px)] z-190 bg-[rgba(20,23,28,.4)] min-[761px]:hidden"
           onClick={() => setMenuOpen(false)}
           aria-hidden
         />

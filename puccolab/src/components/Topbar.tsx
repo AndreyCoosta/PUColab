@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, User } from "lucide-react";
 import MenuIcon from "@/components/MenuIcon";
@@ -15,6 +16,19 @@ export default function Topbar() {
   const { menuOpen, setMenuOpen, resetNav, showToast, hydrated, openPublish, sidebarCollapsed, toggleSidebar } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Altura do topo em --header-h: no celular a gaveta do menu abre logo abaixo dele, para o
+  // botão de três barras continuar visível (virando X) e fechar a gaveta.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   async function logout() {
     await createClient().auth.signOut();
@@ -23,7 +37,7 @@ export default function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-80 border-b border-rule bg-paper min-[761px]:h-16">
+    <header ref={headerRef} className="sticky top-0 z-[220] border-b border-rule bg-paper min-[761px]:z-80 min-[761px]:h-16">
       {/* Largura total: logo colada à esquerda e ações coladas à direita, como em sites normais.
           No computador a altura é fixa em 64px (h-16): os menus laterais se posicionam por ela (top-16). */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 sm:gap-x-4 min-[761px]:h-full min-[761px]:flex-nowrap min-[761px]:px-5 min-[761px]:py-0">
@@ -44,8 +58,8 @@ export default function Topbar() {
           aria-expanded={!sidebarCollapsed}
           className="group hidden rounded-xl p-2 text-ink transition-transform hover:bg-chip active:scale-90 min-[761px]:inline-flex"
         >
-          {/* Sempre três barras; minimizado, a do meio fica curta. */}
-          <MenuIcon short={sidebarCollapsed} animate={hydrated} />
+          {/* Menu aberto: X (minimizar). Minimizado: três barras (expandir). */}
+          <MenuIcon open={!sidebarCollapsed} animate={hydrated} />
         </button>
 
         <Link href="/" onClick={resetNav} aria-label="Ir para o início" className="flex items-center gap-[9px] py-0.5">
