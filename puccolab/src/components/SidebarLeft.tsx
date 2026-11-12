@@ -67,7 +67,7 @@ export default function SidebarLeft() {
   return (
     <>
       <aside
-        className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-surface max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-surface ${
+        className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-sidebar max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-sidebar ${
 "rail-aside min-[761px]:p-3"
         } ${
           menuOpen

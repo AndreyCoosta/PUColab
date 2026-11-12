@@ -30,7 +30,7 @@ export function SubjectsDirectory() {
   return (
     <>
       <div className="mb-1.5">
-        <h1 className="text-2xl font-semibold">Matérias</h1>
+        <h1 className="text-[1.75rem] font-normal tracking-[-.01em]">Matérias</h1>
         <p className="mt-1 text-[.9rem] text-stone">Todas as disciplinas com materiais ou fóruns no PUColab.</p>
       </div>
       <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">

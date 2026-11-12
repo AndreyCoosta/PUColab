@@ -17,7 +17,7 @@ export default function ItemCard({ item }: { item: Item }) {
   const snippet = text.length > 140 ? text.slice(0, 140) + "…" : text;
 
   return (
-    <div className="flex animate-fade-up gap-2.5 p-3 transition-colors hover:bg-paper/60 min-[761px]:gap-3.5 min-[761px]:px-4 min-[761px]:py-4">
+    <div className="flex animate-fade-up gap-2.5 rounded-xl border border-rule bg-surface p-3 transition-colors hover:border-stone-light/50 min-[761px]:gap-3.5 min-[761px]:px-4 min-[761px]:py-4">
       <VoteColumn id={item.id} score={item.score} />
 
       <div className="min-w-0 flex-1">

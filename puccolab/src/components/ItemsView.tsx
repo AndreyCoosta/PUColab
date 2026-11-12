@@ -39,10 +39,11 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
   return (
     <>
       <div className="mb-1.5">
-        {title && <h1 className="text-2xl font-semibold">{title}</h1>}
+        {title && <h1 className="text-[1.75rem] font-normal tracking-[-.01em]">{title}</h1>}
         {subtitle && <p className="mt-1 text-[.9rem] text-stone">{subtitle}</p>}
         <div className="mb-[18px] mt-4 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap gap-1 rounded-xl border border-rule bg-surface p-[3px]" role="tablist">
+          {/* seletor segmentado, como "Banking | Payroll | Books" no Mercury */}
+          <div className="flex flex-wrap rounded-[10px] border border-rule p-[2px]" role="tablist">
             {TABS.map(([value, label]) => (
               <button
                 key={value}
@@ -50,7 +51,7 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
                 role="tab"
                 aria-selected={feedFilter === value}
                 onClick={() => setFilter(value)}
-                className={`rounded-[9px] px-[13px] py-[7px] text-[.85rem] font-medium ${feedFilter === value ? "bg-blue-mist text-blue-deep" : "text-stone"}`}
+                className={`rounded-[8px] px-[13px] py-[6px] text-[.85rem] font-medium ${feedFilter === value ? "bg-chip text-ink" : "text-stone hover:text-ink"}`}
               >
                 {label}
               </button>
@@ -61,7 +62,7 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
       </div>
 
       {list.length ? (
-        <div className="overflow-hidden rounded-2xl border border-rule bg-surface divide-y divide-rule">
+        <div className="flex flex-col gap-3">
           {list.map((item) => (
             <ItemCard key={item.id} item={item} />
           ))}

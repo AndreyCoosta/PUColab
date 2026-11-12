@@ -81,7 +81,7 @@ export default function SearchBox() {
 
   return (
     <div ref={boxRef} className="relative order-5 min-w-40 flex-[1_1_100%] sm:order-2 sm:max-w-[640px] sm:flex-[1_1_260px]">
-      <div className="flex items-center gap-2 rounded-xl border border-rule bg-paper px-3 py-2 focus-within:border-blue focus-within:ring-1 focus-within:ring-blue">
+      <div className="flex items-center gap-2 rounded-xl border border-transparent px-3 py-2 hover:bg-chip focus-within:border-blue focus-within:bg-chip focus-within:ring-1 focus-within:ring-blue">
         <Search size={16} className="shrink-0 text-stone-light" />
         <input
           ref={inputRef}

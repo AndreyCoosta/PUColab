@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Work_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Topbar from "@/components/Topbar";
 import AppShell from "@/components/AppShell";
@@ -8,7 +8,7 @@ import PublishDialog from "@/components/PublishDialog";
 import { THEME_KEY } from "@/lib/theme";
 import { SIDEBAR_BOOT_SCRIPT } from "@/lib/sidebar";
 
-const body = Work_Sans({ subsets: ["latin"], variable: "--font-work-sans" });
+const body = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],

@@ -168,7 +168,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           <h2 className="mb-3 text-[1.02rem] font-semibold">
             Outros {item.kind === "material" ? "materiais" : "posts"} de {item.subjectCode}
           </h2>
-          <div className="overflow-hidden rounded-2xl border border-rule bg-surface divide-y divide-rule">
+          <div className="flex flex-col gap-3">
             {related.map((r) => (
               <ItemCard key={r.id} item={r} />
             ))}

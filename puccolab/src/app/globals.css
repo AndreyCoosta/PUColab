@@ -22,14 +22,17 @@
   --color-purple: #6b4fa0;
   --color-purple-deep: #5b3e96;
   --color-purple-mist: #f0ebfa;
+  /* fundo de botões secundários e etiquetas; fundo do menu lateral */
+  --color-chip: #eceef3;
+  --color-sidebar: #ffffff;
 
-  --font-display: var(--font-work-sans), system-ui, sans-serif;
-  --font-body: var(--font-work-sans), system-ui, sans-serif;
+  --font-display: var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 /*
- * Tema escuro: os mesmos tokens com outros valores. Vale quando a pessoa escolheu
+ * Tema escuro (inspirado no dashboard do Mercury): os mesmos tokens com outros valores. Vale quando a pessoa escolheu
  * (data-theme="dark", ver ThemeToggle) ou, sem escolha, quando o sistema está escuro.
  * Cinzas neutros (sem azul-marinho) e a cor só onde já havia cor.
  */
@@ -39,15 +42,15 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-paper: #111214;
-    --color-surface: #1b1c1f;
-    --color-ink: #e9eaec;
-    --color-stone: #b0b5bd;
-    --color-stone-light: #969ca6;
-    --color-rule: #2e3035;
-    --color-blue: #3a6bc4;
-    --color-blue-deep: #a8c3f0;
-    --color-blue-mist: #1f2a3c;
+    --color-paper: #171721;
+    --color-surface: #1b1b26;
+    --color-ink: #ececf2;
+    --color-stone: #a3a4b5;
+    --color-stone-light: #8a8b9c;
+    --color-rule: #2c2d3b;
+    --color-blue: #5266eb;
+    --color-blue-deep: #8b98ff;
+    --color-blue-mist: #262735;
     --color-gold: #a8770f;
     --color-gold-deep: #f0c66e;
     --color-gold-mist: #36290f;
@@ -60,20 +63,22 @@
     --color-purple: #8a6fc4;
     --color-purple-deep: #c9b5f0;
     --color-purple-mist: #2a2140;
+    --color-chip: #262735;
+    --color-sidebar: #13131b;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --color-paper: #111214;
-      --color-surface: #1b1c1f;
-      --color-ink: #e9eaec;
-      --color-stone: #b0b5bd;
-      --color-stone-light: #969ca6;
-      --color-rule: #2e3035;
-      --color-blue: #3a6bc4;
-      --color-blue-deep: #a8c3f0;
-      --color-blue-mist: #1f2a3c;
+      --color-paper: #171721;
+      --color-surface: #1b1b26;
+      --color-ink: #ececf2;
+      --color-stone: #a3a4b5;
+      --color-stone-light: #8a8b9c;
+      --color-rule: #2c2d3b;
+      --color-blue: #5266eb;
+      --color-blue-deep: #8b98ff;
+      --color-blue-mist: #262735;
       --color-gold: #a8770f;
       --color-gold-deep: #f0c66e;
       --color-gold-mist: #36290f;
@@ -86,6 +91,8 @@
       --color-purple: #8a6fc4;
       --color-purple-deep: #c9b5f0;
       --color-purple-mist: #2a2140;
+      --color-chip: #262735;
+      --color-sidebar: #13131b;
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.45);
     }
   }
@@ -146,7 +153,7 @@ button {
 /* Peças reutilizadas do protótipo (botões, etiquetas e campos). */
 @layer components {
   .btn {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-transparent px-[11px] py-[9px] text-[.88rem] font-medium sm:px-3.5;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-transparent px-[13px] py-[8px] text-[.88rem] font-medium sm:px-4;
   }
   .btn-primary {
     @apply bg-blue text-white hover:bg-blue/90;
@@ -154,14 +161,15 @@ button {
   .btn-secondary {
     @apply border-blue bg-transparent text-blue hover:bg-blue-mist;
   }
+  /* secundário em pílula cinza, sem contorno (como "Transfer" e "Deposit" no Mercury) */
   .btn-ghost {
-    @apply border-rule bg-transparent text-stone hover:bg-paper;
+    @apply bg-chip text-ink hover:brightness-110;
   }
   .btn-ghost.is-saved {
     @apply border-gold bg-gold text-white hover:bg-gold;
   }
   .code-tag {
-    @apply rounded-md border border-blue/15 bg-blue-mist px-2 py-[3px] font-mono text-[.72rem] font-medium tracking-[.01em] text-blue-deep;
+    @apply rounded-md bg-chip px-2 py-[3px] font-mono text-[.72rem] font-medium tracking-[.01em] text-stone;
   }
   .eyebrow {
     @apply text-[.8rem] font-medium text-stone;

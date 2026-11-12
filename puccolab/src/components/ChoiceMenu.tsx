@@ -53,7 +53,7 @@ export default function ChoiceMenu<T extends string>({
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-[7px] border border-rule bg-surface px-3 py-[7px] text-[.85rem] font-medium hover:border-stone-light"
+        className="flex items-center gap-1.5 rounded-full bg-chip px-3.5 py-[7px] text-[.85rem] font-medium hover:brightness-110"
       >
         <span className="text-stone">{label}:</span> {current}
         <ChevronDown size={15} className={`text-stone transition-transform ${open ? "rotate-180" : ""}`} />
