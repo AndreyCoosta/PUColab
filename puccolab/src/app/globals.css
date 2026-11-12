@@ -102,6 +102,31 @@ body {
   @apply bg-paper text-ink font-body antialiased;
 }
 
+/* Barra de rolagem fina, nas cores do site (nos dois temas), em vez da do sistema. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-rule);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-stone-light);
+}
+*::-webkit-scrollbar-button {
+  display: none;
+}
+
 @theme {
   --shadow-card: 0 1px 2px rgba(20, 23, 28, 0.04), 0 6px 18px rgba(20, 23, 28, 0.07);
   --animate-fade-up: fadeUp 0.25s ease both;

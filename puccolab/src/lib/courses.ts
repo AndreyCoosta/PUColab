@@ -49,4 +49,8 @@ export const ROLES: { value: Role; label: string; hint: string }[] = [
   { value: "professor", label: "Professor", hint: "Dou aula na PUC" },
 ];
 
-export const PERIODS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** Períodos do aluno: do 1º ao 11º, e "12º+" para quem está do 12º em diante (valor 12). */
+export const PERIOD_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
+  value: String(i + 1),
+  label: i + 1 === 12 ? "12º+ período" : `${i + 1}º período`,
+}));

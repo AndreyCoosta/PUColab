@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, MailCheck } from "lucide-react";
+import { ArrowLeft, Check, MailCheck, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { authMessage } from "@/lib/auth";
-import { COURSES, PERIODS, ROLES, type Role } from "@/lib/courses";
+import { COURSES, PERIOD_OPTIONS, ROLES, type Role } from "@/lib/courses";
+import ComboField from "@/components/ComboField";
 import LabelInput from "@/components/LabelInput";
 
 const MAX_DEPTS = 10;
@@ -45,7 +46,8 @@ export default function SignupForm({ next }: { next: string }) {
   const [name, setName] = useState("");
   const [course, setCourse] = useState("");
   const [period, setPeriod] = useState("");
-  const [depts, setDepts] = useState<string[]>([]);
+  // Uma linha por departamento; "" é uma linha ainda sem escolha.
+  const [depts, setDepts] = useState<string[]>([""]);
   const [codes, setCodes] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   const [email, setEmail] = useState("");
@@ -85,7 +87,7 @@ export default function SignupForm({ next }: { next: string }) {
     if (s === "name" && !name.trim()) return "Informe seu nome.";
     if (s === "course" && course.trim().length < 2) return "Informe o seu curso.";
     if (s === "course" && role === "aluno" && !period) return "Escolha o período em que você está.";
-    if (s === "departments" && depts.length === 0) return "Escolha pelo menos um departamento.";
+    if (s === "departments" && chosenDepts.length === 0) return "Escolha pelo menos um departamento.";
     if (s === "access" && !email.trim()) return "Informe o seu e-mail.";
     if (s === "access" && password.length < 6) return "A senha precisa ter pelo menos 6 caracteres.";
     return null;
@@ -112,15 +114,27 @@ export default function SignupForm({ next }: { next: string }) {
     setError("");
   }
 
-  function toggleDept(d: string) {
-    setError("");
-    if (depts.includes(d)) {
-      setDepts(depts.filter((x) => x !== d));
-      setCodes(codes.filter((c) => subjects.find((s) => s.code === c)?.dept !== d));
-    } else if (depts.length < MAX_DEPTS) {
-      setDepts([...depts, d]);
-    }
+  const chosenDepts = depts.filter(Boolean);
+
+  /** Ao tirar um departamento, tira também as disciplinas dele que estavam marcadas. */
+  function dropCodesOf(rows: string[], removed: string) {
+    if (removed && !rows.includes(removed)) setCodes((cur) => cur.filter((c) => subjects.find((s) => s.code === c)?.dept !== removed));
   }
+
+  function setDeptAt(i: number, d: string) {
+    const rows = depts.map((x, k) => (k === i ? d : x));
+    setDepts(rows);
+    dropCodesOf(rows, depts[i]);
+    setError("");
+  }
+
+  function removeDeptAt(i: number) {
+    const rows = depts.filter((_, k) => k !== i);
+    setDepts(rows.length ? rows : [""]);
+    dropCodesOf(rows, depts[i]);
+  }
+
+  const canAddDept = depts.length < MAX_DEPTS && depts.every(Boolean) && chosenDepts.length < allDepts.length;
 
   function toggleCode(c: string) {
     setCodes(codes.includes(c) ? codes.filter((x) => x !== c) : codes.length < MAX_SUBJECTS ? [...codes, c] : codes);
@@ -138,7 +152,7 @@ export default function SignupForm({ next }: { next: string }) {
     if (role !== "professor") data.course = course.trim().slice(0, 120);
     if (role === "aluno") data.period = period;
     if (role === "professor") {
-      data.departments = depts;
+      data.departments = chosenDepts;
       data.subject_codes = codes;
     }
 
@@ -153,12 +167,6 @@ export default function SignupForm({ next }: { next: string }) {
     if (error) return setError(authMessage(error.message));
     if (!res.session) setDone(true); // com sessão, o redirecionamento acontece pelo efeito acima
   }
-
-  const label = "mb-2.5 block text-[.82rem] font-semibold text-stone";
-  const chip = (on: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[.85rem] font-medium transition-colors ${
-      on ? "bg-blue text-white" : "bg-chip text-ink hover:brightness-110"
-    }`;
 
   const brand = (
     <Link href="/" className="mb-6 flex items-center justify-center gap-[9px]">
@@ -200,6 +208,7 @@ export default function SignupForm({ next }: { next: string }) {
             <nav aria-label="Etapas do cadastro" className="flex items-center gap-1.5">
               {steps.map((s, i) => {
                 const canOpen = i <= reached;
+                // Preenchida: etapas antes da atual. Ao voltar, as da frente ficam cinza (mas reabrem).
                 return (
                   <button
                     key={s}
@@ -209,7 +218,7 @@ export default function SignupForm({ next }: { next: string }) {
                     aria-current={i === index ? "step" : undefined}
                     aria-label={`Etapa ${i + 1}: ${STEP_TITLES[s]}`}
                     className={`rounded-full transition-all duration-200 ${
-                      i === index ? "h-2.5 w-6 bg-blue" : i <= reached ? "size-2.5 bg-blue/60 hover:bg-blue" : "size-2.5 bg-rule"
+                      i === index ? "h-2.5 w-6 bg-blue" : i < index ? "size-2.5 bg-blue/60 hover:bg-blue" : canOpen ? "size-2.5 bg-rule hover:bg-stone-light" : "size-2.5 bg-rule"
                     } disabled:cursor-default focus-visible:outline-offset-4`}
                   />
                 );
@@ -248,38 +257,28 @@ export default function SignupForm({ next }: { next: string }) {
 
           {step === "course" && (
             <>
-              <LabelInput label="Curso" type="text" list="cursos" value={course} onChange={(e) => setCourse(e.target.value)} maxLength={120} />
-              <datalist id="cursos">
-                {COURSES.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
+              <ComboField
+                label="Curso"
+                value={course}
+                onChange={(v) => {
+                  setCourse(v);
+                  setError("");
+                }}
+                options={COURSES.map((c) => ({ value: c, label: c }))}
+                allowCustom
+                maxLength={120}
+              />
               {role === "aluno" && (
-                <div className="mt-5">
-                  <span className={label} id="periodo-titulo">
-                    Período
-                  </span>
-                  <div role="radiogroup" aria-labelledby="periodo-titulo" className="flex flex-wrap gap-1.5">
-                    {PERIODS.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        role="radio"
-                        aria-checked={period === String(p)}
-                        aria-label={`${p}º período`}
-                        onClick={() => {
-                          setPeriod(String(p));
-                          setError("");
-                        }}
-                        className={`size-10 rounded-full text-[.9rem] font-semibold tabular-nums transition-colors ${
-                          period === String(p) ? "bg-blue text-white" : "bg-chip text-ink hover:brightness-110"
-                        }`}
-                      >
-                        {p}º
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <ComboField
+                  label="Período"
+                  value={period}
+                  onChange={(v) => {
+                    setPeriod(v);
+                    setError("");
+                  }}
+                  options={PERIOD_OPTIONS}
+                  className="mt-4"
+                />
               )}
             </>
           )}
@@ -288,13 +287,38 @@ export default function SignupForm({ next }: { next: string }) {
             (allDepts.length === 0 ? (
               <p className="text-[.88rem] text-stone">{hydrated ? "Nenhum departamento cadastrado ainda." : "Carregando departamentos…"}</p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {allDepts.map((d) => (
-                  <button key={d} type="button" aria-pressed={depts.includes(d)} onClick={() => toggleDept(d)} className={chip(depts.includes(d))}>
-                    {depts.includes(d) && <Check size={14} />}
-                    {d}
-                  </button>
+              <div className="grid gap-3">
+                {depts.map((d, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <ComboField
+                      label={depts.length > 1 ? `Departamento ${i + 1}` : "Departamento"}
+                      value={d}
+                      onChange={(v) => setDeptAt(i, v)}
+                      // cada departamento só pode ser escolhido uma vez
+                      options={allDepts.filter((x) => x === d || !depts.includes(x)).map((x) => ({ value: x, label: x }))}
+                      className="min-w-0 flex-1"
+                    />
+                    {(depts.length > 1 || d) && (
+                      <button
+                        type="button"
+                        onClick={() => removeDeptAt(i)}
+                        aria-label={d ? `Remover ${d}` : "Remover departamento"}
+                        className="flex size-10 shrink-0 items-center justify-center rounded-xl text-stone hover:bg-chip hover:text-ink"
+                      >
+                        <X size={18} />
+                      </button>
+                    )}
+                  </div>
                 ))}
+                {canAddDept && (
+                  <button
+                    type="button"
+                    onClick={() => setDepts([...depts, ""])}
+                    className="flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-rule text-[.9rem] font-medium text-stone transition-colors hover:border-stone-light hover:text-ink"
+                  >
+                    <Plus size={17} /> Adicionar mais um departamento
+                  </button>
+                )}
               </div>
             ))}
 
