@@ -126,11 +126,21 @@ export function filterAndSort(
 }
 
 /**
- * Classes de cor das etiquetas (tipo de material / categoria do fórum).
- * Neutras por padrão: cor só no que pede atenção, para não virar um arco-íris.
+ * Classes de cor das etiquetas (tipo de material / categoria do fórum), para identificar
+ * o tipo de relance. São 9 tipos para 5 cores, então algumas se repetem entre material e fórum.
  */
 const TAG_COLORS: Record<string, string> = {
+  // materiais
+  resumo: "bg-blue-mist text-blue-deep",
+  "prova-antiga": "bg-red-mist text-red-deep",
+  "lista-de-exercicios": "bg-green-mist text-green-deep",
+  slides: "bg-purple-mist text-purple-deep",
+  anotacoes: "bg-gold-mist text-gold-deep",
+  // fóruns
+  duvida: "bg-gold-mist text-gold-deep",
+  discussao: "bg-blue-mist text-blue-deep",
   aviso: "bg-red-mist text-red-deep",
+  recurso: "bg-green-mist text-green-deep",
 };
 
 export function tagColor(label: string) {

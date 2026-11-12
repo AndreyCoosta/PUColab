@@ -96,9 +96,11 @@ describe("slug", () => {
 });
 
 describe("tagColor", () => {
-  it("só dá cor às etiquetas que pedem atenção", () => {
+  it("dá uma cor a cada tipo e um padrão neutro para os desconhecidos", () => {
     expect(tagColor("Aviso")).toContain("red");
-    expect(tagColor("Prova Antiga")).toBe("bg-paper text-stone");
+    expect(tagColor("Prova Antiga")).toContain("red");
+    expect(tagColor("Lista de Exercícios")).toContain("green");
+    expect(tagColor("Dúvida")).toContain("gold");
     expect(tagColor("Qualquer coisa")).toBe("bg-paper text-stone");
   });
 });

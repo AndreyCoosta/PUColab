@@ -15,7 +15,6 @@ export function FeedView() {
   return (
     <ItemsView
       title={searching ? `Resultados para "${searchQuery}"` : "O que a turma compartilhou"}
-      subtitle={searching ? undefined : "Materiais e fóruns de todas as matérias, em um só lugar."}
       items={items}
     />
   );

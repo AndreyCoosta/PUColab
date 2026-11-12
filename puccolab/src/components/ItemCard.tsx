@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { CodeTag, ScanBadge, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { ScanBadge, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -22,7 +22,7 @@ export default function ItemCard({ item }: { item: Item }) {
 
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <CodeTag code={item.subjectCode} />
+          <SubjectTag code={item.subjectCode} name={item.subjectName} />
           <TypeTag label={isMaterial ? item.docType : item.tag} />
           {isMaterial && <ScanBadge status={item.scanStatus} />}
         </div>

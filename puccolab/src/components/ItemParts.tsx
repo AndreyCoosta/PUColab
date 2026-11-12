@@ -25,7 +25,7 @@ export function VoteColumn({ id, score, large = false }: { id: string; score: nu
         type="button"
         onClick={() => onVote(1)}
         aria-label="Votar a favor"
-        className={`${btn} ${my === 1 ? "bg-gold-mist text-gold-deep" : idle}`}
+        className={`${btn} ${my === 1 ? "bg-green-mist text-green-deep" : idle}`}
       >
         <ChevronUp size={15} strokeWidth={2.6} />
       </button>
@@ -42,11 +42,17 @@ export function VoteColumn({ id, score, large = false }: { id: string; score: nu
   );
 }
 
-export function CodeTag({ code }: { code: string }) {
+/** Etiqueta da matéria no post: mostra o nome (o código fica no title) e leva à página dela. */
+export function SubjectTag({ code, name }: { code: string; name: string }) {
   const resetNav = useUI((s) => s.resetNav);
   return (
-    <Link href={`/materias/${code}`} onClick={resetNav} className="code-tag hover:bg-blue hover:text-white">
-      {code}
+    <Link
+      href={`/materias/${code}`}
+      onClick={resetNav}
+      title={code}
+      className="max-w-[260px] truncate rounded-md bg-chip px-2 py-[3px] text-[.74rem] font-medium text-stone hover:bg-blue hover:text-white"
+    >
+      {name}
     </Link>
   );
 }

@@ -9,7 +9,7 @@ import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
 import ItemCard from "@/components/ItemCard";
-import { CodeTag, EmptyState, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -122,7 +122,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         <VoteColumn id={item.id} score={item.score} large />
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <CodeTag code={item.subjectCode} />
+            <SubjectTag code={item.subjectCode} name={item.subjectName} />
             <TypeTag label={item.kind === "material" ? item.docType : item.tag} />
           </div>
           <h1 className="mt-1.5 text-[clamp(1.3rem,2.6vw,1.85rem)] font-semibold">{item.title}</h1>
