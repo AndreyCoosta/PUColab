@@ -107,7 +107,7 @@ export function SubjectTag({ code, name }: { code: string; name: string }) {
   );
 }
 
-/** Tag ao lado do nome de quem tem vínculo de professor (posts e comentários). */
+/** Tag ao lado do nome de quem tem vínculo de professor (nos comentários; no post, o selo basta). */
 export function ProfessorTag() {
   return (
     <span className="inline-flex items-center rounded-md bg-blue-mist px-1.5 py-[1px] text-[.7rem] font-semibold uppercase tracking-[.03em] text-blue-deep">
@@ -116,12 +116,21 @@ export function ProfessorTag() {
   );
 }
 
-/** Selo de verificado nos posts de professor, ao lado do título. */
+/**
+ * Selo de verificado nos posts de professor, ao lado do título. Com o mouse em cima, mostra
+ * "Enviado por um professor" num balão igual ao dos botões do menu lateral minimizado.
+ */
 export function VerifiedBadge({ size = 18 }: { size?: number }) {
   return (
-    <span title="Publicado por um professor" className="inline-flex shrink-0 align-[-0.15em] text-blue">
+    <span className="group/selo relative inline-flex shrink-0 align-[-0.15em] text-blue">
       <BadgeCheck size={size} aria-hidden />
-      <span className="sr-only">Publicado por um professor</span>
+      <span className="sr-only">Enviado por um professor</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-70 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[#0b0b10] px-2.5 py-1.5 text-[.82rem] font-semibold text-white opacity-0 shadow-[0_6px_20px_rgb(0_0_0/.35)] transition-[opacity,transform] duration-150 group-hover/selo:translate-x-0 group-hover/selo:opacity-100"
+      >
+        Enviado por um professor
+      </span>
     </span>
   );
 }
