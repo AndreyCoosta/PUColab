@@ -68,9 +68,11 @@ export function SubjectView({ code }: { code: string }) {
   return (
     <>
       <div className="mb-1.5 rounded-xl border border-rule bg-surface px-[22px] py-5">
-        <span className="eyebrow">{subject.dept}</span>
-        <h1 className="mt-1 font-mono text-[1.9rem] font-normal tracking-[-.01em] text-blue-deep">{subject.code}</h1>
-        <p className="mt-1">{subject.name}</p>
+        <span className="eyebrow">
+          {subject.dept} · <span className="font-mono">{subject.code}</span>
+        </span>
+        {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
+        <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
         <p className="mt-2 text-[.82rem] text-stone">
           {list.filter((i) => i.kind === "material").length} materiais · {list.filter((i) => i.kind === "post").length} fóruns
         </p>

@@ -11,8 +11,8 @@ export function VoteColumn({ id, score, large = false }: { id: string; score: nu
   const vote = useStore((s) => s.vote);
   const showToast = useUI((s) => s.showToast);
   const my = useStore((s) => s.myVotes[id] ?? 0);
-  const btn = "flex items-center justify-center rounded-[5px] p-[3px]";
-  const idle = "text-stone-light hover:bg-paper hover:text-stone";
+  const btn = `flex items-center justify-center rounded-lg ${large ? "size-9" : "size-8"}`;
+  const idle = "text-stone-light hover:bg-chip hover:text-ink";
 
   async function onVote(dir: 1 | -1) {
     const res = await vote(id, dir);
@@ -20,23 +20,23 @@ export function VoteColumn({ id, score, large = false }: { id: string; score: nu
   }
 
   return (
-    <div className={`flex shrink-0 flex-col items-center gap-px ${large ? "w-9 pt-1" : "w-[30px] pt-0.5"}`}>
+    <div className={`flex shrink-0 flex-col items-center gap-0.5 ${large ? "w-10 pt-1" : "w-9"}`}>
       <button
         type="button"
         onClick={() => onVote(1)}
         aria-label="Votar a favor"
         className={`${btn} ${my === 1 ? "bg-green-mist text-green-deep" : idle}`}
       >
-        <ChevronUp size={15} strokeWidth={2.6} />
+        <ChevronUp size={large ? 22 : 20} strokeWidth={2.4} />
       </button>
-      <span className="font-mono text-[.82rem] font-semibold">{score}</span>
+      <span className="font-mono text-[.95rem] font-semibold">{score}</span>
       <button
         type="button"
         onClick={() => onVote(-1)}
         aria-label="Votar contra"
         className={`${btn} ${my === -1 ? "bg-red-mist text-red-deep" : idle}`}
       >
-        <ChevronDown size={15} strokeWidth={2.6} />
+        <ChevronDown size={large ? 22 : 20} strokeWidth={2.4} />
       </button>
     </div>
   );
