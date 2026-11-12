@@ -113,7 +113,7 @@ export default function PublishDialog() {
         aria-labelledby="publish-title"
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`w-full rounded-[14px] border border-rule bg-surface shadow-card outline-none ${
+        className={`w-full rounded-2xl border border-rule bg-surface shadow-card outline-none ${
           // a escolha do tipo é maior que o formulário
           option ? "max-w-[520px] px-[22px] pb-6 pt-5" : "max-w-[640px] px-7 pb-8 pt-6"
         }`}
@@ -164,7 +164,7 @@ export default function PublishDialog() {
                 key={o.kind}
                 type="button"
                 onClick={() => openPublish(o.kind)}
-                className="group flex flex-col rounded-[10px] border border-rule bg-surface min-h-[170px] px-5 py-5 text-left hover:border-blue focus-visible:border-blue"
+                className="group flex flex-col rounded-xl border border-rule bg-surface min-h-[170px] px-5 py-5 text-left hover:border-blue focus-visible:border-blue"
               >
                 <span className="flex items-center justify-between text-[1.15rem] font-semibold group-hover:text-blue-deep">
                   {o.title}

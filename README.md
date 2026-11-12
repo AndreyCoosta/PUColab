@@ -110,7 +110,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql` e `0005_virustotal.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql` e `0007_storage_sem_apagar.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -169,7 +169,7 @@ Enquanto está **em análise**, só o autor vê o material (garantido pelo RLS).
 - `VIRUSTOTAL_API_KEY` — crie uma conta gratuita em <https://www.virustotal.com> e copie a chave no seu perfil.
 - `CRON_SECRET` — senha longa e aleatória para o agendador.
 
-**Fila em segundo plano**: a página do material acompanha a análise enquanto o autor está nela. Para terminar as verificações de quem fechou a página (e os materiais antigos, que a migração 0005 coloca na fila), chame `GET /api/cron/scan` a cada 1–2 minutos com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Um jeito que funciona em qualquer host é o próprio Supabase (extensões **pg_cron** e **pg_net**), no SQL Editor:
+**Fila em segundo plano**: a página do material acompanha a análise enquanto o autor está nela. Para terminar as verificações de quem fechou a página (e os materiais antigos, que a migração 0006 coloca na fila), chame `GET /api/cron/scan` a cada 1–2 minutos com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Um jeito que funciona em qualquer host é o próprio Supabase (extensões **pg_cron** e **pg_net**), no SQL Editor:
 
 ```sql
 select cron.schedule('puccolab-scan', '* * * * *', $$

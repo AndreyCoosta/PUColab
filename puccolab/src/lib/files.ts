@@ -1,4 +1,4 @@
-/** Bucket do Supabase Storage com os arquivos dos materiais (privado desde a migração 0005). */
+/** Bucket do Supabase Storage com os arquivos dos materiais (privado desde a migração 0006). */
 export const MATERIALS_BUCKET = "materials";
 
 /**

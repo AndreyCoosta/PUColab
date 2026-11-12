@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { FeedFilter, FeedSort } from "@/lib/utils";
+import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY, applySidebar, clampSidebar } from "@/lib/sidebar";
 
 /** Etapa do overlay de publicação: escolher o tipo ou preencher o formulário. */
 export type PublishStep = "choose" | "material" | "forum";
@@ -15,6 +16,10 @@ type UIState = {
   feedFilter: FeedFilter;
   feedSort: FeedSort;
   menuOpen: boolean;
+  /** Menu esquerdo minimizado (só ícones), largura escolhida e arraste em andamento. */
+  sidebarCollapsed: boolean;
+  sidebarWidth: number;
+  sidebarResizing: boolean;
   toast: string | null;
   /** Overlay de publicação aberto (e em qual etapa), ou null. */
   publish: PublishStep | null;
@@ -32,21 +37,37 @@ type UIState = {
   setFilter: (f: FeedFilter) => void;
   setSort: (s: FeedSort) => void;
   setMenuOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
+  /** save=false durante o arraste: grava só no fim (setSidebarResizing(false)). */
+  setSidebarWidth: (width: number, save?: boolean) => void;
+  setSidebarResizing: (resizing: boolean) => void;
+  loadSidebar: (width: number, collapsed: boolean) => void;
   showToast: (msg: string) => void;
   /** Mesmo efeito do data-action="nav" do protótipo: limpa busca/filtro e fecha o menu. */
   resetNav: () => void;
 };
 
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // armazenamento bloqueado: vale só para esta visita
+  }
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Estado de interface, que não é persistido. */
-export const useUI = create<UIState>()((set) => ({
+export const useUI = create<UIState>()((set, get) => ({
   hydrated: false,
   searchText: "",
   searchQuery: "",
   feedFilter: "all",
   feedSort: "hot",
   menuOpen: false,
+  sidebarCollapsed: false,
+  sidebarWidth: SIDEBAR_DEFAULT,
+  sidebarResizing: false,
   toast: null,
   publish: null,
   publishBusy: false,
@@ -61,6 +82,28 @@ export const useUI = create<UIState>()((set) => ({
   setFilter: (feedFilter) => set({ feedFilter }),
   setSort: (feedSort) => set({ feedSort }),
   setMenuOpen: (menuOpen) => set({ menuOpen }),
+  toggleSidebar: () => {
+    const next = !get().sidebarCollapsed;
+    save(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+    applySidebar(get().sidebarWidth, next);
+    set({ sidebarCollapsed: next });
+  },
+  setSidebarWidth: (w, persist = true) => {
+    const sidebarWidth = clampSidebar(w);
+    if (persist) save(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
+    applySidebar(sidebarWidth, get().sidebarCollapsed);
+    set({ sidebarWidth });
+  },
+  setSidebarResizing: (sidebarResizing) => {
+    // Fim do arraste (soltou ou foi cancelado): grava a largura uma vez só.
+    if (!sidebarResizing && get().sidebarResizing) save(SIDEBAR_WIDTH_KEY, String(get().sidebarWidth));
+    set({ sidebarResizing });
+  },
+  loadSidebar: (width, collapsed) => {
+    const sidebarWidth = clampSidebar(width);
+    applySidebar(sidebarWidth, collapsed);
+    set({ sidebarWidth, sidebarCollapsed: collapsed });
+  },
   showToast: (toast) => {
     set({ toast });
     clearTimeout(toastTimer);

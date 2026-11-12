@@ -1,4 +1,5 @@
--- 0005: verificação dos arquivos com o VirusTotal. Rode depois da 0004.
+-- 0006: verificação dos arquivos com o VirusTotal. Rode depois da 0005.
+-- (Criada como 0005 na branch teste-antivirus; renumerada porque a main já tinha a 0005_disciplinas.)
 --
 -- Fluxo: o material nasce "pending" e só o autor o vê. O servidor (src/lib/scan/) confere o
 -- conteúdo do arquivo, consulta o VirusTotal e muda para "clean" (aparece para todos) ou

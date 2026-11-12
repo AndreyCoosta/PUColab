@@ -80,8 +80,8 @@ export default function SearchBox() {
     `flex w-full items-baseline gap-2.5 rounded-md px-3 py-2 text-left text-[.9rem] ${i === active || i === hover ? "bg-paper" : ""}`;
 
   return (
-    <div ref={boxRef} className="relative order-5 min-w-40 flex-[1_1_100%] sm:order-2 sm:flex-[1_1_260px]">
-      <div className="flex items-center gap-2 rounded-lg border border-rule bg-paper px-3 py-2 focus-within:border-blue focus-within:ring-1 focus-within:ring-blue">
+    <div ref={boxRef} className="relative order-5 min-w-40 flex-[1_1_100%] sm:order-2 sm:max-w-[640px] sm:flex-[1_1_260px]">
+      <div className="flex items-center gap-2 rounded-xl border border-rule bg-paper px-3 py-2 focus-within:border-blue focus-within:ring-1 focus-within:ring-blue">
         <Search size={16} className="shrink-0 text-stone-light" />
         <input
           ref={inputRef}
@@ -113,7 +113,7 @@ export default function SearchBox() {
           id={listId}
           role="listbox"
           aria-label="Sugestões"
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-90 rounded-lg border border-rule bg-surface p-1 shadow-card"
+          className="absolute inset-x-0 top-[calc(100%+6px)] z-90 rounded-xl border border-rule bg-surface p-1 shadow-card"
         >
           {matches.length > 0 && <div className="px-3 pb-1 pt-1.5 text-[.78rem] font-medium text-stone">Matérias</div>}
           {matches.map((s, i) => (

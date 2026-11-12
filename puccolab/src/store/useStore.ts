@@ -222,7 +222,8 @@ export const useStore = create<State>()((set, get) => ({
       .select(ITEM_COLS)
       .single();
     if (error) {
-      if (filePath) await supabase.storage.from(MATERIALS_BUCKET).remove([filePath]);
+      // O arquivo enviado fica órfão na pasta do autor: o usuário não pode mais apagar arquivos
+      // (migração 0007). Sem item apontando para ele, ninguém consegue baixá-lo; o bucket é privado.
       return { ok: false, error: "Não foi possível publicar. Confira os campos e tente de novo." };
     }
     const item = toItem(data as unknown as ItemRow);
