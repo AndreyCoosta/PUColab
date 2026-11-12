@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, PanelLeftClose, PanelLeftOpen, Plus, User } from "lucide-react";
+import { Plus, User } from "lucide-react";
+import MenuIcon from "@/components/MenuIcon";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
@@ -29,19 +30,22 @@ export default function Topbar() {
         <button
           type="button"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Abrir menu de matérias"
-          className="inline-flex p-1 text-ink min-[761px]:hidden"
+          aria-label={menuOpen ? "Fechar menu de matérias" : "Abrir menu de matérias"}
+          aria-expanded={menuOpen}
+          className="group inline-flex rounded-xl p-1.5 text-ink transition-transform hover:bg-chip active:scale-90 min-[761px]:hidden"
         >
-          <Menu size={20} />
+          <MenuIcon open={menuOpen} animate={hydrated} />
         </button>
         <button
           type="button"
           onClick={toggleSidebar}
           aria-label={sidebarCollapsed ? "Expandir menu lateral" : "Minimizar menu lateral"}
           title={sidebarCollapsed ? "Expandir menu lateral" : "Minimizar menu lateral"}
-          className="hidden rounded-xl p-1.5 text-ink hover:bg-paper min-[761px]:inline-flex"
+          aria-expanded={!sidebarCollapsed}
+          className="group hidden rounded-xl p-2 text-ink transition-transform hover:bg-chip active:scale-90 min-[761px]:inline-flex"
         >
-          {sidebarCollapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+          {/* Sempre três barras; minimizado, a do meio fica curta. */}
+          <MenuIcon short={sidebarCollapsed} animate={hydrated} />
         </button>
 
         <Link href="/" onClick={resetNav} aria-label="Ir para o início" className="flex items-center gap-[9px] py-0.5">
