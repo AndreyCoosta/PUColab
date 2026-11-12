@@ -8,8 +8,14 @@ import { useNotifications } from "@/store/useNotifications";
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY } from "@/lib/sidebar";
 
 async function loadProfile(userId: string) {
-  const { data } = await createClient().from("profiles").select("id, display_name, role, is_admin").eq("id", userId).single();
-  return { id: userId, displayName: data?.display_name ?? "Anônimo", role: data?.role ?? null, isAdmin: data?.is_admin === true };
+  const supabase = createClient();
+  // is_admin não pode ser lido direto (a 0013 não dá grant de select na coluna): quem diz se a
+  // pessoa é admin é a função is_admin(). Pedir a coluna fazia a busca inteira falhar.
+  const [{ data }, admin] = await Promise.all([
+    supabase.from("profiles").select("id, display_name, role").eq("id", userId).single(),
+    supabase.rpc("is_admin"),
+  ]);
+  return { id: userId, displayName: data?.display_name ?? "Anônimo", role: data?.role ?? null, isAdmin: admin.data === true };
 }
 
 /** Carrega os dados do Supabase depois que a página monta e acompanha login/logout. */
