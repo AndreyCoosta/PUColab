@@ -56,7 +56,7 @@ export function TypeTag({ label }: { label: string }) {
 
 export function EmptyState({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="rounded-[10px] border border-dashed border-rule bg-surface px-5 py-15 text-center text-stone">
+    <div className="rounded-xl border border-dashed border-rule bg-surface px-5 py-15 text-center text-stone">
       <p className="mb-1.5">{title}</p>
       {sub && <p className="text-[.85rem] text-stone-light">{sub}</p>}
     </div>

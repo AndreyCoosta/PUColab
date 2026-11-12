@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
+import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_DEFAULT, SIDEBAR_WIDTH_KEY } from "@/lib/sidebar";
 
 async function loadProfile(userId: string) {
   const { data } = await createClient().from("profiles").select("id, display_name").eq("id", userId).single();
@@ -33,6 +34,13 @@ export default function Providers() {
         firstAuth();
       }, 0);
     });
+    // Largura e estado (minimizado ou não) do menu esquerdo, lembrados neste navegador.
+    try {
+      const width = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+      useUI.getState().loadSidebar(width || SIDEBAR_DEFAULT, localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+    } catch {
+      // armazenamento bloqueado: usa o padrão
+    }
     Promise.all([load(), authReady]).finally(setHydrated);
 
     return () => sub.subscription.unsubscribe();
