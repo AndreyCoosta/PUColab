@@ -15,15 +15,16 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Contas de usuário** (cadastro e login por e-mail e senha, via Supabase Auth).
 - **Envio de arquivos** (PDF, imagens, DOCX, PPTX, ZIP, TXT, até 20 MB) para o Supabase Storage.
 - **Verificação antivírus** com a API gratuita do VirusTotal — o material só aparece para a turma depois de aprovado (veja [Verificação de arquivos](#-verificação-de-arquivos-virustotal)).
-- **Sistema de votos** (upvote/downvote) para materiais e posts.
-- **Comentários** em materiais e posts.
+- **Sistema de votos** (upvote/downvote) para materiais, posts e comentários.
+- **Comentários** em materiais e posts, com os **mais votados primeiro** (no empate, o mais antigo).
+- **Apagar publicações e comentários** — o autor apaga o próprio material, fórum ou comentário, com janela de confirmação.
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
-- **Widgets** de destaque: matéria em destaque, top matérias e "sobre o projeto".
+- **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
 - **Feedback visual** com toasts e modais para as ações principais.
-- **Layout responsivo** (menu lateral vira drawer no mobile).
+- **Layout responsivo** (menu lateral vira drawer no mobile; no computador ele pode ser minimizado ou ter a largura ajustada, e a escolha fica salva no navegador).
 - **Tema claro e escuro** — segue o sistema por padrão; o botão no topo alterna e a escolha fica salva no navegador.
 - **Publicação em overlay** — o botão Publicar abre, sobre a página atual, a escolha entre enviar material ou criar fórum, e depois o formulário.
 
@@ -69,7 +70,7 @@ Layout em três colunas, no estilo Reddit / Stack Overflow:
 
 - **Sidebar esquerda** — navegação por departamento e disciplina, atalho para itens salvos.
 - **Coluna central** — feed de materiais e posts, com abas, filtros e ordenação.
-- **Sidebar direita** — matéria em destaque, ranking de disciplinas mais ativas e um bloco "sobre".
+- **Sidebar direita** — calendário (minimizável).
 
 
 ## 🛠️ Tecnologias
@@ -110,7 +111,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql` e `0007_storage_sem_apagar.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql` e `0008_votos_comentarios.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -137,10 +138,11 @@ puccolab/src/
 │   ├── post/[id]/         # /post/p1           → detalhe do fórum
 │   ├── login/             # /login             → entrar / criar conta
 │   ├── auth/confirm/      # destino do link de confirmação de e-mail
+│   ├── api/               # rotas do servidor: verificação (scan/[id], cron/scan), download/[id],
+│   │                      #   apagar publicação (items/[id]) e comentário (comments/[id])
 │   ├── layout.tsx         # topbar + sidebars + tema salvo (fontes via next/font)
-│   └── globals.css        # tema do Tailwind (cores e fontes do protótipo)
-├── components/            # Topbar, Sidebars, ItemCard, ItemDetail, PublishForm, ThemeToggle...
-├── app/api/               # rotas do servidor: verificação (scan/[id], cron/scan) e download/[id]
+│   └── globals.css        # tema do Tailwind (cores e fontes)
+├── components/            # Topbar, Sidebars, Calendar, ItemCard, ItemDetail, PublishForm, ConfirmDialog...
 ├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, files.ts, scan/ (VirusTotal), supabase/ (clientes e migrações)
 ├── store/                 # useStore (dados do Supabase) e useUI (busca, filtros, menu, toast)
 └── proxy.ts               # renova a sessão do Supabase a cada requisição
@@ -196,10 +198,12 @@ python3 -m http.server
 
 - O cadastro aceita qualquer e-mail; ainda não há restrição a e-mails/matrículas da PUC.
 - Todos os itens são carregados de uma vez (sem paginação) — suficiente para o volume atual.
-- Ainda não há tela para editar ou apagar posts e comentários (o banco já permite ao autor).
+- Ainda não há tela para editar publicações nem comentários (apagar já é possível).
+- Só o autor apaga o que publicou; ainda não existem contas de admin/moderação.
+- Os comentários são reordenados por votos ao abrir a página ou quando entra/sai um comentário, não a cada voto (para o comentário não "pular" debaixo do mouse).
 - O protótipo `PUColab.html` continua sem back-end, guardando tudo no `localStorage`.
 
 ## 📌 Status
 
-Versão funcional com back-end real (Supabase), cobrindo o fluxo central de contas, materiais e fóruns. As funcionalidades de identidade institucional (login com matrícula PUC), calendário de monitorias, moderação/revisão de posts, verificação por IA/antivírus e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
+Versão funcional com back-end real (Supabase), cobrindo o fluxo central de contas, materiais, fóruns, comentários e votos, com verificação antivírus dos arquivos enviados (VirusTotal). As funcionalidades de identidade institucional (login com matrícula PUC), calendário de monitorias, moderação/revisão de posts (contas de admin), verificação de comentários por IA e sistema de medalha de honra fazem parte do conceito de produto e são os próximos passos de desenvolvimento.
 

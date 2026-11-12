@@ -10,6 +10,7 @@ type CommentRow = {
   author_id: string;
   body: string;
   created_at: string;
+  score: number;
   profiles: { display_name: string | null } | null;
 };
 type ItemRow = {
@@ -36,12 +37,19 @@ type ItemRow = {
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
-const COMMENT_COLS = "id, author_id, body, created_at, profiles!comments_author_id_fkey(display_name)";
+const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
   created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
-  return { id: c.id, authorId: c.author_id, author: c.profiles?.display_name ?? "Anônimo", body: c.body, date: c.created_at };
+  return {
+    id: c.id,
+    authorId: c.author_id,
+    author: c.profiles?.display_name ?? "Anônimo",
+    body: c.body,
+    date: c.created_at,
+    score: c.score,
+  };
 }
 
 function toItem(r: ItemRow): Item {
@@ -86,21 +94,38 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const NEED_LOGIN = "Entre na sua conta para continuar.";
 
+/** DELETE numa rota do servidor; a rota devolve { error } com a mensagem pronta. */
+async function apiDelete(url: string, fallback: string): Promise<Result> {
+  try {
+    const res = await fetch(url, { method: "DELETE" });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, error: body?.error ?? fallback };
+  } catch {
+    return { ok: false, error: "Sem conexão. Tente de novo." };
+  }
+}
+
 type State = {
   items: Item[];
   subjects: Subject[];
   savedIds: string[];
   myVotes: Record<string, number>;
+  /** Votos do usuário em comentários, por id do comentário. */
+  myCommentVotes: Record<string, number>;
   user: Profile | null;
   loadError: string | null;
   load: () => Promise<void>;
   setUser: (user: Profile | null) => Promise<void>;
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
+  voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
   addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
   checkScan: (id: string) => Promise<void>;
+  deleteItem: (id: string) => Promise<Result>;
+  deleteComment: (itemId: string, commentId: string) => Promise<Result>;
   ensureSubject: (code: string, name: string) => Promise<Result>;
 };
 
@@ -110,6 +135,7 @@ export const useStore = create<State>()((set, get) => ({
   subjects: [],
   savedIds: [],
   myVotes: {},
+  myCommentVotes: {},
   user: null,
   loadError: null,
 
@@ -132,17 +158,19 @@ export const useStore = create<State>()((set, get) => ({
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {} });
+      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {} });
       return;
     }
     const supabase = createClient();
-    const [votes, saved] = await Promise.all([
+    const [votes, commentVotes, saved] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
+      supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
     ]);
     set({
       user,
       myVotes: Object.fromEntries((votes.data ?? []).map((v) => [v.item_id, v.value])),
+      myCommentVotes: Object.fromEntries((commentVotes.data ?? []).map((v) => [v.comment_id, v.value])),
       savedIds: (saved.data ?? []).map((s) => s.item_id),
     });
   },
@@ -163,6 +191,33 @@ export const useStore = create<State>()((set, get) => ({
     const { error } = next
       ? await votes.upsert({ user_id: user.id, item_id: id, value: next })
       : await votes.delete().eq("item_id", id);
+    if (error) {
+      applyDelta(current - next, current);
+      return { ok: false, error: "Não foi possível registrar o voto." };
+    }
+    return { ok: true };
+  },
+
+  voteComment: async (itemId, commentId, dir) => {
+    const { user, myCommentVotes } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    const current = myCommentVotes[commentId] ?? 0;
+    const next = current === dir ? 0 : dir;
+    const applyDelta = (delta: number, value: number) =>
+      set((s) => ({
+        myCommentVotes: { ...s.myCommentVotes, [commentId]: value },
+        items: s.items.map((i) =>
+          i.id === itemId
+            ? { ...i, comments: i.comments.map((c) => (c.id === commentId ? { ...c, score: c.score + delta } : c)) }
+            : i,
+        ),
+      }));
+
+    applyDelta(next - current, next); // otimista; o score real é recalculado por trigger no banco (0008)
+    const votes = createClient().from("comment_votes");
+    const { error } = next
+      ? await votes.upsert({ user_id: user.id, comment_id: commentId, value: next })
+      : await votes.delete().eq("user_id", user.id).eq("comment_id", commentId);
     if (error) {
       applyDelta(current - next, current);
       return { ok: false, error: "Não foi possível registrar o voto." };
@@ -268,6 +323,37 @@ export const useStore = create<State>()((set, get) => ({
     } catch {
       // Sem rede: a página tenta de novo no próximo ciclo.
     }
+  },
+
+  deleteItem: async (id) => {
+    if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const res = await apiDelete(`/api/items/${id}`, "Não foi possível apagar a publicação.");
+    if (!res.ok) return res;
+    set((s) => {
+      const myVotes = { ...s.myVotes };
+      delete myVotes[id];
+      return {
+        items: s.items.filter((i) => i.id !== id),
+        savedIds: s.savedIds.filter((x) => x !== id),
+        myVotes,
+      };
+    });
+    return { ok: true };
+  },
+
+  deleteComment: async (itemId, commentId) => {
+    if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const res = await apiDelete(`/api/comments/${commentId}`, "Não foi possível apagar o comentário.");
+    if (!res.ok) return res;
+    set((s) => {
+      const myCommentVotes = { ...s.myCommentVotes };
+      delete myCommentVotes[commentId];
+      return {
+        myCommentVotes,
+        items: s.items.map((i) => (i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId) } : i)),
+      };
+    });
+    return { ok: true };
   },
 
   ensureSubject: async (code, name) => {

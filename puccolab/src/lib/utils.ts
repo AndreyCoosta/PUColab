@@ -1,5 +1,5 @@
 import { DEPT_ORDER } from "@/lib/data";
-import type { Item, Subject } from "@/lib/types";
+import type { Comment, Item, Subject } from "@/lib/types";
 
 export type FeedFilter = "all" | "materials" | "posts" | "saved";
 export type FeedSort = "hot" | "new" | "top";
@@ -145,4 +145,12 @@ const TAG_COLORS: Record<string, string> = {
 
 export function tagColor(label: string) {
   return TAG_COLORS[slug(label)] ?? "bg-paper text-stone";
+}
+
+/**
+ * Ordem dos comentários: mais votados primeiro; no empate, o mais antigo primeiro
+ * (assim a conversa sem votos continua na ordem em que aconteceu).
+ */
+export function rankComments(list: Comment[]) {
+  return [...list].sort((a, b) => b.score - a.score || a.date.localeCompare(b.date));
 }

@@ -1,4 +1,4 @@
-export type Comment = { id: string; authorId: string; author: string; body: string; date: string };
+export type Comment = { id: string; authorId: string; author: string; body: string; date: string; score: number };
 
 type Base = {
   id: string;
