@@ -70,7 +70,8 @@ type State = {
   /** Dia que o calendário deve mostrar depois de salvar (o painel pede, o calendário segue). */
   focusDay: Date | null;
   load: () => Promise<void>;
-  add: (e: EventInput) => Promise<Result>;
+  /** notify: avisar na hora os alunos da disciplina (0017). */
+  add: (e: EventInput, notify?: boolean) => Promise<Result>;
   update: (id: string, e: EventInput) => Promise<Result>;
   remove: (id: string) => Promise<Result>;
   openEditor: (editor: Editor) => void;
@@ -92,8 +93,8 @@ export const useCalendar = create<State>()((set, get) => ({
     if (!error) set({ events: (data as Row[]).map(toEvent), loaded: true });
   },
 
-  add: async (e) => {
-    const { data, error } = await createClient().from("calendar_events").insert(toRow(e)).select(COLS).single();
+  add: async (e, notify = false) => {
+    const { data, error } = await createClient().from("calendar_events").insert({ ...toRow(e), notify }).select(COLS).single();
     if (error || !data) return { ok: false, error: rlsError(error?.message) };
     set({ events: [...get().events, toEvent(data as Row)].sort(byStart), focusDay: new Date(e.startsAt) });
     return { ok: true };
@@ -116,3 +117,14 @@ export const useCalendar = create<State>()((set, get) => ({
   openEditor: (editor) => set({ editor }),
   closeEditor: () => set({ editor: null }),
 }));
+
+/** Abre o calendário (se estiver minimizado) mostrando o dia (ex.: ao clicar numa notificação). */
+export function showCalendarDay(date: Date) {
+  try {
+    localStorage.setItem("puccolab-calendario-minimizado", "0");
+  } catch {
+    // armazenamento bloqueado
+  }
+  window.dispatchEvent(new Event("puccolab-calendario"));
+  useCalendar.setState({ focusDay: date });
+}

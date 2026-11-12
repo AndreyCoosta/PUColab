@@ -69,6 +69,9 @@ export default function ComboField({ label, value, onChange, options, allowCusto
       e.preventDefault(); // escolhe a opção em vez de enviar o formulário
       choose(filtered[active]);
     } else if (e.key === "Escape" && open) {
+      // Esc fecha só a lista: preventDefault avisa quem ouve no document (ex.: o painel de
+      // evento), já que no Next o React também ouve no document e stopPropagation não basta.
+      e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     } else if (!allowCustom && (e.key === " " || e.key === "Enter") && !open) {
@@ -78,7 +81,12 @@ export default function ComboField({ label, value, onChange, options, allowCusto
   }
 
   return (
-    <div ref={boxRef} className={`relative ${className}`}>
+    <div
+      ref={boxRef}
+      className={`relative ${className}`}
+      // Sair do campo pelo teclado (Tab) também fecha a lista.
+      onBlur={(e) => !boxRef.current?.contains(e.relatedTarget as Node | null) && setOpen(false)}
+    >
       <LabelInput
         label={label}
         type="text"
@@ -111,6 +119,8 @@ export default function ComboField({ label, value, onChange, options, allowCusto
           id={listId}
           role="listbox"
           aria-label={label}
+          // a lista rola, e o Chrome daria foco a ela no Tab: o Tab deve ir para o próximo campo
+          tabIndex={-1}
           className="absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-60 overflow-y-auto rounded-xl border border-rule bg-surface p-1 shadow-card"
         >
           {filtered.map((o, i) => {

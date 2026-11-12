@@ -1,8 +1,9 @@
-import type { Item } from "@/lib/types";
+import type { CalendarKind, Item } from "@/lib/types";
+import { kindInfo } from "@/lib/calendar";
 import { reasonLabel } from "@/lib/reports";
 
-/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011 e 0013). */
-export type NotificationType = "platform" | "comment" | "upvote" | "comment_upvote" | "report" | "comment_report";
+/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011, 0013 e 0017). */
+export type NotificationType = "platform" | "comment" | "upvote" | "comment_upvote" | "report" | "comment_report" | "event" | "event_reminder";
 
 export type AppNotification = {
   id: string;
@@ -23,6 +24,10 @@ export type AppNotification = {
   count: number;
   /** Motivo da última denúncia (tipos "report" e "comment_report", só para admins). */
   reportReason: string | null;
+  /** Evento do calendário (tipos "event" e "event_reminder"). */
+  event: { id: string; title: string | null; kind: CalendarKind; startsAt: string; subjectName: string | null } | null;
+  /** Dia da ocorrência lembrada ("aaaa-mm-dd"), no lembrete. */
+  eventDate: string | null;
 };
 
 /**
@@ -36,6 +41,8 @@ export type NotificationSettings = {
   comments: boolean;
   upvotes: boolean;
   reports: boolean;
+  /** Eventos do calendário: aviso do professor e lembretes de prova e entrega. */
+  events: boolean;
 };
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -44,6 +51,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   comments: true,
   upvotes: true,
   reports: true,
+  events: true,
 };
 
 const quote = (title: string | null, fallback = "seu post") => `“${title ?? fallback}”`;
@@ -85,7 +93,25 @@ export function notificationText(n: AppNotification): { text: string; detail: st
           .filter(Boolean)
           .join(" · ") || null,
       };
+    case "event": {
+      const e = n.event;
+      const what = e ? `${kindInfo(e.kind).label.toLowerCase()} ${quote(e.title, kindInfo(e.kind).label)}` : "um evento";
+      return { text: `${n.actorName ?? "Seu professor"} marcou ${what}`, detail: e ? eventDetail(e.subjectName, e.startsAt) : null };
+    }
+    case "event_reminder": {
+      const e = n.event;
+      const when = n.count === 0 ? "É hoje" : n.count === 1 ? "É amanhã" : `Faltam ${n.count} dias`;
+      const what = e ? `${kindInfo(e.kind).label.toLowerCase()} ${quote(e.title, kindInfo(e.kind).label)}` : "o evento";
+      return { text: `${when}: ${what}`, detail: e ? eventDetail(e.subjectName, n.eventDate ?? e.startsAt) : null };
+    }
   }
+}
+
+/** "Estrutura de Dados · qui, 19/11" (a data vem do dia do evento ou da ocorrência). */
+function eventDetail(subjectName: string | null, date: string) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : new Date(date);
+  const day = d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
+  return [subjectName, day].filter(Boolean).join(" · ");
 }
 
 /** Para onde a notificação leva ao clicar (mensagem da plataforma não leva a lugar nenhum). */

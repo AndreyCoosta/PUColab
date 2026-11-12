@@ -15,6 +15,8 @@ const base: AppNotification = {
   body: null,
   count: 1,
   reportReason: null,
+  event: null,
+  eventDate: null,
 };
 
 describe("texto das notificações", () => {
@@ -71,5 +73,20 @@ describe("notificações de denúncia (para admins)", () => {
       text: "Um comentário em “Dúvida sobre recursão” foi denunciado (1 denúncia)",
       detail: "Último motivo: Assédio ou bullying · texto ofensivo",
     });
+  });
+});
+
+describe("notificações de evento", () => {
+  const event = { id: "e1", title: "P2", kind: "prova" as const, startsAt: "2026-11-19T17:00:00Z", subjectName: "Estrutura de Dados" };
+  it("aviso do professor: quem marcou, o tipo e o título; a disciplina embaixo", () => {
+    const { text, detail } = notificationText({ ...base, type: "event", actorName: "Prof. Layton", event });
+    expect(text).toBe("Prof. Layton marcou prova “P2”");
+    expect(detail?.startsWith("Estrutura de Dados · ")).toBe(true);
+  });
+  it("lembrete: hoje, amanhã ou dias que faltam", () => {
+    const at = (count: number) => notificationText({ ...base, type: "event_reminder", count, event, eventDate: "2026-11-19" }).text;
+    expect(at(0)).toBe("É hoje: prova “P2”");
+    expect(at(1)).toBe("É amanhã: prova “P2”");
+    expect(at(7)).toBe("Faltam 7 dias: prova “P2”");
   });
 });

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare } from "lucide-react";
+import { showCalendarDay } from "@/store/useCalendar";
 import { useNotifications } from "@/store/useNotifications";
 import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
 import { timeAgo } from "@/lib/utils";
@@ -14,12 +15,14 @@ const ICONS = {
   report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
   comment_report: { Icon: Flag, color: "bg-red-mist text-red-deep", label: "Denúncia" },
   comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
+  event: { Icon: CalendarDays, color: "bg-blue-mist text-blue-deep", label: "Calendário" },
+  event_reminder: { Icon: AlarmClock, color: "bg-gold-mist text-gold-deep", label: "Lembrete" },
 } as const;
 
 function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { text, detail } = notificationText(n);
   const { Icon, color, label } = ICONS[n.type];
-  const clickable = notificationHref(n) !== null || !n.read;
+  const clickable = notificationHref(n) !== null || n.event !== null || !n.read;
   return (
     <li>
       <button
@@ -69,6 +72,12 @@ export default function NotificationBell() {
   function openNotification(n: AppNotification) {
     void markRead(n.id);
     const href = notificationHref(n);
+    // Evento do calendário: abre o calendário no dia dele.
+    if (n.event) {
+      setOpen(false);
+      showCalendarDay(n.eventDate ? new Date(`${n.eventDate}T12:00:00`) : new Date(n.event.startsAt));
+      return;
+    }
     if (href) {
       setOpen(false);
       router.push(href);

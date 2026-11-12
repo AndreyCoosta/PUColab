@@ -82,6 +82,8 @@ function EventPanel({ editor }: { editor: Editor }) {
   const editing = editor.mode === "edit";
 
   const [v, setV] = useState(() => initialValues(editor));
+  // Ao criar: avisar quem cursa a disciplina (notificação na hora).
+  const [notify, setNotify] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,22 +117,27 @@ function EventPanel({ editor }: { editor: Editor }) {
     closeRef.current = requestClose;
   });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && closeRef.current();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   // Como no Google: mudar o início leva o fim junto, mantendo a duração.
+  // Último início válido: enquanto digita a hora ("9", "93"...) ela fica inválida por um
+  // instante, e o término só deve andar quando a hora nova estiver completa.
+  const lastStart = useRef(parseLocal(v.startDate, v.allDay ? "00:00" : v.startTime));
   function moveStart(date: string, time: string) {
-    const oldStart = parseLocal(v.startDate, v.allDay ? "00:00" : v.startTime);
+    const oldStart = lastStart.current;
     const oldEnd = parseLocal(v.endDate, v.allDay ? "00:00" : v.endTime);
     const newStart = parseLocal(date, v.allDay ? "00:00" : time);
+    if (newStart) lastStart.current = newStart;
     if (oldStart && oldEnd && newStart) {
       const end = new Date(newStart.getTime() + Math.max(0, oldEnd.getTime() - oldStart.getTime()));
       return patch({ startDate: date, startTime: time, endDate: toDateInput(end), endTime: v.allDay ? v.endTime : toTimeInput(end) });
     }
     patch({ startDate: date, startTime: time });
   }
+
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
@@ -168,7 +175,7 @@ function EventPanel({ editor }: { editor: Editor }) {
       color: null, // a cor é sempre a do tipo
     };
     setBusy(true);
-    const res = editing ? await update(editor.event.id, input) : await add(input);
+    const res = editing ? await update(editor.event.id, input) : await add(input, notify && !!code);
     setBusy(false);
     if (!res.ok) return setError(res.error);
     showToast(editing ? "Evento atualizado." : "Evento criado no calendário.");
@@ -204,6 +211,11 @@ function EventPanel({ editor }: { editor: Editor }) {
 
   const startForLabels = parseLocal(v.startDate) ?? new Date();
   const noSubjects = !isAdmin && mine.length === 0;
+  // Disciplina escolhida (pelo código ou pelo texto "CÓDIGO · Nome" da lista).
+  const typedSubject = v.subject.trim().toUpperCase();
+  const chosenSubject = typedSubject
+    ? (isAdmin ? subjects : mine).find((s) => s.code === typedSubject || `${s.code} · ${s.name}`.toUpperCase() === typedSubject)
+    : undefined;
 
   return (
     <div
@@ -290,7 +302,14 @@ function EventPanel({ editor }: { editor: Editor }) {
                 <DateField label={v.allDay ? "Último dia" : "Data de término"} value={v.endDate} min={v.startDate} onChange={(d) => patch({ endDate: d })} />
                 {!v.allDay && <TimeField label="Término" value={v.endTime} onChange={(t) => patch({ endTime: t })} />}
               </div>
-              <Checkbox label="Dia inteiro" checked={v.allDay} onChange={(c) => patch({ allDay: c })} />
+              <Checkbox
+                label="Dia inteiro"
+                checked={v.allDay}
+                onChange={(c) => {
+                  lastStart.current = parseLocal(v.startDate, c ? "00:00" : v.startTime);
+                  patch({ allDay: c });
+                }}
+              />
             </div>
 
             <div className={`grid gap-2 ${v.recurrence !== "none" ? "sm:grid-cols-[1.4fr_1fr]" : ""}`}>
@@ -308,6 +327,23 @@ function EventPanel({ editor }: { editor: Editor }) {
               onChange={(e) => patch({ meetingUrl: e.target.value })}
               maxLength={500}
             />
+
+            {/* Aviso aos alunos: só ao criar, e só com disciplina (são os alunos dela que recebem). */}
+            {!editing && chosenSubject && (
+              <div className="rounded-xl bg-paper px-3.5 py-3">
+                <Checkbox label={`Notificar os alunos de ${chosenSubject.name}`} checked={notify} onChange={setNotify} />
+                <p className="mt-1.5 pl-[28px] text-[.78rem] text-stone">
+                  {v.kind === "prova" || v.kind === "entrega"
+                    ? "Além disso, eles recebem lembretes automáticos 7 dias antes, na véspera e no dia."
+                    : "Quem tem a disciplina em “Minhas disciplinas” recebe na hora, no sino."}
+                </p>
+              </div>
+            )}
+            {editing && chosenSubject && (v.kind === "prova" || v.kind === "entrega") && (
+              <p className="-mt-1 text-[.78rem] text-stone">
+                Os alunos de {chosenSubject.name} recebem lembretes automáticos 7 dias antes, na véspera e no dia.
+              </p>
+            )}
 
             <textarea
               value={v.description}
