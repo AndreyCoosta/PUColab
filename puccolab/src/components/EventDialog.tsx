@@ -1,21 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useCalendar, type Editor, type EventInput } from "@/store/useCalendar";
 import { useUI } from "@/store/useUI";
-import { canManageCalendar, type CalendarKind, type EventColor, type Recurrence } from "@/lib/types";
-import { EVENT_COLORS, EVENT_KINDS, kindInfo, parseLocal, recurrenceOptions, toDateInput, toTimeInput } from "@/lib/calendar";
+import { canManageCalendar, type CalendarKind, type Recurrence } from "@/lib/types";
+import { EVENT_KINDS, parseLocal, recurrenceOptions, toDateInput, toTimeInput } from "@/lib/calendar";
 import ComboField from "@/components/ComboField";
 import LabelInput from "@/components/LabelInput";
+import Checkbox from "@/components/Checkbox";
+import DateField from "@/components/DateField";
+import TimeField from "@/components/TimeField";
 
 const DAY = 86_400_000;
 
 /**
  * Painel de evento do calendário, aberto por cima da página como o de Publicar. Campos no estilo
  * do Google Agenda: título, tipo, disciplina, início e fim (com dia inteiro e vários dias),
- * repetição com término, local, link de videochamada, cor e descrição. Também edita e apaga.
+ * repetição com término, local, link de videochamada e descrição. A cor é a do tipo.
+ * Também edita e apaga.
  */
 export default function EventDialog() {
   const editor = useCalendar((s) => s.editor);
@@ -45,7 +49,6 @@ function initialValues(editor: Editor) {
       until: e.recurrenceUntil ?? "",
       location: e.location ?? "",
       meetingUrl: e.meetingUrl ?? "",
-      color: e.color,
       description: e.description ?? "",
     };
   }
@@ -63,7 +66,6 @@ function initialValues(editor: Editor) {
     until: "",
     location: "",
     meetingUrl: "",
-    color: null as EventColor | null,
     description: "",
   };
 }
@@ -159,7 +161,7 @@ function EventPanel({ editor }: { editor: Editor }) {
       location: v.location.trim() || null,
       description: v.description.trim() || null,
       meetingUrl: url || null,
-      color: v.color,
+      color: null, // a cor é sempre a do tipo
     };
     setBusy(true);
     const res = editing ? await update(editor.event.id, input) : await add(input);
@@ -198,7 +200,6 @@ function EventPanel({ editor }: { editor: Editor }) {
   }
 
   const startForLabels = parseLocal(v.startDate) ?? new Date();
-  const colorShown = v.color ?? kindInfo(v.kind).color;
   const noSubjects = !isAdmin && mine.length === 0;
 
   return (
@@ -253,10 +254,13 @@ function EventPanel({ editor }: { editor: Editor }) {
                   aria-checked={v.kind === k.value}
                   onClick={() => patch({ kind: k.value })}
                   className={`rounded-full px-3 py-1.5 text-[.82rem] font-medium transition-colors ${
-                    v.kind === k.value ? "bg-blue text-white" : "bg-chip text-ink hover:brightness-110"
+                    v.kind === k.value ? k.chip : "bg-chip text-ink hover:brightness-110"
                   }`}
                 >
-                  {k.label}
+                  <span className="inline-flex items-center gap-1.5">
+                    {v.kind !== k.value && <span aria-hidden className="size-2 rounded-full" style={{ background: k.color }} />}
+                    {k.label}
+                  </span>
                 </button>
               ))}
             </div>
@@ -271,23 +275,20 @@ function EventPanel({ editor }: { editor: Editor }) {
 
             <div className="grid gap-3">
               <div className={`grid gap-2 ${v.allDay ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]"}`}>
-                <LabelInput label={v.allDay ? "Primeiro dia" : "Data de início"} type="date" value={v.startDate} onChange={(e) => moveStart(e.target.value, v.startTime)} />
-                {!v.allDay && <LabelInput label="Início" type="time" value={v.startTime} onChange={(e) => moveStart(v.startDate, e.target.value)} />}
+                <DateField label={v.allDay ? "Primeiro dia" : "Data de início"} value={v.startDate} onChange={(d) => moveStart(d, v.startTime)} />
+                {!v.allDay && <TimeField label="Início" value={v.startTime} onChange={(t) => moveStart(v.startDate, t)} />}
               </div>
               <div className={`grid gap-2 ${v.allDay ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]"}`}>
-                <LabelInput label={v.allDay ? "Último dia" : "Data de término"} type="date" value={v.endDate} onChange={(e) => patch({ endDate: e.target.value })} />
-                {!v.allDay && <LabelInput label="Término" type="time" value={v.endTime} onChange={(e) => patch({ endTime: e.target.value })} />}
+                <DateField label={v.allDay ? "Último dia" : "Data de término"} value={v.endDate} min={v.startDate} onChange={(d) => patch({ endDate: d })} />
+                {!v.allDay && <TimeField label="Término" value={v.endTime} onChange={(t) => patch({ endTime: t })} />}
               </div>
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-[.88rem]">
-                <input type="checkbox" checked={v.allDay} onChange={(e) => patch({ allDay: e.target.checked })} className="size-4 accent-[var(--color-blue)]" />
-                Dia inteiro
-              </label>
+              <Checkbox label="Dia inteiro" checked={v.allDay} onChange={(c) => patch({ allDay: c })} />
             </div>
 
             <div className={`grid gap-2 ${v.recurrence !== "none" ? "sm:grid-cols-[1.4fr_1fr]" : ""}`}>
               <ComboField label="Repetir" value={v.recurrence} onChange={(r) => patch({ recurrence: r as Recurrence })} options={recurrenceOptions(startForLabels)} />
               {v.recurrence !== "none" && (
-                <LabelInput label="Termina em (opcional)" type="date" value={v.until} min={v.startDate} onChange={(e) => patch({ until: e.target.value })} />
+                <DateField label="Termina em (opcional)" value={v.until} min={v.startDate} clearable onChange={(d) => patch({ until: d })} />
               )}
             </div>
 
@@ -299,30 +300,6 @@ function EventPanel({ editor }: { editor: Editor }) {
               onChange={(e) => patch({ meetingUrl: e.target.value })}
               maxLength={500}
             />
-
-            <div>
-              <p className="mb-2 text-[.8rem] font-medium text-stone">Cor</p>
-              <div role="radiogroup" aria-label="Cor do evento" className="flex flex-wrap gap-2">
-                {EVENT_COLORS.map((c) => {
-                  const on = colorShown === c.value;
-                  return (
-                    <button
-                      key={c.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      aria-label={c.label}
-                      title={c.label}
-                      onClick={() => patch({ color: c.value })}
-                      style={{ background: c.hex }}
-                      className={`flex size-7 items-center justify-center rounded-full text-white transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
-                    >
-                      {on && <Check size={14} strokeWidth={3} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
             <textarea
               value={v.description}

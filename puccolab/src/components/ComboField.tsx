@@ -15,6 +15,8 @@ type Props = {
   allowCustom?: boolean;
   maxLength?: number;
   className?: string;
+  /** Com allowCustom: false mostra sempre a lista inteira (ex.: horários), sem filtrar pelo texto. */
+  filter?: boolean;
 };
 
 /**
@@ -22,7 +24,7 @@ type Props = {
  * Com `allowCustom`, digitar filtra a lista e o texto digitado vale como valor; sem ele, só dá
  * para escolher uma opção. Teclado: setas, Enter, Esc.
  */
-export default function ComboField({ label, value, onChange, options, allowCustom = false, maxLength, className = "" }: Props) {
+export default function ComboField({ label, value, onChange, options, allowCustom = false, maxLength, className = "", filter = true }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -30,7 +32,7 @@ export default function ComboField({ label, value, onChange, options, allowCusto
 
   const selected = options.find((o) => o.value === value);
   const shown = allowCustom ? value : (selected?.label ?? "");
-  const q = allowCustom ? value.trim().toLowerCase() : "";
+  const q = allowCustom && filter ? value.trim().toLowerCase() : "";
   const filtered = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
 
   // Fecha ao tocar fora.
@@ -41,9 +43,13 @@ export default function ComboField({ label, value, onChange, options, allowCusto
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  // Mantém a opção marcada pelo teclado visível na lista.
+  // Mantém a opção marcada pelo teclado visível na lista; ao abrir, mostra a escolhida.
   useEffect(() => {
-    if (open && active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+    if (!open) return;
+    const i = active >= 0 ? active : filtered.findIndex((o) => o.value === value);
+    if (i >= 0) document.getElementById(`${listId}-${i}`)?.scrollIntoView({ block: active >= 0 ? "nearest" : "center" });
+    // só ao abrir e ao mover pelo teclado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, active, listId]);
 
   function choose(o: ComboOption) {

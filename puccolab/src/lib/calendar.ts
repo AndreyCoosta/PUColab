@@ -1,32 +1,21 @@
-import type { CalendarEvent, CalendarKind, EventColor, Recurrence } from "@/lib/types";
+import type { CalendarEvent, CalendarKind, Recurrence } from "@/lib/types";
 
-/** Tipos de evento, com rótulo e cor padrão. */
-export const EVENT_KINDS: { value: CalendarKind; label: string; color: EventColor }[] = [
-  { value: "prova", label: "Prova", color: "tomate" },
-  { value: "monitoria", label: "Monitoria", color: "salvia" },
-  { value: "entrega", label: "Entrega de trabalho", color: "banana" },
-  { value: "aula", label: "Aula especial", color: "mirtilo" },
-  { value: "outro", label: "Outro", color: "grafite" },
+/**
+ * Tipos de evento, cada um com a sua cor fixa (tokens do tema, que mudam no modo escuro):
+ * a bolinha no calendário, o marcador na lista e o botão do tipo no painel usam a mesma cor.
+ * O valor "aula" é o que fica no banco; na tela ele se chama Atividade Complementar.
+ */
+export const EVENT_KINDS: { value: CalendarKind; label: string; color: string; chip: string }[] = [
+  { value: "prova", label: "Prova", color: "var(--color-red)", chip: "bg-red text-white" },
+  { value: "monitoria", label: "Monitoria", color: "var(--color-green)", chip: "bg-green text-white" },
+  { value: "entrega", label: "Entrega de trabalho", color: "var(--color-gold)", chip: "bg-gold text-white" },
+  { value: "aula", label: "Atividade Complementar", color: "var(--color-blue)", chip: "bg-blue text-white" },
+  { value: "outro", label: "Outro", color: "var(--color-stone)", chip: "bg-stone text-white" },
 ];
 export const kindInfo = (k: CalendarKind) => EVENT_KINDS.find((x) => x.value === k) ?? EVENT_KINDS[4];
 
-/** As 11 cores de evento do Google Agenda (nomes em português). */
-export const EVENT_COLORS: { value: EventColor; label: string; hex: string }[] = [
-  { value: "tomate", label: "Tomate", hex: "#d50000" },
-  { value: "flamingo", label: "Flamingo", hex: "#e67c73" },
-  { value: "tangerina", label: "Tangerina", hex: "#f4511e" },
-  { value: "banana", label: "Banana", hex: "#f6bf26" },
-  { value: "salvia", label: "Sálvia", hex: "#33b679" },
-  { value: "manjericao", label: "Manjericão", hex: "#0b8043" },
-  { value: "pavao", label: "Pavão", hex: "#039be5" },
-  { value: "mirtilo", label: "Mirtilo", hex: "#3f51b5" },
-  { value: "lavanda", label: "Lavanda", hex: "#7986cb" },
-  { value: "uva", label: "Uva", hex: "#8e24aa" },
-  { value: "grafite", label: "Grafite", hex: "#616161" },
-];
-/** Cor do evento: a escolhida ou a do tipo. */
-export const eventHex = (e: Pick<CalendarEvent, "color" | "kind">) =>
-  EVENT_COLORS.find((c) => c.value === (e.color ?? kindInfo(e.kind).color))?.hex ?? "#616161";
+/** Cor do evento: sempre a do tipo. */
+export const eventHex = (e: Pick<CalendarEvent, "kind">) => kindInfo(e.kind).color;
 
 const WEEKDAYS_LONG = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 const MONTHS_LOWER = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
