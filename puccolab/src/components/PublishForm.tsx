@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fileType, FILE_TYPES } from "@/lib/files";
+import { fileRejection, FILE_TYPES } from "@/lib/files";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
@@ -71,8 +71,9 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       setError("Anexe o arquivo do material.");
       return;
     }
-    if (file && !fileType(file.name)) {
-      setError("Tipo de arquivo não aceito. Envie PDF, imagem, TXT, ZIP, DOCX ou PPTX.");
+    const rejection = file && fileRejection(file.name);
+    if (rejection) {
+      setError(rejection);
       return;
     }
     if (file && file.size > MAX_FILE_MB * 1024 * 1024) {
@@ -109,7 +110,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     // outro post); o overlay fecha e a página do post abre.
     closePublish();
     resetNav();
-    showToast(isUpload ? "Material enviado!" : "Fórum publicado!");
+    showToast(isUpload ? "Material enviado! Ele aparece para a turma depois da verificação." : "Fórum publicado!");
     router.push(isUpload ? `/material/${id}` : `/post/${id}`);
   }
 
@@ -197,7 +198,8 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
             className="field"
           />
           <span id="arquivo-regras" className="mt-0.5 text-[.74rem] font-normal text-stone-light">
-            PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB.
+            PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB. O arquivo passa por antivírus
+            e o material só aparece para a turma depois de aprovado.
           </span>
         </label>
       )}

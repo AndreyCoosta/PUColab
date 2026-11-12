@@ -2,10 +2,8 @@
 
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
-import { fileType } from "@/lib/files";
-import type { Comment, Item, Profile, Subject } from "@/lib/types";
-
-export const MATERIALS_BUCKET = "materials";
+import { fileRejection, fileType, MATERIALS_BUCKET } from "@/lib/files";
+import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
 
 type CommentRow = {
   id: string;
@@ -29,6 +27,8 @@ type ItemRow = {
   created_at: string;
   file_path: string | null;
   file_name: string | null;
+  scan_status: ScanStatus;
+  scan_reason: string | null;
   subjects: { name: string } | null;
   profiles: { display_name: string | null } | null;
   comments: CommentRow[];
@@ -38,7 +38,7 @@ type ItemRow = {
 // e sem a dica o PostgREST responde 300 (relação ambígua).
 const COMMENT_COLS = "id, author_id, body, created_at, profiles!comments_author_id_fkey(display_name)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return { id: c.id, authorId: c.author_id, author: c.profiles?.display_name ?? "Anônimo", body: c.body, date: c.created_at };
@@ -66,6 +66,8 @@ function toItem(r: ItemRow): Item {
         downloads: r.downloads,
         filePath: r.file_path,
         fileName: r.file_name,
+        scanStatus: r.scan_status,
+        scanReason: r.scan_reason,
       }
     : { ...base, kind: "post", tag: r.tag ?? "", body: r.body };
 }
@@ -98,6 +100,7 @@ type State = {
   addItem: (input: NewItem) => Promise<Result<{ id: string }>>;
   addComment: (id: string, body: string) => Promise<Result>;
   addDownload: (id: string) => void;
+  checkScan: (id: string) => Promise<void>;
   ensureSubject: (code: string, name: string) => Promise<Result>;
 };
 
@@ -195,7 +198,8 @@ export const useStore = create<State>()((set, get) => ({
     let filePath: string | null = null;
     if (kind === "material" && file) {
       const contentType = fileType(file.name);
-      if (!contentType) return { ok: false, error: "Tipo de arquivo não aceito. Envie PDF, imagem, TXT, ZIP, DOCX ou PPTX." };
+      const rejection = fileRejection(file.name);
+      if (rejection || !contentType) return { ok: false, error: rejection ?? "Tipo de arquivo não aceito." };
       // Sem acentos (o NFD separa a letra do acento, e o acento é removido) e sem caracteres especiais.
       const safeName = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-80);
       filePath = `${user.id}/${Date.now()}-${safeName}`;
@@ -223,6 +227,8 @@ export const useStore = create<State>()((set, get) => ({
     }
     const item = toItem(data as unknown as ItemRow);
     set((s) => ({ items: [item, ...s.items] }));
+    // Começa a verificação já; a página do material continua acompanhando até sair o resultado.
+    if (item.kind === "material") void get().checkScan(item.id);
     return { ok: true, id: item.id };
   },
 
@@ -241,11 +247,26 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
+  // O download real (e a contagem no banco) é feito por /api/download/<id>; aqui só atualiza a tela.
   addDownload: (id) => {
     set((s) => ({
       items: s.items.map((i) => (i.id === id && i.kind === "material" ? { ...i, downloads: i.downloads + 1 } : i)),
     }));
-    void createClient().rpc("increment_downloads", { item: id });
+  },
+
+  checkScan: async (id) => {
+    try {
+      const res = await fetch(`/api/scan/${id}`, { method: "POST" });
+      if (!res.ok) return;
+      const { status, reason } = (await res.json()) as { status: ScanStatus; reason: string | null };
+      set((s) => ({
+        items: s.items.map((i) =>
+          i.id === id && i.kind === "material" ? { ...i, scanStatus: status, scanReason: reason } : i,
+        ),
+      }));
+    } catch {
+      // Sem rede: a página tenta de novo no próximo ciclo.
+    }
   },
 
   ensureSubject: async (code, name) => {
@@ -267,8 +288,4 @@ export const useStore = create<State>()((set, get) => ({
 
 export function useAllSubjects(): Subject[] {
   return useStore((s) => s.subjects);
-}
-
-export function fileUrl(path: string) {
-  return createClient().storage.from(MATERIALS_BUCKET).getPublicUrl(path).data.publicUrl;
 }

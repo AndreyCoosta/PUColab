@@ -1,14 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, Download, FileText, Share2 } from "lucide-react";
-import { fileUrl, useStore } from "@/store/useStore";
+import { useEffect, useState } from "react";
+import { Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass } from "lucide-react";
+import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
 import ItemCard from "@/components/ItemCard";
 import { CodeTag, EmptyState, TypeTag, VoteColumn } from "@/components/ItemParts";
+
+const SCAN_POLL_MS = 15_000;
+const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
+
+/** Aviso de verificação (só o autor vê material não aprovado). Acompanha o resultado enquanto está em análise. */
+function ScanNotice({ item }: { item: Material }) {
+  const checkScan = useStore((s) => s.checkScan);
+  const [slow, setSlow] = useState(false);
+  const pending = item.scanStatus === "pending";
+
+  useEffect(() => {
+    if (!pending) return;
+    let polls = 0;
+    void checkScan(item.id);
+    const timer = setInterval(() => {
+      if (++polls >= SCAN_MAX_POLLS) {
+        clearInterval(timer);
+        setSlow(true);
+        return;
+      }
+      void checkScan(item.id);
+    }, SCAN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pending, item.id, checkScan]);
+
+  if (item.scanStatus === "clean") return null;
+  if (pending) {
+    return (
+      <div role="status" className="mb-[18px] flex items-start gap-2.5 rounded-[10px] bg-gold-mist px-4 py-3 text-[.87rem] text-gold-deep">
+        <Hourglass size={17} className="mt-px shrink-0" />
+        <p>
+          <strong>Arquivo em análise pelo antivírus.</strong> Só você está vendo este material; ele aparece para a turma
+          assim que for aprovado.{" "}
+          {slow ? "A verificação está demorando mais que o normal, mas continua em segundo plano." : "Isso costuma levar de segundos a alguns minutos."}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className="mb-[18px] flex items-start gap-2.5 rounded-[10px] bg-red-mist px-4 py-3 text-[.87rem] text-red-deep">
+      <ShieldAlert size={17} className="mt-px shrink-0" />
+      <p>
+        <strong>Arquivo bloqueado.</strong> {item.scanReason ?? "O arquivo não passou na verificação."} O arquivo foi removido
+        e o material não aparece para mais ninguém.
+      </p>
+    </div>
+  );
+}
 
 function MaterialBody({ item }: { item: Material }) {
   return (
@@ -48,8 +97,9 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   }
 
   function download(m: Material) {
-    if (!m.filePath) return;
-    window.open(`${fileUrl(m.filePath)}?download=${encodeURIComponent(m.fileName ?? "")}`, "_blank", "noopener");
+    if (!m.filePath || m.scanStatus !== "clean") return;
+    // O servidor confere a aprovação, conta o download e redireciona para um link temporário.
+    window.open(`/api/download/${m.id}`, "_blank", "noopener");
     addDownload(m.id);
   }
 
@@ -87,7 +137,10 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
       </div>
 
       {item.kind === "material" ? (
-        <MaterialBody item={item} />
+        <>
+          <ScanNotice key={item.id} item={item} />
+          <MaterialBody item={item} />
+        </>
       ) : (
         <div className="mb-[18px] rounded-[10px] border border-rule bg-surface px-[22px] py-5">
           <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.body}</p>
@@ -95,7 +148,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
       )}
 
       <div className="mb-[26px] flex flex-wrap gap-2">
-        {item.kind === "material" && item.filePath && (
+        {item.kind === "material" && item.filePath && item.scanStatus === "clean" && (
           <button type="button" onClick={() => download(item)} className="btn btn-primary">
             <Download size={13} /> Baixar
           </button>

@@ -19,7 +19,12 @@ export type Material = Base & {
   downloads: number;
   filePath: string | null;
   fileName: string | null;
+  /** Verificação do arquivo (VirusTotal). Só o autor vê o material enquanto não está "clean". */
+  scanStatus: ScanStatus;
+  /** Motivo do bloqueio, quando scanStatus é "blocked". */
+  scanReason: string | null;
 };
+export type ScanStatus = "pending" | "clean" | "blocked";
 export type Post = Base & { kind: "post"; tag: string; body: string };
 export type Item = Material | Post;
 export type Subject = { code: string; name: string; dept: string };

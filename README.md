@@ -14,6 +14,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Fórum de discussão** — posts com tags (Dúvida, Discussão, Aviso, Recurso) por disciplina.
 - **Contas de usuário** (cadastro e login por e-mail e senha, via Supabase Auth).
 - **Envio de arquivos** (PDF, imagens, DOCX, PPTX, ZIP, TXT, até 20 MB) para o Supabase Storage.
+- **Verificação antivírus** com a API gratuita do VirusTotal — o material só aparece para a turma depois de aprovado (veja [Verificação de arquivos](#-verificação-de-arquivos-virustotal)).
 - **Sistema de votos** (upvote/downvote) para materiais e posts.
 - **Comentários** em materiais e posts.
 - **Favoritos** — salvar itens para acessar depois.
@@ -104,12 +105,12 @@ Pré-requisito: **Node.js 20.9 ou mais recente** (`node -v` pra conferir).
 git clone https://github.com/AndreyCoosta/PUColab.git
 cd PUColab/puccolab
 npm install
-cp .env.example .env.local   # e preencha com a URL e a publishable key do seu projeto Supabase
+cp .env.example .env.local   # e preencha as variáveis (veja os comentários no arquivo)
 npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql` e `0004_material_arquivo.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql` e `0005_virustotal.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -139,10 +140,47 @@ puccolab/src/
 │   ├── layout.tsx         # topbar + sidebars + tema salvo (fontes via next/font)
 │   └── globals.css        # tema do Tailwind (cores e fontes do protótipo)
 ├── components/            # Topbar, Sidebars, ItemCard, ItemDetail, PublishForm, ThemeToggle...
-├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, supabase/ (clientes e migrações)
+├── app/api/               # rotas do servidor: verificação (scan/[id], cron/scan) e download/[id]
+├── lib/                   # types.ts, data.ts (listas fixas), utils.ts, files.ts, scan/ (VirusTotal), supabase/ (clientes e migrações)
 ├── store/                 # useStore (dados do Supabase) e useUI (busca, filtros, menu, toast)
 └── proxy.ts               # renova a sessão do Supabase a cada requisição
 ```
+
+### 🛡️ Verificação de arquivos (VirusTotal)
+
+Todo material enviado passa por duas etapas no servidor (`src/lib/scan/`) antes de aparecer para os outros usuários:
+
+1. **Inspeção local** (`policy.ts`): o servidor abre o arquivo e confere se o conteúdo bate com a extensão — um `.exe` renomeado para `.pdf` é barrado. Executáveis, scripts, atalhos, documentos com macro e compactados que não sejam ZIP são proibidos já no envio. Em ZIP, DOCX e PPTX, a lista interna é verificada: nada de executáveis/scripts, ZIP dentro de ZIP, arquivos com senha, macros (`vbaProject.bin`), ActiveX ou "bombas" de descompactação.
+2. **Antivírus** (`virustotal.ts`): o servidor procura o SHA-256 no VirusTotal (resultado instantâneo se o arquivo já é conhecido) e, se não for, envia o arquivo e acompanha a análise. O limite de acusações depende do risco do formato:
+
+| Formato | Risco | Bloqueia com |
+|---|---|---|
+| ZIP | alto | 1 antivírus "malicioso" ou 2 "suspeito" |
+| PDF, DOCX, PPTX | médio | 2 antivírus "malicioso" |
+| PNG, JPG, WEBP, TXT | baixo | 3 antivírus "malicioso" |
+
+Um veredito malicioso de sandbox, quando o VirusTotal já tem um para o arquivo, bloqueia qualquer formato (o plano gratuito não permite pedir análise dinâmica).
+
+Enquanto está **em análise**, só o autor vê o material (garantido pelo RLS). **Aprovado**, ele aparece para todos. **Bloqueado**, o arquivo é apagado do bucket e o autor vê o motivo. O bucket é privado: o download passa por `/api/download/<id>`, que só gera link temporário para arquivo aprovado.
+
+**Configuração** (variáveis em `.env.local`; em produção, nas variáveis de ambiente do host):
+
+- `SUPABASE_SECRET_KEY` — chave secreta do Supabase (*Project Settings → API Keys*).
+- `VIRUSTOTAL_API_KEY` — crie uma conta gratuita em <https://www.virustotal.com> e copie a chave no seu perfil.
+- `CRON_SECRET` — senha longa e aleatória para o agendador.
+
+**Fila em segundo plano**: a página do material acompanha a análise enquanto o autor está nela. Para terminar as verificações de quem fechou a página (e os materiais antigos, que a migração 0005 coloca na fila), chame `GET /api/cron/scan` a cada 1–2 minutos com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Um jeito que funciona em qualquer host é o próprio Supabase (extensões **pg_cron** e **pg_net**), no SQL Editor:
+
+```sql
+select cron.schedule('puccolab-scan', '* * * * *', $$
+  select net.http_get(
+    url := 'https://SEU-SITE/api/cron/scan',
+    headers := jsonb_build_object('Authorization', 'Bearer SEU_CRON_SECRET')
+  );
+$$);
+```
+
+**Limites e cuidados do plano gratuito**: 4 requisições por minuto e 500 por dia (cada material gasta de 1 a ~4); se a cota acabar, os materiais ficam na fila e são tentados depois. Os termos do VirusTotal permitem a API pública só para uso **não comercial**, e os arquivos enviados ficam disponíveis para a comunidade de segurança do VirusTotal — não envie nada sigiloso.
 
 ### Protótipo HTML (`PUColab.html`)
 

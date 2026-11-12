@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { tagColor } from "@/lib/utils";
+import type { ScanStatus } from "@/lib/types";
 
 export function VoteColumn({ id, score, large = false }: { id: string; score: number; large?: boolean }) {
   const vote = useStore((s) => s.vote);
@@ -52,6 +53,16 @@ export function CodeTag({ code }: { code: string }) {
 
 export function TypeTag({ label }: { label: string }) {
   return <span className={`rounded px-2 py-[3px] text-[.72rem] font-medium ${tagColor(label)}`}>{label}</span>;
+}
+
+/** Selo de verificação, só para material que ainda não foi aprovado (quem vê é o autor). */
+export function ScanBadge({ status }: { status: ScanStatus }) {
+  if (status === "clean") return null;
+  return status === "pending" ? (
+    <span className="rounded bg-gold-mist px-2 py-[3px] text-[.72rem] font-medium text-gold-deep">Em análise</span>
+  ) : (
+    <span className="rounded bg-red-mist px-2 py-[3px] text-[.72rem] font-medium text-red-deep">Bloqueado</span>
+  );
 }
 
 export function EmptyState({ title, sub }: { title: string; sub?: string }) {
