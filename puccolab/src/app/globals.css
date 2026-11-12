@@ -179,6 +179,34 @@ button {
   }
 }
 
+/* Etiqueta dos ícones do menu minimizado: escondida até o hover/foco (regras abaixo). */
+.rail-tip {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  z-index: 70;
+  transform: translate(-4px, -50%);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #0b0b10;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+}
+@media (max-width: 760px) {
+  .rail-tip {
+    display: none;
+  }
+}
+html:not([data-sidebar="collapsed"]) .rail-tip {
+  display: none;
+}
+
 /*
  * Menu esquerdo (ver lib/sidebar.ts): a largura vem de --sidebar-w e o estado minimizado de
  * data-sidebar no <html>, os dois definidos pelo script do <head> antes da primeira pintura.
@@ -196,6 +224,23 @@ button {
   }
   html[data-sidebar="collapsed"] .rail-aside {
     padding: 0.5rem;
+    /* as etiquetas dos ícones saem para fora do menu: sem isto ficariam cortadas */
+    overflow: visible;
+  }
+  /* minimizado: botões maiores, com ícone maior */
+  html[data-sidebar="collapsed"] .rail-link {
+    height: 46px;
+    border-radius: 12px;
+  }
+  html[data-sidebar="collapsed"] .rail-link svg {
+    width: 21px;
+    height: 21px;
+  }
+  /* etiqueta com o nome do botão, ao lado, ao passar o mouse ou focar pelo teclado */
+  html[data-sidebar="collapsed"] .rail-link:hover .rail-tip,
+  html[data-sidebar="collapsed"] .rail-link:focus-visible .rail-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
   }
 }
 

@@ -9,7 +9,7 @@ import { useUI } from "@/store/useUI";
 import { groupByDept } from "@/lib/utils";
 
 const sideLink =
-  "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0";
+  "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-left text-[.9rem] font-medium hover:bg-paper [&_svg]:shrink-0";
 const sideActive =
   "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 
@@ -79,29 +79,29 @@ export default function SidebarLeft() {
           <Link
             href="/"
             onClick={resetNav}
-            title="Início"
             aria-label="Início"
             className={`${sideLink} ${railLink} ${pathname === "/" && feedFilter !== "saved" ? sideActive : "[&_svg]:text-stone"}`}
           >
             <Home size={15} /> <span className={hideRail}>Início</span>
+            <span className="rail-tip" aria-hidden>Início</span>
           </Link>
           <Link
             href="/materias"
             onClick={resetNav}
-            title="Todas as matérias"
             aria-label="Todas as matérias"
             className={`${sideLink} ${railLink} ${pathname === "/materias" ? sideActive : "[&_svg]:text-stone"}`}
           >
             <BookOpen size={15} /> <span className={hideRail}>Todas as matérias</span>
+            <span className="rail-tip" aria-hidden>Todas as matérias</span>
           </Link>
           <button
             type="button"
             onClick={showSaved}
-            title="Salvos"
             aria-label="Salvos"
             className={`${sideLink} ${railLink} ${feedFilter === "saved" ? sideActive : "[&_svg]:text-stone"}`}
           >
             <Bookmark size={15} /> <span className={hideRail}>Salvos</span>
+            <span className="rail-tip" aria-hidden>Salvos</span>
           </button>
         </nav>
 
