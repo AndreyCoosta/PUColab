@@ -1,5 +1,5 @@
--- 0010: liga curso e período às disciplinas e guarda as disciplinas de cada usuário.
--- Rode depois da 0009.
+-- 0012: liga curso e período às disciplinas e guarda as disciplinas de cada usuário.
+-- Rode depois da 0011 (notificações, da branch comentário).
 --
 -- course_subjects: o currículo de cada curso (em que período cada disciplina é recomendada).
 --   Por enquanto só Ciência da Computação, com os períodos do currículo 2023 (o mesmo da 0005).
