@@ -6,6 +6,7 @@ import AppShell from "@/components/AppShell";
 import Providers from "@/components/Providers";
 import PublishDialog from "@/components/PublishDialog";
 import { THEME_KEY } from "@/lib/theme";
+import { SIDEBAR_BOOT_SCRIPT } from "@/lib/sidebar";
 
 const body = Work_Sans({ subsets: ["latin"], variable: "--font-work-sans" });
 const mono = IBM_Plex_Mono({
@@ -28,7 +29,7 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       className={`${body.variable} ${mono.variable}`}
-      // O script abaixo põe data-theme antes do React; sem isto o React acusa diferença.
+      // Os scripts abaixo mexem no <html> (tema e menu) antes do React; sem isto o React acusa diferença.
       suppressHydrationWarning
     >
       <head>
@@ -38,6 +39,8 @@ export default function RootLayout({
             __html: `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
           }}
         />
+        {/* Largura e estado (minimizado) do menu esquerdo antes da primeira pintura, sem "salto". */}
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT_SCRIPT }} />
       </head>
       <body>
         <Providers />

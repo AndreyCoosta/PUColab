@@ -22,9 +22,10 @@ export default function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-80 border-b border-rule bg-surface">
-      {/* Largura total: logo colada à esquerda e ações coladas à direita, como em sites normais. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 sm:gap-x-4 min-[761px]:px-5">
+    <header className="sticky top-0 z-80 border-b border-rule bg-surface min-[761px]:h-16">
+      {/* Largura total: logo colada à esquerda e ações coladas à direita, como em sites normais.
+          No computador a altura é fixa em 64px (h-16): os menus laterais se posicionam por ela (top-16). */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 sm:gap-x-4 min-[761px]:h-full min-[761px]:flex-nowrap min-[761px]:px-5 min-[761px]:py-0">
         <button
           type="button"
           onClick={() => setMenuOpen(!menuOpen)}

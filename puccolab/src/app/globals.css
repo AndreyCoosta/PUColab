@@ -170,3 +170,24 @@ button {
     @apply rounded-[10px] border border-rule bg-surface px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
   }
 }
+
+/*
+ * Menu esquerdo (ver lib/sidebar.ts): a largura vem de --sidebar-w e o estado minimizado de
+ * data-sidebar no <html>, os dois definidos pelo script do <head> antes da primeira pintura.
+ */
+:root {
+  --sidebar-w: 240px;
+}
+@media (min-width: 761px) {
+  html[data-sidebar="collapsed"] .rail-hide {
+    display: none;
+  }
+  html[data-sidebar="collapsed"] .rail-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  html[data-sidebar="collapsed"] .rail-aside {
+    padding: 0.5rem;
+  }
+}
+

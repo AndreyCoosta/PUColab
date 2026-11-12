@@ -43,14 +43,16 @@ export default function SidebarLeft() {
   const pathname = usePathname();
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav, sidebarCollapsed } = useUI();
+  const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav } = useUI();
   // TODO: mostrar só as disciplinas do curso do usuário quando o perfil tiver o curso.
   const { depts, order } = groupByDept(subjects);
   const { collapsed, toggle } = useCollapsedDepts();
 
   // Minimizado = só ícones, e só no desktop; no celular o menu é sempre a gaveta completa.
-  const hideRail = sidebarCollapsed ? "min-[761px]:hidden" : "";
-  const railLink = sidebarCollapsed ? "min-[761px]:justify-center min-[761px]:px-0" : "";
+  // Quem esconde e centraliza é o CSS (globals.css, html[data-sidebar="collapsed"]), para
+  // valer desde a primeira pintura, antes de o React carregar o estado salvo.
+  const hideRail = "rail-hide";
+  const railLink = "rail-link";
 
   const activeCode = pathname.startsWith("/materias/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
@@ -66,7 +68,7 @@ export default function SidebarLeft() {
     <>
       <aside
         className={`flex flex-col gap-3 max-[760px]:fixed max-[760px]:top-0 max-[760px]:z-210 max-[760px]:h-screen max-[760px]:w-[270px] max-[760px]:overflow-y-auto max-[760px]:border-r max-[760px]:border-rule max-[760px]:bg-surface max-[760px]:p-[18px] max-[760px]:transition-[left] max-[760px]:duration-200 min-[761px]:sticky min-[761px]:top-16 min-[761px]:h-[calc(100vh-4rem)] min-[761px]:overflow-y-auto min-[761px]:overflow-x-hidden min-[761px]:border-r min-[761px]:border-rule min-[761px]:bg-surface ${
-          sidebarCollapsed ? "min-[761px]:p-2" : "min-[761px]:p-3"
+"rail-aside min-[761px]:p-3"
         } ${
           menuOpen
             ? "max-[760px]:left-0 max-[760px]:shadow-[2px_0_24px_rgba(0,0,0,.18)]"
