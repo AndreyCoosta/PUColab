@@ -42,7 +42,7 @@ export default function ProfileMenu({ user, onLogout }: { user: Profile; onLogou
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Perfil de ${user.displayName}`}
-        className="flex items-center gap-2 rounded-xl border border-rule py-1 pl-1 pr-2 hover:bg-paper"
+        className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 hover:bg-chip"
       >
         <Avatar size={30} />
         <span className="hidden max-w-[120px] truncate text-[.88rem] font-medium lg:inline">{user.displayName}</span>
