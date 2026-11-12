@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { isBarePage } from "@/lib/routes";
 import { Plus, User } from "lucide-react";
 import MenuIcon from "@/components/MenuIcon";
 import { createClient } from "@/lib/supabase/client";
@@ -16,6 +17,7 @@ export default function Topbar() {
   const { menuOpen, setMenuOpen, resetNav, showToast, hydrated, openPublish, sidebarCollapsed, toggleSidebar } = useUI();
   const user = useStore((s) => s.user);
   const router = useRouter();
+  const pathname = usePathname();
   const headerRef = useRef<HTMLElement>(null);
 
   // Altura do topo em --header-h: no celular a gaveta do menu abre logo abaixo dele, para o
@@ -35,6 +37,9 @@ export default function Topbar() {
     showToast("Você saiu da conta.");
     router.push("/");
   }
+
+  // Tela cheia (cadastro): sem o topo.
+  if (isBarePage(pathname)) return null;
 
   return (
     <header ref={headerRef} className="sticky top-0 z-[220] border-b border-rule bg-paper min-[761px]:z-80 min-[761px]:h-16">

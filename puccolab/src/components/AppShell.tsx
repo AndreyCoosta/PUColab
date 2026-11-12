@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { isBarePage } from "@/lib/routes";
 import { useUI } from "@/store/useUI";
 import SidebarLeft from "@/components/SidebarLeft";
 import SidebarRight from "@/components/SidebarRight";
@@ -10,6 +12,16 @@ import MainContent from "@/components/MainContent";
 /** Grade da página: a largura do menu esquerdo vem da variável --sidebar-w, definida no <html> (ver lib/sidebar). */
 export default function AppShell({ children }: { children: ReactNode }) {
   const resizing = useUI((s) => s.sidebarResizing);
+  const pathname = usePathname();
+
+  // Tela cheia (cadastro): só o conteúdo, sem menus laterais.
+  if (isBarePage(pathname)) {
+    return (
+      <div className="min-h-dvh px-4 py-8 sm:py-14">
+        <MainContent>{children}</MainContent>
+      </div>
+    );
+  }
 
   return (
     <div

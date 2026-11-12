@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { FeedView } from "@/components/Views";
+import { isStandalonePage } from "@/lib/routes";
 
 /**
  * Envolve o conteúdo das páginas:
@@ -17,8 +18,8 @@ export default function MainContent({ children }: { children: React.ReactNode })
   const searching = useUI((s) => s.searchQuery.trim() !== "");
   const toast = useUI((s) => s.toast);
   const pathname = usePathname();
-  // O login não depende dos dados: abre mesmo se o carregamento falhar.
-  const standalone = pathname === "/login";
+  // Login e cadastro não dependem dos posts: abrem na hora, mesmo se o carregamento falhar.
+  const standalone = isStandalonePage(pathname);
 
   const countPage = useUI((s) => s.countPage);
   useEffect(() => {

@@ -37,13 +37,7 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
 
   return (
     <div className="mx-auto max-w-[400px] rounded-[14px] border border-rule bg-surface px-[22px] pb-6 pt-[22px]">
-      <h1 className="mb-1 text-[1.4rem] font-semibold">Entrar</h1>
-      <p className="mb-5 text-[.88rem] text-stone">
-        Ainda não tem conta?{" "}
-        <Link href={`/cadastro?next=${encodeURIComponent(next)}`} className="font-medium text-blue-deep underline">
-          Criar conta
-        </Link>
-      </p>
+      <h1 className="mb-5 text-[1.4rem] font-semibold">Entrar</h1>
 
       <form onSubmit={submit} noValidate>
         <LabelInput label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required className="mb-4" />
@@ -67,6 +61,13 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
           {sending ? "Aguarde…" : "Entrar"}
         </button>
       </form>
+
+      <p className="mt-4 text-center text-[.88rem] text-stone">
+        Ainda não tem conta?{" "}
+        <Link href={`/cadastro?next=${encodeURIComponent(next)}`} className="font-medium text-blue-deep underline">
+          Criar conta
+        </Link>
+      </p>
     </div>
   );
 }
