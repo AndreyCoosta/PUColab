@@ -52,13 +52,24 @@ export type Profile = {
 export const canManageCalendar = (p: Profile | null) => !!p && (p.role === "professor" || p.isAdmin);
 
 export type CalendarKind = "prova" | "monitoria" | "entrega" | "aula" | "outro";
+export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly";
+export type EventColor = "tomate" | "flamingo" | "tangerina" | "banana" | "salvia" | "manjericao" | "pavao" | "mirtilo" | "lavanda" | "uva" | "grafite";
 export type CalendarEvent = {
   id: string;
   subjectCode: string | null;
   kind: CalendarKind;
   title: string | null;
   startsAt: string;
+  /** Fim (exclusivo no dia inteiro: meia-noite do dia seguinte ao último). */
   endsAt: string | null;
+  allDay: boolean;
+  recurrence: Recurrence;
+  /** Último dia da repetição ("aaaa-mm-dd"), ou null para sempre. */
+  recurrenceUntil: string | null;
   location: string | null;
+  description: string | null;
+  meetingUrl: string | null;
+  /** Cor escolhida; null usa a cor do tipo. */
+  color: EventColor | null;
   createdBy: string;
 };

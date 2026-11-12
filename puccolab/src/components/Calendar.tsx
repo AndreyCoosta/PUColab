@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, MapPin, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, MapPin, Pencil, Plus, Repeat, Video } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useCalendar } from "@/store/useCalendar";
-import { useUI } from "@/store/useUI";
-import { canManageCalendar, type CalendarEvent, type CalendarKind } from "@/lib/types";
-import { EVENT_KINDS, dayKey, kindInfo, timeRange, toIso } from "@/lib/calendar";
-import ComboField from "@/components/ComboField";
-import LabelInput from "@/components/LabelInput";
+import { canManageCalendar } from "@/lib/types";
+import { dayKey, eventHex, kindInfo, occurrencesIn, recurrenceText, timeRange, type Occurrence } from "@/lib/calendar";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
@@ -47,9 +44,9 @@ function setCollapsed(value: boolean) {
 type Day = { y: number; m: number; d: number };
 
 /**
- * Calendário da turma: provas, monitorias, entregas... marcadas por professores e admins e
- * vistas por todo mundo. As setas passam os meses; clicar num dia mostra os eventos dele, e
- * quem pode marcar adiciona um evento ali. Abaixo, os próximos eventos.
+ * Calendário da turma: provas, monitorias, entregas... criadas por professores e admins (no
+ * painel de evento, EventDialog) e vistas por todo mundo. As setas passam os meses; clicar num
+ * dia mostra os eventos dele. Eventos que se repetem ou duram vários dias aparecem em cada dia.
  */
 export default function Calendar() {
   const todayKey = useSyncExternalStore(subscribe, todaySnapshot, () => null);
@@ -57,16 +54,25 @@ export default function Calendar() {
   // Mês exibido como número corrido (ano * 12 + mês); null = mês de hoje.
   const [picked, setPicked] = useState<number | null>(null);
   const [selected, setSelected] = useState<Day | null>(null);
-  const [adding, setAdding] = useState(false);
   const [listOpen, setListOpen] = useState(true);
   const collapsed = useSyncExternalStore(subscribeCollapsed, collapsedSnapshot, () => false);
 
   const user = useStore((s) => s.user);
   const canManage = canManageCalendar(user);
-  const { events, loaded, load } = useCalendar();
+  const { events, loaded, load, openEditor, focusDay } = useCalendar();
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
+
+  // Depois de salvar um evento, o calendário vai para o dia dele.
+  const [shownFocus, setShownFocus] = useState<Date | null>(null);
+  if (focusDay !== shownFocus) {
+    setShownFocus(focusDay);
+    if (focusDay) {
+      setPicked(focusDay.getFullYear() * 12 + focusDay.getMonth());
+      setSelected({ y: focusDay.getFullYear(), m: focusDay.getMonth(), d: focusDay.getDate() });
+    }
+  }
 
   const index = picked ?? ty * 12 + tm;
   const year = Math.floor(index / 12);
@@ -75,22 +81,21 @@ export default function Calendar() {
   const total = new Date(year, month + 1, 0).getDate();
   const cells = [...Array<null>(first).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
 
-  // Eventos por dia (no fuso de quem está vendo).
-  const byDay = new Map<string, CalendarEvent[]>();
-  for (const e of events) {
-    const k = dayKey(new Date(e.startsAt));
-    byDay.set(k, [...(byDay.get(k) ?? []), e]);
+  // Ocorrências do mês, em cada dia que tocam (evento de vários dias aparece em todos).
+  const byDay = new Map<string, Occurrence[]>();
+  for (const o of occurrencesIn(events, new Date(year, month, 1), new Date(year, month + 1, 1))) {
+    const last = new Date(o.end.getTime() - 1);
+    for (let d = new Date(o.start.getFullYear(), o.start.getMonth(), o.start.getDate()); d <= last; d.setDate(d.getDate() + 1)) {
+      const k = dayKey(d);
+      byDay.set(k, [...(byDay.get(k) ?? []), o]);
+    }
   }
   const day = selected ?? (todayKey ? { y: ty, m: tm, d: td } : null);
-  const dayEvents = day ? (byDay.get(`${day.y}-${day.m}-${day.d}`) ?? []) : [];
-  // De hoje em diante (início do dia; no servidor, sem data, a lista fica vazia).
-  const fromToday = todayKey ? new Date(ty, tm, td).getTime() : Infinity;
-  const upcoming = events.filter((e) => new Date(e.startsAt).getTime() >= fromToday).slice(0, 6);
-
-  function openDay(d: Day) {
-    setSelected(d);
-    setAdding(false);
-  }
+  const dayOccurrences = day
+    ? occurrencesIn(events, new Date(day.y, day.m, day.d), new Date(day.y, day.m, day.d + 1))
+    : [];
+  // Próximas ocorrências, de hoje até um ano à frente (no servidor, sem data, nenhuma).
+  const upcoming = todayKey ? occurrencesIn(events, new Date(ty, tm, td), new Date(ty + 1, tm, td)).slice(0, 6) : [];
 
   const arrow =
     "flex size-8 items-center justify-center rounded-[10px] border border-rule text-stone hover:bg-paper hover:text-ink";
@@ -141,14 +146,14 @@ export default function Calendar() {
             {cells.map((d, i) => {
               if (!d) return <span key={`v${i}`} />;
               const list = byDay.get(`${year}-${month}-${d}`) ?? [];
-              const kinds = [...new Set(list.map((e) => e.kind))].slice(0, 3);
+              const colors = [...new Set(list.map((o) => eventHex(o.event)))].slice(0, 3);
               const today = year === ty && month === tm && d === td;
               const isSel = !!day && day.y === year && day.m === month && day.d === d;
               return (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => openDay({ y: year, m: month, d })}
+                  onClick={() => setSelected({ y: year, m: month, d })}
                   aria-pressed={isSel}
                   aria-label={`${d} de ${MONTHS[month]} de ${year}${today ? " (hoje)" : ""}${list.length ? `, ${list.length} ${list.length === 1 ? "evento" : "eventos"}` : ""}`}
                   className={`relative flex aspect-square items-center justify-center rounded-[10px] text-[.85rem] tabular-nums transition-colors ${
@@ -160,10 +165,10 @@ export default function Calendar() {
                   }`}
                 >
                   {d}
-                  {kinds.length > 0 && (
+                  {colors.length > 0 && (
                     <span className="absolute bottom-[4px] flex gap-[3px]">
-                      {kinds.map((k) => (
-                        <span key={k} className={`size-[5px] rounded-full ${kindInfo(k).dot}`} />
+                      {colors.map((c) => (
+                        <span key={c} className="size-[5px] rounded-full" style={{ background: c }} />
                       ))}
                     </span>
                   )}
@@ -178,10 +183,10 @@ export default function Calendar() {
                 {day.d} de {MONTHS[day.m].toLowerCase()}
                 <span className="font-normal text-stone"> · {WEEKDAYS_SHORT[new Date(day.y, day.m, day.d).getDay()]}</span>
               </p>
-              {dayEvents.length > 0 ? (
+              {dayOccurrences.length > 0 ? (
                 <ul className="grid gap-2">
-                  {dayEvents.map((e) => (
-                    <EventRow key={e.id} event={e} />
+                  {dayOccurrences.map((o) => (
+                    <EventRow key={`${o.event.id}-${o.start.getTime()}`} occurrence={o} />
                   ))}
                 </ul>
               ) : (
@@ -190,23 +195,16 @@ export default function Calendar() {
             </div>
           )}
 
-          {/* Professor e admin: criar evento (professor, só nas disciplinas dele). */}
-          {canManage && (
+          {/* Professor e admin: abre o painel de evento (professor, só nas disciplinas dele). */}
+          {canManage && day && (
             <div className="mt-3 border-t border-rule pt-3">
-              {adding && day ? (
-                <EventForm
-                  initial={day}
-                  onClose={() => setAdding(false)}
-                  onSaved={(d) => {
-                    setPicked(d.y * 12 + d.m);
-                    openDay(d);
-                  }}
-                />
-              ) : (
-                <button type="button" onClick={() => setAdding(true)} className="btn btn-secondary w-full justify-center">
-                  <Plus size={15} /> Criar evento
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => openEditor({ mode: "new", date: new Date(day.y, day.m, day.d) })}
+                className="btn btn-secondary w-full justify-center"
+              >
+                <Plus size={15} /> Criar evento
+              </button>
             </div>
           )}
         </div>
@@ -226,15 +224,15 @@ export default function Calendar() {
             <ChevronDown size={16} className={`text-stone transition-transform ${listOpen ? "" : "-rotate-90"}`} />
           </button>
           <ul id="proximos-eventos" hidden={!listOpen} className="divide-y divide-rule border-t border-rule">
-            {upcoming.map((e) => {
-              const d = new Date(e.startsAt);
+            {upcoming.map((o) => {
+              const d = o.start;
               return (
-                <li key={e.id}>
+                <li key={`${o.event.id}-${d.getTime()}`}>
                   <button
                     type="button"
                     onClick={() => {
                       setPicked(d.getFullYear() * 12 + d.getMonth());
-                      openDay({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate() });
+                      setSelected({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate() });
                     }}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-paper"
                   >
@@ -242,7 +240,7 @@ export default function Calendar() {
                       <span className="block text-[1.05rem] font-semibold tabular-nums">{d.getDate()}</span>
                       <span className="block text-[.68rem] uppercase text-stone">{MONTHS[d.getMonth()].slice(0, 3)}</span>
                     </span>
-                    <EventText event={e} />
+                    <EventText occurrence={o} />
                   </button>
                 </li>
               );
@@ -254,174 +252,73 @@ export default function Calendar() {
   );
 }
 
-/** Tipo, disciplina, título, hora e local de um evento. */
-function EventText({ event: e }: { event: CalendarEvent }) {
+/** Cor, tipo, disciplina, título, hora e local de uma ocorrência. */
+function EventText({ occurrence: o, full = false }: { occurrence: Occurrence; full?: boolean }) {
   const subjects = useAllSubjects();
+  const e = o.event;
   const subject = e.subjectCode ? subjects.find((s) => s.code === e.subjectCode) : null;
-  const info = kindInfo(e.kind);
+  const repeat = recurrenceText(e);
   return (
     <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-1.5">
-        <span className={`rounded px-1.5 py-[1px] text-[.68rem] font-semibold ${info.tag}`}>{info.label}</span>
-        {subject && <span className="truncate text-[.8rem] font-medium">{subject.name}</span>}
+      <span className="flex items-start gap-2">
+        <span className="mt-[5px] size-2.5 shrink-0 rounded-[3px]" style={{ background: eventHex(e) }} aria-hidden />
+        <span className="min-w-0">
+          <span className="block text-[.86rem] font-semibold leading-snug">{e.title ?? kindInfo(e.kind).label}</span>
+          <span className="block text-[.74rem] text-stone">
+            {kindInfo(e.kind).label}
+            {subject && ` · ${subject.name}`}
+          </span>
+        </span>
       </span>
-      {e.title && <span className="mt-0.5 block text-[.82rem]">{e.title}</span>}
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[.74rem] text-stone">
+      <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pl-[18px] text-[.74rem] text-stone">
         <span className="inline-flex items-center gap-1">
-          <Clock size={12} /> {timeRange(e)}
+          <Clock size={12} /> {timeRange(o)}
         </span>
         {e.location && (
           <span className="inline-flex items-center gap-1">
             <MapPin size={12} /> {e.location}
           </span>
         )}
+        {full && repeat && (
+          <span className="inline-flex items-center gap-1">
+            <Repeat size={12} /> {repeat}
+          </span>
+        )}
       </span>
+      {full && e.meetingUrl && (
+        <a
+          href={e.meetingUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1.5 ml-[18px] inline-flex items-center gap-1 text-[.76rem] font-medium text-blue-deep hover:underline"
+        >
+          <Video size={13} /> Entrar na videochamada
+        </a>
+      )}
+      {full && e.description && <span className="mt-1.5 block whitespace-pre-line pl-[18px] text-[.78rem] text-ink">{e.description}</span>}
     </span>
   );
 }
 
-/** Evento na lista do dia; quem criou (ou admin) pode apagar. */
-function EventRow({ event: e }: { event: CalendarEvent }) {
+/** Evento na lista do dia; quem criou (ou admin) pode editar. */
+function EventRow({ occurrence: o }: { occurrence: Occurrence }) {
   const user = useStore((s) => s.user);
-  const remove = useCalendar((s) => s.remove);
-  const showToast = useUI((s) => s.showToast);
-  const canDelete = !!user && ((user.id === e.createdBy && canManageCalendar(user)) || user.isAdmin);
+  const openEditor = useCalendar((s) => s.openEditor);
+  const e = o.event;
+  const canEdit = !!user && ((user.id === e.createdBy && canManageCalendar(user)) || user.isAdmin);
   return (
     <li className="flex items-start gap-2 rounded-xl bg-paper px-3 py-2.5">
-      <EventText event={e} />
-      {canDelete && (
+      <EventText occurrence={o} full />
+      {canEdit && (
         <button
           type="button"
-          onClick={async () => {
-            const res = await remove(e.id);
-            showToast(res.ok ? "Evento apagado." : res.error);
-          }}
-          aria-label="Apagar evento"
-          className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-stone hover:bg-chip hover:text-red-deep"
+          onClick={() => openEditor({ mode: "edit", event: e })}
+          aria-label="Editar evento"
+          className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-stone hover:bg-chip hover:text-ink"
         >
-          <X size={15} />
+          <Pencil size={14} />
         </button>
       )}
     </li>
-  );
-}
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/**
- * Formulário de evento. Professor escolhe só entre as disciplinas dele (obrigatória); admin,
- * qualquer uma ou nenhuma (evento geral). O banco confere de novo (0015).
- */
-function EventForm({ initial, onClose, onSaved }: { initial: Day; onClose: () => void; onSaved: (d: Day) => void }) {
-  const subjects = useAllSubjects();
-  const user = useStore((s) => s.user);
-  const mySubjects = useStore((s) => s.mySubjects);
-  const isAdmin = !!user?.isAdmin;
-  const mine = subjects.filter((s) => mySubjects.includes(s.code));
-  const [date, setDate] = useState(`${initial.y}-${pad(initial.m + 1)}-${pad(initial.d)}`);
-  const add = useCalendar((s) => s.add);
-  const showToast = useUI((s) => s.showToast);
-  const [kind, setKind] = useState<CalendarKind | "">("");
-  const [subject, setSubject] = useState("");
-  const [title, setTitle] = useState("");
-  const [start, setStart] = useState("14:00");
-  const [end, setEnd] = useState("16:00");
-  const [location, setLocation] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function save(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (saving) return;
-    if (!kind) return setError("Escolha o tipo do evento.");
-    const typed = subject.trim().toUpperCase();
-    const allowed = isAdmin ? subjects : mine;
-    const code = typed ? (allowed.find((s) => s.code === typed || `${s.code} · ${s.name}`.toUpperCase() === typed)?.code ?? null) : null;
-    if (!isAdmin && !code) return setError("Escolha uma das suas disciplinas.");
-    if (typed && !code) return setError("Escolha uma disciplina da lista (ou deixe em branco).");
-    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    if (!dm) return setError("Informe a data.");
-    const day = { y: Number(dm[1]), m: Number(dm[2]) - 1, d: Number(dm[3]) };
-    const startsAt = toIso(day.y, day.m, day.d, start);
-    if (!startsAt) return setError("Informe a hora de início.");
-    const endsAt = end ? toIso(day.y, day.m, day.d, end) : null;
-    if (end && (!endsAt || endsAt <= startsAt)) return setError("O fim precisa ser depois do início.");
-    if (kind === "outro" && !title.trim()) return setError("Dê um título ao evento.");
-
-    setSaving(true);
-    const res = await add({ subjectCode: code, kind, title: title.trim() || null, startsAt, endsAt, location: location.trim() || null });
-    setSaving(false);
-    if (!res.ok) return setError(res.error);
-    showToast("Evento criado no calendário.");
-    onSaved(day);
-    onClose();
-  }
-
-  if (!isAdmin && mine.length === 0) {
-    return (
-      <div className="grid gap-2.5">
-        <p className="text-[.8rem] text-stone">
-          Você ainda não tem disciplinas no seu perfil. Professores só criam eventos para as disciplinas que lecionam.
-        </p>
-        <button type="button" onClick={onClose} className="btn btn-ghost justify-center">
-          Fechar
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={save} onInput={() => error && setError("")} noValidate aria-label="Criar evento" className="grid gap-3">
-      <p className="text-[.85rem] font-semibold">Novo evento</p>
-      <ComboField
-        label="Tipo"
-        value={kind}
-        onChange={(v) => {
-          setKind(v as CalendarKind);
-          setError("");
-        }}
-        options={EVENT_KINDS.map((k) => ({ value: k.value, label: k.label }))}
-      />
-      {isAdmin ? (
-        <ComboField
-          label="Disciplina (opcional)"
-          value={subject}
-          onChange={(v) => {
-            setSubject(v);
-            setError("");
-          }}
-          options={subjects.map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
-          allowCustom
-        />
-      ) : (
-        <ComboField
-          label="Disciplina"
-          value={subject}
-          onChange={(v) => {
-            setSubject(v);
-            setError("");
-          }}
-          options={mine.map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
-        />
-      )}
-      <LabelInput label={kind === "outro" ? "Título" : "Título (opcional)"} type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-      <LabelInput label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      <LabelInput label="Início" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-      <LabelInput label="Fim (opcional)" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-      <LabelInput label="Local (opcional)" type="text" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} />
-      {error && (
-        <p role="alert" className="text-[.8rem] text-red-deep">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <button type="button" onClick={onClose} className="btn btn-ghost flex-1 justify-center">
-          Cancelar
-        </button>
-        <button type="submit" disabled={saving} className="btn btn-primary flex-1 justify-center">
-          {saving ? "Salvando…" : "Criar"}
-        </button>
-      </div>
-    </form>
   );
 }

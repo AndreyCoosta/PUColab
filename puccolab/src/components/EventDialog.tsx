@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Trash2, X } from "lucide-react";
+import { useAllSubjects, useStore } from "@/store/useStore";
+import { useCalendar, type Editor, type EventInput } from "@/store/useCalendar";
+import { useUI } from "@/store/useUI";
+import { canManageCalendar, type CalendarKind, type EventColor, type Recurrence } from "@/lib/types";
+import { EVENT_COLORS, EVENT_KINDS, kindInfo, parseLocal, recurrenceOptions, toDateInput, toTimeInput } from "@/lib/calendar";
+import ComboField from "@/components/ComboField";
+import LabelInput from "@/components/LabelInput";
+
+const DAY = 86_400_000;
+
+/**
+ * Painel de evento do calendário, aberto por cima da página como o de Publicar. Campos no estilo
+ * do Google Agenda: título, tipo, disciplina, início e fim (com dia inteiro e vários dias),
+ * repetição com término, local, link de videochamada, cor e descrição. Também edita e apaga.
+ */
+export default function EventDialog() {
+  const editor = useCalendar((s) => s.editor);
+  if (!editor) return null;
+  // key: formulário novo a cada abertura
+  return <EventPanel key={editor.mode === "edit" ? editor.event.id : editor.date.getTime()} editor={editor} />;
+}
+
+/** Valores iniciais do formulário a partir do evento (editar) ou do dia escolhido (criar). */
+function initialValues(editor: Editor) {
+  if (editor.mode === "edit") {
+    const e = editor.event;
+    const start = new Date(e.startsAt);
+    const rawEnd = e.endsAt ? new Date(e.endsAt) : new Date(start.getTime() + (e.allDay ? DAY : 3_600_000));
+    // dia inteiro guarda o fim como meia-noite do dia seguinte; no formulário, o último dia
+    const end = e.allDay ? new Date(rawEnd.getTime() - DAY) : rawEnd;
+    return {
+      title: e.title ?? "",
+      kind: e.kind,
+      subject: e.subjectCode ?? "",
+      allDay: e.allDay,
+      startDate: toDateInput(start),
+      startTime: e.allDay ? "14:00" : toTimeInput(start),
+      endDate: toDateInput(end),
+      endTime: e.allDay ? "15:00" : toTimeInput(end),
+      recurrence: e.recurrence,
+      until: e.recurrenceUntil ?? "",
+      location: e.location ?? "",
+      meetingUrl: e.meetingUrl ?? "",
+      color: e.color,
+      description: e.description ?? "",
+    };
+  }
+  const day = toDateInput(editor.date);
+  return {
+    title: "",
+    kind: "prova" as CalendarKind,
+    subject: "",
+    allDay: false,
+    startDate: day,
+    startTime: "14:00",
+    endDate: day,
+    endTime: "16:00",
+    recurrence: "none" as Recurrence,
+    until: "",
+    location: "",
+    meetingUrl: "",
+    color: null as EventColor | null,
+    description: "",
+  };
+}
+
+function EventPanel({ editor }: { editor: Editor }) {
+  const { add, update, remove, closeEditor } = useCalendar();
+  const subjects = useAllSubjects();
+  const user = useStore((s) => s.user);
+  const mySubjects = useStore((s) => s.mySubjects);
+  const showToast = useUI((s) => s.showToast);
+  const isAdmin = !!user?.isAdmin;
+  const mine = subjects.filter((s) => mySubjects.includes(s.code));
+  const editing = editor.mode === "edit";
+
+  const [v, setV] = useState(() => initialValues(editor));
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  function patch(p: Partial<typeof v>) {
+    setV((cur) => ({ ...cur, ...p }));
+    setDirty(true);
+    setError("");
+  }
+
+  // Abre com o foco no título e devolve o foco ao fechar.
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    titleRef.current?.focus();
+    return () => back?.focus();
+  }, []);
+
+  function requestClose() {
+    if (busy) return;
+    if (dirty && !window.confirm("Descartar as alterações do evento?")) return;
+    closeEditor();
+  }
+  // Esc ouvido na página inteira, sempre com a versão atual de requestClose.
+  const closeRef = useRef(requestClose);
+  useEffect(() => {
+    closeRef.current = requestClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Como no Google: mudar o início leva o fim junto, mantendo a duração.
+  function moveStart(date: string, time: string) {
+    const oldStart = parseLocal(v.startDate, v.allDay ? "00:00" : v.startTime);
+    const oldEnd = parseLocal(v.endDate, v.allDay ? "00:00" : v.endTime);
+    const newStart = parseLocal(date, v.allDay ? "00:00" : time);
+    if (oldStart && oldEnd && newStart) {
+      const end = new Date(newStart.getTime() + Math.max(0, oldEnd.getTime() - oldStart.getTime()));
+      return patch({ startDate: date, startTime: time, endDate: toDateInput(end), endTime: v.allDay ? v.endTime : toTimeInput(end) });
+    }
+    patch({ startDate: date, startTime: time });
+  }
+
+  async function save(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (busy) return;
+    if (!v.title.trim()) return setError("Dê um título ao evento.");
+
+    const typed = v.subject.trim().toUpperCase();
+    const allowed = isAdmin ? subjects : mine;
+    const code = typed ? (allowed.find((s) => s.code === typed || `${s.code} · ${s.name}`.toUpperCase() === typed)?.code ?? null) : null;
+    if (!isAdmin && !code) return setError("Escolha uma das suas disciplinas.");
+    if (typed && !code) return setError("Escolha uma disciplina da lista (ou deixe em branco).");
+
+    const start = parseLocal(v.startDate, v.allDay ? "00:00" : v.startTime);
+    const endBase = parseLocal(v.endDate, v.allDay ? "00:00" : v.endTime);
+    if (!start) return setError("Confira a data e a hora de início.");
+    if (!endBase) return setError("Confira a data e a hora de término.");
+    const end = v.allDay ? new Date(endBase.getTime() + DAY) : endBase;
+    if (end <= start) return setError(v.allDay ? "O último dia não pode ser antes do primeiro." : "O término precisa ser depois do início.");
+    if (v.recurrence !== "none" && v.until && v.until < v.startDate) return setError("A repetição precisa terminar depois do início.");
+    const url = v.meetingUrl.trim();
+    if (url && !/^https?:\/\/\S+$/i.test(url)) return setError("O link da videochamada precisa começar com http:// ou https://.");
+
+    const input: EventInput = {
+      subjectCode: code,
+      kind: v.kind,
+      title: v.title.trim(),
+      startsAt: start.toISOString(),
+      endsAt: end.toISOString(),
+      allDay: v.allDay,
+      recurrence: v.recurrence,
+      recurrenceUntil: v.recurrence !== "none" && v.until ? v.until : null,
+      location: v.location.trim() || null,
+      description: v.description.trim() || null,
+      meetingUrl: url || null,
+      color: v.color,
+    };
+    setBusy(true);
+    const res = editing ? await update(editor.event.id, input) : await add(input);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    showToast(editing ? "Evento atualizado." : "Evento criado no calendário.");
+    closeEditor();
+  }
+
+  async function del() {
+    if (!editing || busy) return;
+    const repeats = editor.event.recurrence !== "none";
+    if (!window.confirm(repeats ? "Apagar este evento e todas as repetições?" : "Apagar este evento?")) return;
+    setBusy(true);
+    const res = await remove(editor.event.id);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    showToast("Evento apagado.");
+    closeEditor();
+  }
+
+  // Tab fica preso dentro do painel.
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const focusable = dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled])');
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  const startForLabels = parseLocal(v.startDate) ?? new Date();
+  const colorShown = v.color ?? kindInfo(v.kind).color;
+  const noSubjects = !isAdmin && mine.length === 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-300 flex items-start justify-center overflow-y-auto bg-[rgba(10,12,16,.55)] px-4 py-[6vh]"
+      onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-title"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        className="w-full max-w-[560px] rounded-2xl border border-rule bg-surface px-[22px] pb-6 pt-5 shadow-card outline-none"
+      >
+        <div className="mb-4 flex items-start gap-2">
+          <h2 id="event-title" className="min-w-0 flex-1 text-[1.2rem] font-semibold">
+            {editing ? "Editar evento" : "Criar evento"}
+          </h2>
+          <button type="button" onClick={requestClose} disabled={busy} aria-label="Fechar" className="-mr-1.5 rounded-md p-1 text-stone hover:bg-paper disabled:opacity-40">
+            <X size={18} />
+          </button>
+        </div>
+
+        {!canManageCalendar(user) ? (
+          <p className="text-[.92rem] text-stone">Só professores e admins criam eventos no calendário.</p>
+        ) : noSubjects ? (
+          <p className="text-[.92rem] text-stone">
+            Você ainda não tem disciplinas no seu perfil. Professores só criam eventos para as disciplinas que lecionam.
+          </p>
+        ) : (
+          <form onSubmit={save} noValidate className="grid gap-4">
+            {/* Título grande, como o "Adicionar título" do Google */}
+            <input
+              ref={titleRef}
+              type="text"
+              value={v.title}
+              onChange={(e) => patch({ title: e.target.value })}
+              maxLength={120}
+              placeholder="Adicionar título"
+              aria-label="Título"
+              className="w-full border-b-2 border-rule bg-transparent pb-2 text-[1.35rem] font-medium outline-none placeholder:text-stone-light focus:border-blue"
+            />
+
+            <div role="radiogroup" aria-label="Tipo" className="flex flex-wrap gap-1.5">
+              {EVENT_KINDS.map((k) => (
+                <button
+                  key={k.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={v.kind === k.value}
+                  onClick={() => patch({ kind: k.value })}
+                  className={`rounded-full px-3 py-1.5 text-[.82rem] font-medium transition-colors ${
+                    v.kind === k.value ? "bg-blue text-white" : "bg-chip text-ink hover:brightness-110"
+                  }`}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+
+            <ComboField
+              label={isAdmin ? "Disciplina (opcional)" : "Disciplina"}
+              value={v.subject}
+              onChange={(s) => patch({ subject: s })}
+              options={(isAdmin ? subjects : mine).map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
+              allowCustom={isAdmin}
+            />
+
+            <div className="grid gap-3">
+              <div className={`grid gap-2 ${v.allDay ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]"}`}>
+                <LabelInput label={v.allDay ? "Primeiro dia" : "Data de início"} type="date" value={v.startDate} onChange={(e) => moveStart(e.target.value, v.startTime)} />
+                {!v.allDay && <LabelInput label="Início" type="time" value={v.startTime} onChange={(e) => moveStart(v.startDate, e.target.value)} />}
+              </div>
+              <div className={`grid gap-2 ${v.allDay ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]"}`}>
+                <LabelInput label={v.allDay ? "Último dia" : "Data de término"} type="date" value={v.endDate} onChange={(e) => patch({ endDate: e.target.value })} />
+                {!v.allDay && <LabelInput label="Término" type="time" value={v.endTime} onChange={(e) => patch({ endTime: e.target.value })} />}
+              </div>
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-[.88rem]">
+                <input type="checkbox" checked={v.allDay} onChange={(e) => patch({ allDay: e.target.checked })} className="size-4 accent-[var(--color-blue)]" />
+                Dia inteiro
+              </label>
+            </div>
+
+            <div className={`grid gap-2 ${v.recurrence !== "none" ? "sm:grid-cols-[1.4fr_1fr]" : ""}`}>
+              <ComboField label="Repetir" value={v.recurrence} onChange={(r) => patch({ recurrence: r as Recurrence })} options={recurrenceOptions(startForLabels)} />
+              {v.recurrence !== "none" && (
+                <LabelInput label="Termina em (opcional)" type="date" value={v.until} min={v.startDate} onChange={(e) => patch({ until: e.target.value })} />
+              )}
+            </div>
+
+            <LabelInput label="Local (opcional)" type="text" value={v.location} onChange={(e) => patch({ location: e.target.value })} maxLength={120} />
+            <LabelInput
+              label="Link da videochamada (opcional)"
+              type="url"
+              value={v.meetingUrl}
+              onChange={(e) => patch({ meetingUrl: e.target.value })}
+              maxLength={500}
+            />
+
+            <div>
+              <p className="mb-2 text-[.8rem] font-medium text-stone">Cor</p>
+              <div role="radiogroup" aria-label="Cor do evento" className="flex flex-wrap gap-2">
+                {EVENT_COLORS.map((c) => {
+                  const on = colorShown === c.value;
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={c.label}
+                      title={c.label}
+                      onClick={() => patch({ color: c.value })}
+                      style={{ background: c.hex }}
+                      className={`flex size-7 items-center justify-center rounded-full text-white transition-transform hover:scale-110 ${on ? "ring-2 ring-ink ring-offset-2 ring-offset-surface" : ""}`}
+                    >
+                      {on && <Check size={14} strokeWidth={3} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <textarea
+              value={v.description}
+              onChange={(e) => patch({ description: e.target.value })}
+              maxLength={2000}
+              rows={3}
+              placeholder="Adicionar descrição"
+              aria-label="Descrição"
+              className="w-full resize-y rounded-xl border border-rule bg-transparent px-3.5 py-3 text-[.92rem] outline-none placeholder:text-stone hover:border-stone-light focus:border-blue"
+            />
+
+            {error && (
+              <p role="alert" className="text-[.85rem] text-red-deep">
+                {error}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2">
+              {editing && (
+                <button type="button" onClick={del} disabled={busy} className="btn btn-ghost text-red-deep">
+                  <Trash2 size={15} /> Apagar
+                </button>
+              )}
+              <button type="button" onClick={requestClose} disabled={busy} className="btn btn-ghost ml-auto">
+                Cancelar
+              </button>
+              <button type="submit" disabled={busy} className="btn btn-primary min-w-[110px] justify-center">
+                {busy ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
