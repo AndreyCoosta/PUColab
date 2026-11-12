@@ -6,5 +6,5 @@ export const metadata: Metadata = { title: "Entrar — PUColab" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erro?: string; next?: string }> }) {
   const { erro, next } = await searchParams;
-  return <LoginForm linkError={erro} next={safeNext(next)} />;
+  return <LoginForm linkError={erro === "link"} next={safeNext(next)} />;
 }

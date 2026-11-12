@@ -197,7 +197,7 @@ export default function SignupForm({ next }: { next: string }) {
     if (p) return setError(p);
 
     // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil e as disciplinas
-    // em user_subjects (migrações 0009 e 0011).
+    // em user_subjects (migrações 0009 e 0010).
     const data: Record<string, unknown> = { display_name: name.trim().slice(0, 40), role };
     if (role !== "professor") data.course = course.trim().slice(0, 120);
     if (role === "aluno") {

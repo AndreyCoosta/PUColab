@@ -1,5 +1,5 @@
--- 0011: liga curso e período às disciplinas e guarda as disciplinas de cada usuário.
--- Rode depois da 0010.
+-- 0010: liga curso e período às disciplinas e guarda as disciplinas de cada usuário.
+-- Rode depois da 0009.
 --
 -- course_subjects: o currículo de cada curso (em que período cada disciplina é recomendada).
 --   Por enquanto só Ciência da Computação, com os períodos do currículo 2023 (o mesmo da 0005).
@@ -110,6 +110,8 @@ alter table public.profiles add constraint profiles_role_fields check (
 );
 
 -- ========== Cadastro ==========
+-- O nome é cortado em 40 caracteres, o limite de profiles.display_name (0002): sem isso, um
+-- e-mail longo sem nome derrubava o cadastro inteiro.
 -- As disciplinas escolhidas no cadastro (metadado subject_codes) vão para user_subjects.
 -- Aluno que não mandou a lista recebe as do currículo do seu curso naquele período.
 create or replace function public.handle_new_user() returns trigger
@@ -125,8 +127,6 @@ begin
     new.id,
     left(coalesce(
       nullif(trim(meta ->> 'display_name'), ''),
-      nullif(trim(meta ->> 'full_name'), ''),
-      nullif(trim(meta ->> 'name'), ''),
       nullif(split_part(new.email, '@', 1), ''),
       'Usuário'
     ), 40),

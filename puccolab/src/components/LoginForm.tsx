@@ -7,22 +7,16 @@ import { createClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/auth";
 import { useStore } from "@/store/useStore";
 import LabelInput from "@/components/LabelInput";
-import SocialLogin from "@/components/SocialLogin";
 import { useUI } from "@/store/useUI";
 
 /** Página de login. A criação de conta fica em /cadastro (SignupForm). */
-const LINK_ERRORS: Record<string, string> = {
-  link: "Link de confirmação inválido ou expirado.",
-  social: "Não foi possível entrar com essa conta. Tente de novo.",
-};
-
-export default function LoginForm({ linkError, next }: { linkError?: string; next: string }) {
+export default function LoginForm({ linkError, next }: { linkError: boolean; next: string }) {
   const router = useRouter();
   const user = useStore((s) => s.user);
   const showToast = useUI((s) => s.showToast);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState((linkError && LINK_ERRORS[linkError]) || "");
+  const [error, setError] = useState(linkError ? "Link de confirmação inválido ou expirado." : "");
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -67,14 +61,6 @@ export default function LoginForm({ linkError, next }: { linkError?: string; nex
           {sending ? "Aguarde…" : "Entrar"}
         </button>
       </form>
-
-      <div className="my-5 flex items-center gap-3 text-[.8rem] text-stone" aria-hidden>
-        <span className="h-px flex-1 bg-rule" />
-        ou
-        <span className="h-px flex-1 bg-rule" />
-      </div>
-
-      <SocialLogin next={next} onError={setError} />
 
       <p className="mt-4 text-center text-[.88rem] text-stone">
         Ainda não tem conta?{" "}
