@@ -20,9 +20,11 @@ export default function MainContent({ children }: { children: React.ReactNode })
   // O login não depende dos dados: abre mesmo se o carregamento falhar.
   const standalone = pathname === "/login";
 
+  const countPage = useUI((s) => s.countPage);
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [pathname]);
+    countPage(pathname); // para o "Voltar" saber se há uma página anterior dentro do site
+  }, [pathname, countPage]);
 
   return (
     <main className="min-w-0">

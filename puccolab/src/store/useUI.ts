@@ -45,6 +45,10 @@ type UIState = {
   showToast: (msg: string) => void;
   /** Mesmo efeito do data-action="nav" do protótipo: limpa busca/filtro e fecha o menu. */
   resetNav: () => void;
+  /** Quantas páginas foram abertas dentro do site nesta aba (1 = entrou direto por um link). */
+  pagesVisited: number;
+  lastPath: string | null;
+  countPage: (path: string) => void;
 };
 
 function save(key: string, value: string) {
@@ -110,4 +114,8 @@ export const useUI = create<UIState>()((set, get) => ({
     toastTimer = setTimeout(() => set({ toast: null }), 2600);
   },
   resetNav: () => set({ feedFilter: "all", searchQuery: "", searchText: "", menuOpen: false }),
+  pagesVisited: 0,
+  lastPath: null,
+  // Conta só quando o endereço muda: o React (modo dev) roda efeitos duas vezes.
+  countPage: (path) => set((s) => (s.lastPath === path ? s : { pagesVisited: s.pagesVisited + 1, lastPath: path })),
 }));

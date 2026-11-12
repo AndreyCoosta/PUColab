@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass } from "lucide-react";
+import { ArrowLeft, Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
@@ -79,7 +79,8 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const toggleSave = useStore((s) => s.toggleSave);
   const addDownload = useStore((s) => s.addDownload);
   const saved = useStore((s) => s.savedIds.includes(id));
-  const { showToast, resetNav } = useUI();
+  const { showToast } = useUI();
+  const router = useRouter();
 
   const item = items.find((i) => i.id === id && i.kind === kind);
   if (!item) return <EmptyState title={kind === "material" ? "Material não encontrado." : "Fórum não encontrado."} />;
@@ -110,13 +111,18 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
 
   return (
     <>
-      <Link
-        href={`/materias/${item.subjectCode}`}
-        onClick={resetNav}
-        className="mb-2.5 inline-block py-1.5 font-mono text-[.85rem] text-stone hover:text-blue-deep"
+      {/* Volta para a página anterior. Quem entrou direto (link compartilhado) vai para o início,
+          em vez de sair do site. */}
+      <button
+        type="button"
+        onClick={() => {
+          if (useUI.getState().pagesVisited > 1) router.back();
+          else router.push("/");
+        }}
+        className="mb-2.5 inline-flex items-center gap-1.5 rounded-lg py-1.5 pr-2 text-[.88rem] font-medium text-stone hover:text-ink"
       >
-        ← {item.subjectCode}
-      </Link>
+        <ArrowLeft size={16} /> Voltar
+      </button>
 
       <div className="mb-[18px] flex gap-4">
         <VoteColumn id={item.id} score={item.score} large />
