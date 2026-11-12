@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/utils";
 
-/** Destino do link de confirmação de e-mail enviado pelo Supabase. */
+/** Destino do link de confirmação de e-mail e da volta do login com Google/Apple (OAuth). */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
       : { error: new Error("link sem código") };
 
-  const target = error ? "/login?erro=link" : safeNext(searchParams.get("next"));
+  // OAuth cancelado ou recusado no provedor volta com ?error=...; o login com e-mail, com link ruim.
+  const social = searchParams.has("error");
+  const target = error ? `/login?erro=${social ? "social" : "link"}` : safeNext(searchParams.get("next"));
   return NextResponse.redirect(new URL(target, request.url));
 }
