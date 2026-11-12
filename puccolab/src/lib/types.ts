@@ -1,4 +1,13 @@
-export type Comment = { id: string; authorId: string; author: string; body: string; date: string; score: number };
+export type Comment = {
+  id: string;
+  authorId: string;
+  author: string;
+  /** Autor com vínculo de professor (profiles.role). */
+  authorIsProfessor: boolean;
+  body: string;
+  date: string;
+  score: number;
+};
 
 type Base = {
   id: string;
@@ -7,6 +16,8 @@ type Base = {
   subjectName: string;
   title: string;
   author: string;
+  /** Autor com vínculo de professor: tag no nome e selo de verificado no post. */
+  authorIsProfessor: boolean;
   date: string;
   score: number;
   comments: Comment[];

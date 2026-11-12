@@ -10,7 +10,7 @@ import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ItemCard from "@/components/ItemCard";
-import { EmptyState, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, ProfessorTag, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -152,13 +152,27 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
             <SubjectTag code={item.subjectCode} name={item.subjectName} />
             <TypeTag label={item.kind === "material" ? item.docType : item.tag} />
           </div>
-          <h1 className="mt-1.5 text-[clamp(1.3rem,2.6vw,1.85rem)] font-semibold">{item.title}</h1>
-          <p className="mt-2 text-[.85rem] text-stone">
-            {item.kind === "material"
-              ? [`Enviado por ${item.author}`, timeAgo(item.date), item.pages ? `${item.pages} páginas` : null, `${item.downloads} downloads`]
-                  .filter(Boolean)
-                  .join(" · ")
-              : `${item.author} · ${timeAgo(item.date)}`}
+          <h1 className="mt-1.5 text-[clamp(1.3rem,2.6vw,1.85rem)] font-semibold">
+            {item.title}
+            {item.authorIsProfessor && (
+              <>
+                {" "}
+                <VerifiedBadge size={24} />
+              </>
+            )}
+          </h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[.85rem] text-stone">
+            <span>{item.kind === "material" ? `Enviado por ${item.author}` : item.author}</span>
+            {item.authorIsProfessor && <ProfessorTag />}
+            <span>
+              ·{" "}
+              {(item.kind === "material"
+                ? [timeAgo(item.date), item.pages ? `${item.pages} páginas` : null, `${item.downloads} downloads`]
+                : [timeAgo(item.date)]
+              )
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { BadgeCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { tagColor } from "@/lib/utils";
@@ -104,6 +104,25 @@ export function SubjectTag({ code, name }: { code: string; name: string }) {
     >
       {name}
     </Link>
+  );
+}
+
+/** Tag ao lado do nome de quem tem vínculo de professor (posts e comentários). */
+export function ProfessorTag() {
+  return (
+    <span className="inline-flex items-center rounded-md bg-blue-mist px-1.5 py-[1px] text-[.7rem] font-semibold uppercase tracking-[.03em] text-blue-deep">
+      Professor
+    </span>
+  );
+}
+
+/** Selo de verificado nos posts de professor, ao lado do título. */
+export function VerifiedBadge({ size = 18 }: { size?: number }) {
+  return (
+    <span title="Publicado por um professor" className="inline-flex shrink-0 align-[-0.15em] text-blue">
+      <BadgeCheck size={size} aria-hidden />
+      <span className="sr-only">Publicado por um professor</span>
+    </span>
   );
 }
 

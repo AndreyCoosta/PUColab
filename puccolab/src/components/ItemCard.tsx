@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { ScanBadge, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
+import { ProfessorTag, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -28,14 +28,25 @@ export default function ItemCard({ item }: { item: Item }) {
         </div>
 
         <Link href={itemHref(item)} className="group mb-2 mt-0.5 block">
-          <h3 className="text-[1.2rem] font-semibold leading-snug group-hover:text-blue-deep group-hover:underline">{item.title}</h3>
+          <h3 className="text-[1.2rem] font-semibold leading-snug group-hover:text-blue-deep group-hover:underline">
+            {item.title}
+            {item.authorIsProfessor && (
+              <>
+                {" "}
+                <VerifiedBadge />
+              </>
+            )}
+          </h3>
           <p className="mt-1.5 text-[.95rem] leading-relaxed text-stone">{snippet}</p>
         </Link>
 
         {/* Informações quebram entre si se faltar espaço; o botão de salvar fica sempre na mesma linha. */}
         <div className="mt-2 flex items-center gap-2 text-[.84rem] text-stone-light">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span>{item.author}</span>
+          <span className="inline-flex items-center gap-1.5">
+            {item.author}
+            {item.authorIsProfessor && <ProfessorTag />}
+          </span>
           <span className="opacity-70">·</span>
           <span>{timeAgo(item.date)}</span>
           <span className="opacity-70">·</span>

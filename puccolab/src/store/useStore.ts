@@ -11,7 +11,7 @@ type CommentRow = {
   body: string;
   created_at: string;
   score: number;
-  profiles: { display_name: string | null } | null;
+  profiles: { display_name: string | null; role: string | null } | null;
 };
 type ItemRow = {
   id: string;
@@ -31,21 +31,22 @@ type ItemRow = {
   scan_status: ScanStatus;
   scan_reason: string | null;
   subjects: { name: string } | null;
-  profiles: { display_name: string | null } | null;
+  profiles: { display_name: string | null; role: string | null } | null;
   comments: CommentRow[];
 };
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
-const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name)";
+const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name, role), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return {
     id: c.id,
     authorId: c.author_id,
     author: c.profiles?.display_name ?? "Anônimo",
+    authorIsProfessor: c.profiles?.role === "professor",
     body: c.body,
     date: c.created_at,
     score: c.score,
@@ -60,6 +61,7 @@ function toItem(r: ItemRow): Item {
     subjectName: r.subjects?.name ?? r.subject_code,
     title: r.title,
     author: r.profiles?.display_name ?? "Anônimo",
+    authorIsProfessor: r.profiles?.role === "professor",
     date: r.created_at,
     score: r.score,
     comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),

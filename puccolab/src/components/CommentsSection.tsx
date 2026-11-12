@@ -8,7 +8,7 @@ import { useUI } from "@/store/useUI";
 import { itemHref, rankComments, timeAgo } from "@/lib/utils";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { CommentVotes } from "@/components/ItemParts";
+import { CommentVotes, ProfessorTag } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
   const user = useStore((s) => s.user);
@@ -85,8 +85,10 @@ export default function CommentsSection({ item }: { item: Item }) {
           comments.map((c) => (
             <div key={c.id} className="px-3.5 py-3">
               <div className="mb-[5px] flex items-center gap-2 text-[.78rem] text-stone">
-                <span className="min-w-0 flex-1">
-                  <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
+                  <strong className="text-ink">{c.author}</strong>
+                  {c.authorIsProfessor && <ProfessorTag />}
+                  <span>· {timeAgo(c.date)}</span>
                 </span>
                 {user?.id === c.authorId && (
                   <button
