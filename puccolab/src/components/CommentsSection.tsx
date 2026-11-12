@@ -95,9 +95,9 @@ export default function CommentsSection({ item }: { item: Item }) {
                     aria-label="Apagar comentário"
                     title="Apagar comentário"
                     aria-haspopup="dialog"
-                    className="-my-1.5 -mr-1.5 flex size-8 items-center justify-center rounded-lg text-stone-light hover:bg-red-mist hover:text-red-deep"
+                    className="-my-2 -mr-2 flex size-10 items-center justify-center rounded-xl text-stone-light hover:bg-red-mist hover:text-red-deep"
                   >
-                    <Trash2 size={17} />
+                    <Trash2 size={20} />
                   </button>
                 )}
               </div>
