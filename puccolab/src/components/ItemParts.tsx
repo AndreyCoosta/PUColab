@@ -140,11 +140,14 @@ export function TypeTag({ label }: { label: string }) {
 }
 
 /** Selos de moderação: publicação de teste (amarelo) e suspensa (vermelho). Só admins e o autor veem. */
-export function ModerationBadges({ item }: { item: Pick<Item, "isTest" | "suspended"> }) {
+export function ModerationBadges({ item }: { item: Pick<Item, "isTest" | "suspended" | "removed"> }) {
   return (
     <>
       {item.isTest && (
         <span className="rounded bg-gold-mist px-2 py-[3px] text-[.72rem] font-semibold text-gold-deep">Teste</span>
+      )}
+      {item.removed && (
+        <span className="rounded bg-red-mist px-2 py-[3px] text-[.72rem] font-semibold text-red-deep">Removida</span>
       )}
       {item.suspended && (
         <span className="rounded bg-red-mist px-2 py-[3px] text-[.72rem] font-semibold text-red-deep">Suspensa</span>

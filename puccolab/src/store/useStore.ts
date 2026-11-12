@@ -12,6 +12,9 @@ type CommentRow = {
   body: string;
   created_at: string;
   score: number;
+  removed_at: string | null;
+  removal_reasons: string[] | null;
+  removal_note: string | null;
   profiles: { display_name: string | null; role: string | null } | null;
 };
 type ItemRow = {
@@ -34,6 +37,9 @@ type ItemRow = {
   is_test: boolean;
   suspended_at: string | null;
   suspension_reason: string | null;
+  removed_at: string | null;
+  removal_reasons: string[] | null;
+  removal_note: string | null;
   subjects: { name: string } | null;
   profiles: { display_name: string | null; role: string | null } | null;
   comments: CommentRow[];
@@ -41,9 +47,9 @@ type ItemRow = {
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
-const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role)";
+const COMMENT_COLS = "id, author_id, body, created_at, score, removed_at, removal_reasons, removal_note, profiles!comments_author_id_fkey(display_name, role)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, subjects(name), profiles!items_author_id_fkey(display_name, role), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, removed_at, removal_reasons, removal_note, subjects(name), profiles!items_author_id_fkey(display_name, role), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return {
@@ -54,7 +60,12 @@ function toComment(c: CommentRow): Comment {
     body: c.body,
     date: c.created_at,
     score: c.score,
+    removed: toRemoval(c),
   };
+}
+
+function toRemoval(r: { removed_at: string | null; removal_reasons: string[] | null; removal_note: string | null }) {
+  return r.removed_at ? { at: r.removed_at, reasons: r.removal_reasons ?? [], note: r.removal_note } : null;
 }
 
 function toItem(r: ItemRow): Item {
@@ -71,6 +82,7 @@ function toItem(r: ItemRow): Item {
     comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
     isTest: r.is_test,
     suspended: r.suspended_at ? { at: r.suspended_at, reason: r.suspension_reason } : null,
+    removed: toRemoval(r),
   };
   return r.kind === "material"
     ? {
@@ -402,6 +414,7 @@ export const useStore = create<State>()((set, get) => ({
     if (error && error.code !== "23505") {
       if (/próprio conteúdo/.test(error.message)) return { ok: false, error: "Você não pode denunciar o próprio conteúdo." };
       if (/não encontrado/.test(error.message)) return { ok: false, error: "Este conteúdo não existe mais." };
+      if (/já foi analisado/.test(error.message)) return { ok: false, error: "Este motivo já foi analisado pela moderação para este conteúdo." };
       return { ok: false, error: "Não foi possível enviar a denúncia. Tente de novo." };
     }
     const key = target.type === "item" ? "items" : "comments";

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Flag, X } from "lucide-react";
 import { useStore } from "@/store/useStore";
+import { createClient } from "@/lib/supabase/client";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, reportProblem, type ReportReason, type ReportTarget } from "@/lib/reports";
 
 type Props = {
@@ -22,6 +23,21 @@ export default function ReportDialog({ target, onClose }: Props) {
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [sentReason, setSentReason] = useState<ReportReason | null>(null);
+  /** Motivos já absolvidos pela moderação para este conteúdo: não podem ser usados de novo. */
+  const [absolved, setAbsolved] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!target) return;
+    let alive = true;
+    createClient()
+      .rpc("report_absolved_reasons", { p_target_type: target.type, p_id: target.id })
+      .then(({ data }) => {
+        if (alive && Array.isArray(data)) setAbsolved(data as string[]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [target]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const open = target !== null;
 
@@ -126,11 +142,12 @@ export default function ReportDialog({ target, onClose }: Props) {
                 <div className="flex flex-col gap-1.5">
                   {REPORT_REASONS.map((r) => {
                     const checked = reason === r.value;
+                    const blocked = absolved.includes(r.value);
                     return (
                       <label
                         key={r.value}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
-                          checked ? "border-blue bg-blue-mist" : "border-rule hover:bg-paper"
+                        className={`flex items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                          blocked ? "cursor-not-allowed border-rule opacity-55" : checked ? "cursor-pointer border-blue bg-blue-mist" : "cursor-pointer border-rule hover:bg-paper"
                         }`}
                       >
                         <input
@@ -138,6 +155,7 @@ export default function ReportDialog({ target, onClose }: Props) {
                           name="reason"
                           value={r.value}
                           checked={checked}
+                          disabled={blocked}
                           onChange={() => {
                             setReason(r.value);
                             setError("");
@@ -146,7 +164,9 @@ export default function ReportDialog({ target, onClose }: Props) {
                         />
                         <span className="min-w-0">
                           <span className="block text-[.9rem] font-medium">{r.label}</span>
-                          <span className="block text-[.78rem] leading-snug text-stone">{r.hint}</span>
+                          <span className="block text-[.78rem] leading-snug text-stone">
+                            {blocked ? "Já analisado pela moderação para este conteúdo." : r.hint}
+                          </span>
                         </span>
                       </label>
                     );

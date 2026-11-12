@@ -21,6 +21,8 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Notificações** (sino no topo, com o número de não lidas e atualização em tempo real) — comentários no seu post, upvotes no seu post e nos seus comentários (uma notificação só por post ou comentário, que volta para o topo e atualiza o total a cada novo upvote) e mensagens da plataforma.
 - **Denúncias** — qualquer post, material ou comentário de outra pessoa pode ser denunciado, com o motivo (spam, assédio, discurso de ódio, violência, conteúdo sexual, suicídio/automutilação, informação falsa, plágio, fraude acadêmica, dados pessoais ou outro) e detalhes opcionais. Uma denúncia por pessoa por conteúdo; a denúncia guarda uma cópia do conteúdo para a moderação, e o total de denúncias de cada conteúdo só é visível para admins (que recebem uma notificação).
 - **Conta de admin** — permissão separada do vínculo (aluno/ex-aluno/professor). No menu lateral, o admin tem o **Painel de controle** (visão geral, fila de denúncias agrupadas por conteúdo com resolver/descartar/suspender/apagar, conteúdo fora do ar — bloqueado pelo antivírus, em análise ou suspenso — e envio de notificação para todos ou por matéria, vínculo, curso, pessoas específicas ou só admins) e a **Área de testes** (notificação de teste, publicações de teste visíveis só para admins e limpeza dos dados de teste). Admins podem suspender, reativar e apagar publicações e apagar comentários de outras pessoas; o autor recebe um aviso com o motivo. No sino, o admin vê três cores: normal, **vermelha** (denúncias e material bloqueado) e **amarela** (testes).
+- **Moderação em casos** — cada post, material ou comentário denunciado vira um caso, com as denúncias agrupadas por motivo. Um admin **assume a análise** (os outros veem quem está com o caso). Para cada motivo: **absolver** (o motivo não pode mais ser usado contra aquele conteúdo; os outros motivos seguem em análise) ou **aplicar punição** (motivos confirmados + justificativa obrigatória; o conteúdo é **escondido**, não apagado, e o autor recebe os motivos). Dá para restaurar depois. Tudo fica no **histórico de moderação** do painel.
+- **Notificações levam ao que mencionam** — comentário e upvote em comentário rolam até o comentário (destacado); denúncias abrem o caso no painel; material bloqueado abre o item em “Conteúdo fora do ar”; avisos da moderação abrem a publicação; mensagens da plataforma abrem numa janela com o texto inteiro.
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
@@ -114,7 +116,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql` e `0018_admin.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_admin.sql` e `0019_moderacao_casos.sql`.
 
 Depois abra <http://localhost:3000>.
 
@@ -206,7 +208,7 @@ python3 -m http.server
 - Todos os itens são carregados de uma vez (sem paginação) — suficiente para o volume atual.
 - Ainda não há tela para editar publicações nem comentários (apagar já é possível).
 - Para tornar alguém admin (só pelo SQL Editor, de propósito): `update public.profiles set is_admin = true where id = (select id from auth.users where email = 'email@da.pessoa');`. Quem é admin não é público: o site pergunta pela função `is_admin()`, que só responde sobre a própria conta.
-- Ainda não há registro (log) das ações de moderação além do status das denúncias, nem suspensão de contas de usuário — só de publicações.
+- Ainda não há punição de contas de usuário (suspensão/banimento) nem apelos — próximas etapas da moderação.
 - As notificações podem ser desligadas por completo ou tipo por tipo (tabela `notification_settings`), mas ainda não há tela para isso: ela virá com o perfil do usuário.
 - Mensagens da plataforma já podem ser enviadas pelo servidor (`sendPlatformNotification`, com a chave secreta), mas ainda não há tela para escrevê-las: ela virá com as contas de admin.
 - Os comentários são reordenados por votos ao abrir a página ou quando entra/sai um comentário, não a cada voto (para o comentário não "pular" debaixo do mouse).

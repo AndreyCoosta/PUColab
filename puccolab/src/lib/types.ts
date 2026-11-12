@@ -7,7 +7,12 @@ export type Comment = {
   body: string;
   date: string;
   score: number;
+  /** Removido pela moderação (só o autor e os admins recebem o comentário). */
+  removed: { at: string; reasons: string[]; note: string | null } | null;
 };
+
+/** Remoção pela moderação: quando, motivos confirmados e justificativa. */
+export type Removal = NonNullable<Comment["removed"]>;
 
 type Base = {
   id: string;
@@ -25,6 +30,8 @@ type Base = {
   isTest: boolean;
   /** Suspensa pela moderação: some para o público; autor e admins veem com o motivo. */
   suspended: { at: string; reason: string | null } | null;
+  /** Removida pela moderação (escondida): autor e admins veem com motivos e justificativa. */
+  removed: Removal | null;
 };
 export type Material = Base & {
   kind: "material";

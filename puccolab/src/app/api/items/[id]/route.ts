@@ -41,6 +41,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
   if (!isAuthor) {
     const reason = await readReason(request);
+    await db.from("moderation_log").insert({
+      admin_id: userId,
+      action: "delete",
+      target_type: "item",
+      item_id: id,
+      target_title: item.title,
+      target_user_id: item.author_id,
+      note: reason || null,
+    });
     await db.from("notifications").insert({
       user_id: item.author_id,
       type: "moderation",

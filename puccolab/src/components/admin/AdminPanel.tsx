@@ -2,23 +2,26 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, FileText, Flag, FlaskConical, Hourglass, LayoutDashboard, MessageSquare, RefreshCw, Send, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { Ban, EyeOff, FileText, Flag, FlaskConical, Hourglass, LayoutDashboard, MessageSquare, RefreshCw, ScrollText, Send, ShieldAlert, ShieldCheck, UserCheck, Users } from "lucide-react";
 import { adminApi, type Overview } from "@/lib/admin";
-import ReportQueue from "@/components/admin/ReportQueue";
+import CaseQueue from "@/components/admin/CaseQueue";
+import ModerationHistory from "@/components/admin/ModerationHistory";
 import ModerationList from "@/components/admin/ModerationList";
 import BroadcastForm from "@/components/admin/BroadcastForm";
 
-export type AdminTab = "geral" | "denuncias" | "conteudo" | "notificar";
+export type AdminTab = "geral" | "denuncias" | "conteudo" | "historico" | "notificar";
 
 const TABS: { id: AdminTab; label: string; Icon: typeof Flag }[] = [
   { id: "geral", label: "Visão geral", Icon: LayoutDashboard },
   { id: "denuncias", label: "Denúncias", Icon: Flag },
   { id: "conteudo", label: "Conteúdo fora do ar", Icon: ShieldAlert },
+  { id: "historico", label: "Histórico", Icon: ScrollText },
   { id: "notificar", label: "Enviar notificação", Icon: Send },
 ];
 
 /** Painel de controle do admin: visão geral, denúncias, conteúdo moderado e notificação geral. */
-export default function AdminPanel({ initialTab }: { initialTab: AdminTab }) {
+/** `focus`: id do post/comentário (aba Denúncias) ou do material (aba Conteúdo) vindo de uma notificação. */
+export default function AdminPanel({ initialTab, focus }: { initialTab: AdminTab; focus?: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>(initialTab);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -54,7 +57,7 @@ export default function AdminPanel({ initialTab }: { initialTab: AdminTab }) {
   }
 
   const badge = (id: AdminTab) =>
-    id === "denuncias" ? overview?.open_reports : id === "conteudo" ? (overview ? overview.blocked + overview.suspended : 0) : 0;
+    id === "denuncias" ? overview?.open_reports : id === "conteudo" ? (overview ? overview.blocked + overview.suspended + overview.removed : 0) : 0;
 
   return (
     <div>
@@ -92,8 +95,9 @@ export default function AdminPanel({ initialTab }: { initialTab: AdminTab }) {
       </div>
 
       {tab === "geral" && <OverviewTab overview={overview} error={overviewError} onRefresh={loadOverview} onGo={go} />}
-      {tab === "denuncias" && <ReportQueue onChanged={loadOverview} />}
-      {tab === "conteudo" && <ModerationList onChanged={loadOverview} />}
+      {tab === "denuncias" && <CaseQueue onChanged={loadOverview} focus={tab === initialTab ? focus : undefined} />}
+      {tab === "conteudo" && <ModerationList onChanged={loadOverview} focus={tab === initialTab ? focus : undefined} />}
+      {tab === "historico" && <ModerationHistory />}
       {tab === "notificar" && <BroadcastForm />}
     </div>
   );
@@ -114,9 +118,11 @@ function OverviewTab({
   if (!overview) return <p className="py-8 text-center text-[.88rem] text-stone-light">Carregando…</p>;
 
   const cards: { label: string; value: number; Icon: typeof Flag; tone?: "red" | "gold"; tab?: AdminTab; hint?: string }[] = [
-    { label: "Denúncias abertas", value: overview.open_reports, Icon: Flag, tone: "red", tab: "denuncias", hint: "Pendentes ou em análise" },
+    { label: "Casos sem responsável", value: overview.cases_open, Icon: Flag, tone: "red", tab: "denuncias", hint: "Denúncias esperando um admin" },
+    { label: "Casos em análise", value: overview.cases_reviewing, Icon: UserCheck, tone: "gold", tab: "denuncias" },
     { label: "Bloqueados pelo antivírus", value: overview.blocked, Icon: ShieldAlert, tone: "red", tab: "conteudo" },
     { label: "Suspensos pela moderação", value: overview.suspended, Icon: Ban, tone: "red", tab: "conteudo" },
+    { label: "Removidos pela moderação", value: overview.removed, Icon: EyeOff, tab: "conteudo", hint: "Escondidos, não apagados" },
     { label: "Em análise no antivírus", value: overview.scanning, Icon: Hourglass, tone: "gold", tab: "conteudo" },
     { label: "Usuários", value: overview.users, Icon: Users, hint: `${overview.admins} ${overview.admins === 1 ? "admin" : "admins"}` },
     { label: "Fóruns", value: overview.posts, Icon: MessageSquare },

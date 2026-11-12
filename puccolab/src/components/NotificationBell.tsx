@@ -45,7 +45,8 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
     label: "PUColab",
   };
   const { Icon, color, label } = category === "test" ? { ...known, color: "bg-gold-mist text-gold-deep" } : known;
-  const clickable = notificationHref(n) !== null || n.event !== null || !n.read;
+  // Mensagem da plataforma sempre abre (janela com o texto inteiro).
+  const clickable = n.type === "platform" || notificationHref(n) !== null || n.event !== null || !n.read;
   const tag = category === "test" ? "Teste" : category === "admin" ? `Admin · ${label}` : n.type === "platform" ? label : null;
   return (
     <li>
@@ -87,6 +88,8 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
 export default function NotificationBell() {
   const { list, unread, loaded, failed, load, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
+  /** Mensagem da plataforma aberta na janela (texto inteiro). */
+  const [message, setMessage] = useState<AppNotification | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -110,6 +113,11 @@ export default function NotificationBell() {
     if (n.event) {
       setOpen(false);
       showCalendarDay(n.eventDate ? new Date(`${n.eventDate}T12:00:00`) : new Date(n.event.startsAt));
+      return;
+    }
+    if (n.type === "platform") {
+      setOpen(false);
+      setMessage(n);
       return;
     }
     if (href) {
@@ -180,6 +188,34 @@ export default function NotificationBell() {
           )}
         </div>
       )}
+      {message && <MessageDialog n={message} onClose={() => setMessage(null)} />}
+    </div>
+  );
+}
+
+/** Mensagem da plataforma inteira (no sino ela aparece cortada). Esc ou clique fora fecham. */
+function MessageDialog({ n, onClose }: { n: AppNotification; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const test = notificationCategory(n) === "test";
+  return (
+    <div className="fixed inset-0 z-400 flex items-center justify-center bg-[rgba(10,12,16,.55)] px-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="message-title" className="w-full max-w-[480px] animate-fade-up rounded-2xl border border-rule bg-surface p-6 shadow-card">
+        <span className={`mb-2 inline-block rounded px-1.5 py-px text-[.68rem] font-semibold uppercase tracking-wide ${test ? "bg-gold-mist text-gold-deep" : "text-blue-deep"}`}>
+          {test ? "Teste · PUColab" : "PUColab"}
+        </span>
+        <h2 id="message-title" className="text-[1.2rem] font-semibold leading-snug">{n.title ?? "Mensagem da plataforma"}</h2>
+        {n.body && <p className="mt-2 whitespace-pre-wrap text-[.92rem] leading-relaxed text-stone">{n.body}</p>}
+        <p className="mt-3 text-[.76rem] text-stone-light">{timeAgo(n.date)}</p>
+        <button ref={closeRef} type="button" onClick={onClose} className="btn btn-primary mt-5 w-full justify-center">
+          Fechar
+        </button>
+      </div>
     </div>
   );
 }

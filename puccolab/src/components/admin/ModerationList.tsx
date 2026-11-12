@@ -1,22 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
 import { adminApi, type ModerationItem } from "@/lib/admin";
+import { reasonLabel } from "@/lib/reports";
 import { timeAgo } from "@/lib/utils";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 /** Conteúdo fora do ar: bloqueado ou em análise no antivírus, e suspenso pela moderação. */
-export default function ModerationList({ onChanged }: { onChanged: () => void }) {
+export default function ModerationList({ onChanged, focus }: { onChanged: () => void; focus?: string }) {
   const [rows, setRows] = useState<ModerationItem[] | null>(null);
   const [error, setError] = useState("");
   const [toDelete, setToDelete] = useState<ModerationItem | null>(null);
   const [busy, setBusy] = useState(false);
   const showToast = useUI((s) => s.showToast);
   const reloadItems = useStore((s) => s.load);
+  const focusedOnce = useRef(false);
+
+  // Vindo de uma notificação: rola até o material citado, uma vez.
+  useEffect(() => {
+    if (!focus || !rows || focusedOnce.current) return;
+    const el = document.getElementById(`conteudo-${focus}`);
+    if (!el) return;
+    focusedOnce.current = true;
+    setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  }, [rows, focus]);
 
   const load = useCallback(async () => {
     const res = await adminApi.moderationItems();
@@ -53,6 +64,12 @@ export default function ModerationList({ onChanged }: { onChanged: () => void })
     await refresh("Publicação reativada. O autor foi avisado.");
   }
 
+  async function restore(id: string) {
+    const res = await adminApi.restore("item", id, "Restaurada pela moderação.");
+    if (!res.ok) return showToast(res.error);
+    await refresh("Publicação restaurada. O autor foi avisado.");
+  }
+
   async function confirmDelete() {
     if (!toDelete) return;
     setBusy(true);
@@ -68,11 +85,12 @@ export default function ModerationList({ onChanged }: { onChanged: () => void })
 
   const blocked = rows.filter((r) => r.scan_status === "blocked");
   const scanning = rows.filter((r) => r.scan_status === "pending");
-  const suspended = rows.filter((r) => r.suspended_at);
+  const suspended = rows.filter((r) => r.suspended_at && !r.removed_at);
+  const removed = rows.filter((r) => r.removed_at);
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Bloqueados pelo antivírus" empty="Nenhum material bloqueado." rows={blocked} tone="red">
+      <Section title="Bloqueados pelo antivírus" empty="Nenhum material bloqueado." rows={blocked} tone="red" focus={focus}>
         {(r) => (
           <>
             <p className="mt-1 text-[.84rem] text-red-deep">{r.scan_reason ?? "Bloqueado na verificação."}</p>
@@ -85,7 +103,7 @@ export default function ModerationList({ onChanged }: { onChanged: () => void })
         )}
       </Section>
 
-      <Section title="Suspensos pela moderação" empty="Nenhuma publicação suspensa." rows={suspended} tone="red">
+      <Section title="Suspensos pela moderação" empty="Nenhuma publicação suspensa." rows={suspended} tone="red" focus={focus}>
         {(r) => (
           <>
             <p className="mt-1 text-[.84rem] text-stone">
@@ -101,6 +119,26 @@ export default function ModerationList({ onChanged }: { onChanged: () => void })
               </button>
               <button type="button" onClick={() => setToDelete(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
                 <Trash2 size={14} /> Apagar
+              </button>
+            </div>
+          </>
+        )}
+      </Section>
+
+      <Section title="Removidos pela moderação" empty="Nada removido pela moderação." rows={removed} tone="red" focus={focus}>
+        {(r) => (
+          <>
+            <p className="mt-1 text-[.84rem] text-stone">
+              Removida {timeAgo(r.removed_at!)} por {r.removed_by_name ?? "—"} · Motivos:{" "}
+              {(r.removal_reasons ?? []).map(reasonLabel).join(", ") || "—"}
+            </p>
+            {r.removal_note && <p className="text-[.84rem] text-stone">Justificativa: {r.removal_note}</p>}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <Link href={`/${r.kind}/${r.id}`} className="btn btn-ghost">
+                <ExternalLink size={14} /> Abrir
+              </Link>
+              <button type="button" onClick={() => restore(r.id)} className="btn btn-ghost">
+                <RotateCcw size={14} /> Restaurar
               </button>
             </div>
           </>
@@ -130,12 +168,14 @@ function Section({
   empty,
   rows,
   tone,
+  focus,
   children,
 }: {
   title: string;
   empty: string;
   rows: ModerationItem[];
   tone: "red" | "gold";
+  focus?: string;
   children: (r: ModerationItem) => React.ReactNode;
 }) {
   return (
@@ -151,7 +191,11 @@ function Section({
       ) : (
         <ul className="flex flex-col gap-2.5">
           {rows.map((r) => (
-            <li key={r.id} className="rounded-xl border border-rule bg-surface p-4">
+            <li
+              key={r.id}
+              id={`conteudo-${r.id}`}
+              className={`scroll-mt-24 rounded-xl border bg-surface p-4 ${focus === r.id ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
+            >
               <div className="flex flex-wrap items-center gap-1.5 text-[.72rem] font-semibold">
                 <span className="rounded bg-chip px-2 py-[3px] text-stone">{r.kind === "material" ? "Material" : "Publicação"}</span>
                 <span className="rounded bg-chip px-2 py-[3px] font-mono text-stone">{r.subject_code}</span>

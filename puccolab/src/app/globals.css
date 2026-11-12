@@ -275,3 +275,9 @@ html:not([data-sidebar="collapsed"]) .rail-tip {
   }
 }
 
+
+/* Comentário aberto por uma notificação (#comentario-<id>): destaque que some sozinho. */
+.comment-flash {
+  background-color: var(--color-gold-mist);
+  box-shadow: inset 3px 0 0 var(--color-gold);
+}

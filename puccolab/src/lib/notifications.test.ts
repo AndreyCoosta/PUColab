@@ -7,6 +7,7 @@ const base: AppNotification = {
   read: false,
   date: "2026-11-12T12:00:00Z",
   itemId: "p1",
+  commentId: null,
   itemKind: "post",
   itemTitle: "Dúvida sobre recursão",
   actorName: "Ana",
@@ -65,7 +66,7 @@ describe("notificações de denúncia (para admins)", () => {
       text: "A publicação “Dúvida sobre recursão” foi denunciada (2 denúncias)",
       detail: "Último motivo: Spam ou propaganda",
     });
-    expect(notificationHref(n)).toBe("/post/p1");
+    expect(notificationHref(n)).toBe("/admin?aba=denuncias&alvo=p1");
   });
 
   it("comentário denunciado: singular, motivo e trecho do comentário", () => {
@@ -95,7 +96,7 @@ describe("cores das notificações (admin)", () => {
       text: "O material “Lista 3” foi bloqueado pelo antivírus",
       detail: "11 antivírus identificaram o arquivo como malicioso.",
     });
-    expect(notificationHref(n)).toBe("/admin?aba=conteudo");
+    expect(notificationHref(n)).toBe("/admin?aba=conteudo&item=p1");
   });
 
   it("aviso da moderação ao autor", () => {
@@ -123,5 +124,22 @@ describe("tipo desconhecido", () => {
   it("mostra o título e o texto que vierem, sem quebrar", () => {
     const n = { ...base, type: "moderation" as never, title: "Seu post foi revisado", body: "Motivo: spam" };
     expect(notificationText(n)).toEqual({ text: "Seu post foi revisado", detail: "Motivo: spam" });
+  });
+});
+
+describe("destino das notificações (vai para o que ela menciona)", () => {
+  it("comentário e upvote em comentário rolam até o comentário", () => {
+    expect(notificationHref({ ...base, type: "comment", commentId: "c9" })).toBe("/post/p1#comentario-c9");
+    expect(notificationHref({ ...base, type: "comment_upvote", commentId: "c9" })).toBe("/post/p1#comentario-c9");
+  });
+  it("upvote no post abre o post", () => {
+    expect(notificationHref({ ...base, type: "upvote" })).toBe("/post/p1");
+  });
+  it("denúncia de comentário abre o caso no painel", () => {
+    expect(notificationHref({ ...base, type: "comment_report", commentId: "c9" })).toBe("/admin?aba=denuncias&alvo=c9");
+  });
+  it("aviso da moderação abre o post (ou o comentário removido)", () => {
+    expect(notificationHref({ ...base, type: "moderation", title: "x" })).toBe("/post/p1");
+    expect(notificationHref({ ...base, type: "moderation", title: "x", commentId: "c9" })).toBe("/post/p1#comentario-c9");
   });
 });

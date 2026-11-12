@@ -12,6 +12,10 @@ type Props = {
   busyLabel?: string;
   /** Ação em andamento: os botões travam e a janela não fecha. */
   busy?: boolean;
+  /** Cor do botão de confirmar: vermelho (padrão, ações destrutivas) ou azul. */
+  tone?: "danger" | "primary";
+  /** Desativa o botão de confirmar (ex.: formulário incompleto). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -20,7 +24,18 @@ type Props = {
  * Janela de confirmação para ações destrutivas (apagar publicação e, depois, ações de admin).
  * O foco começa em "Cancelar", para um Enter apressado não apagar nada; Esc e clique fora cancelam.
  */
-export default function ConfirmDialog({ open, title, message, confirmLabel, busyLabel, busy = false, onConfirm, onCancel }: Props) {
+export default function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel,
+  busyLabel,
+  busy = false,
+  tone = "danger",
+  confirmDisabled = false,
+  onConfirm,
+  onCancel,
+}: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -46,10 +61,12 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, busy
     return () => document.removeEventListener("keydown", onKey);
   }, [open, busy, onCancel]);
 
-  // Tab fica preso entre os dois botões.
+  // Tab fica preso dentro da janela (botões e campos do texto, se houver).
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key !== "Tab" || !dialogRef.current) return;
-    const buttons = dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled])");
+    const buttons = dialogRef.current.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])",
+    );
     if (!buttons.length) return;
     const first = buttons[0];
     const last = buttons[buttons.length - 1];
@@ -99,8 +116,8 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, busy
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
-            className="btn justify-center bg-red text-white hover:bg-red/90 disabled:opacity-70"
+            disabled={busy || confirmDisabled}
+            className={`btn justify-center disabled:opacity-60 ${tone === "danger" ? "bg-red text-white hover:bg-red/90" : "btn-primary"}`}
           >
             {busy ? (busyLabel ?? confirmLabel) : confirmLabel}
           </button>

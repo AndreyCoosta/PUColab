@@ -41,6 +41,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     } catch {
       // sem corpo: sem motivo
     }
+    await db.from("moderation_log").insert({
+      admin_id: userId,
+      action: "delete",
+      target_type: "comment",
+      comment_id: id,
+      target_title: comment.items?.title ?? null,
+      target_user_id: comment.author_id,
+      note: reason || null,
+    });
     const excerpt = comment.body.length > 120 ? comment.body.slice(0, 119) + "…" : comment.body;
     await db.from("notifications").insert({
       user_id: comment.author_id,

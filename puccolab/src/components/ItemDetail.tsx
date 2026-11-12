@@ -13,6 +13,7 @@ import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
 import { EmptyState, ModerationBadges, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 import { adminApi } from "@/lib/admin";
+import { reasonLabel } from "@/lib/reports";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -111,6 +112,14 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
     setModAction(null);
     setModReason("");
     showToast(res.ok ? "Publicação suspensa. O autor foi avisado." : res.error);
+  }
+
+  async function restore() {
+    setModBusy(true);
+    const res = await adminApi.restore("item", id, "Restaurada pela moderação.");
+    if (res.ok) await reload();
+    setModBusy(false);
+    showToast(res.ok ? "Publicação restaurada. O autor foi avisado." : res.error);
   }
 
   async function unsuspend() {
@@ -230,6 +239,18 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           </p>
         </div>
       )}
+      {item.removed && (
+        <div role="note" className="mb-[18px] flex items-start gap-2.5 rounded-xl bg-red-mist px-4 py-3 text-[.87rem] text-red-deep">
+          <Ban size={17} className="mt-px shrink-0" />
+          <div>
+            <p>
+              <strong>Publicação removida pela moderação.</strong> {isAuthor ? "Ela não aparece para mais ninguém." : "Só admins e o autor veem."}
+            </p>
+            <p className="mt-1">Motivos: {item.removed.reasons.map(reasonLabel).join(", ") || "—"}</p>
+            {item.removed.note && <p className="mt-0.5">Justificativa: {item.removed.note}</p>}
+          </div>
+        </div>
+      )}
       {item.suspended && (
         <div role="note" className="mb-[18px] flex items-start gap-2.5 rounded-xl bg-red-mist px-4 py-3 text-[.87rem] text-red-deep">
           <Ban size={17} className="mt-px shrink-0" />
@@ -266,7 +287,12 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
               <Flag size={14} /> {alreadyReported ? "Denunciado" : "Denunciar"}
             </button>
           )}
-          {isAdmin &&
+          {isAdmin && item.removed && (
+            <button type="button" onClick={restore} disabled={modBusy} className="btn btn-ghost text-stone hover:text-ink disabled:opacity-60">
+              <RotateCcw size={14} /> Restaurar
+            </button>
+          )}
+          {isAdmin && !item.removed &&
             (item.suspended ? (
               <button type="button" onClick={unsuspend} disabled={modBusy} className="btn btn-ghost text-stone hover:text-ink disabled:opacity-60">
                 <RotateCcw size={14} /> Reativar

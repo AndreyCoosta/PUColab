@@ -30,6 +30,8 @@ export type AppNotification = {
   /** Última atualização: um novo upvote (ou denúncia) traz a notificação de volta para o topo. */
   date: string;
   itemId: string | null;
+  /** Comentário citado (comentário novo, upvote em comentário, denúncia de comentário). */
+  commentId: string | null;
   itemKind: Item["kind"] | null;
   itemTitle: string | null;
   /** Quem comentou, ou quem deu o último upvote. */
@@ -153,8 +155,18 @@ export function notificationCategory(n: Pick<AppNotification, "type" | "isTest">
 
 /** Para onde a notificação leva ao clicar (mensagem da plataforma não leva a lugar nenhum). */
 export function notificationHref(n: AppNotification): string | null {
-  // O material bloqueado de outra pessoa não abre no site: o admin cuida dele no painel.
-  if (n.type === "blocked") return "/admin?aba=conteudo";
+  switch (n.type) {
+    // Avisos de admin abrem no painel, já no caso / material citado.
+    case "report":
+      return n.itemId ? `/admin?aba=denuncias&alvo=${n.itemId}` : "/admin?aba=denuncias";
+    case "comment_report":
+      return n.commentId ? `/admin?aba=denuncias&alvo=${n.commentId}` : "/admin?aba=denuncias";
+    case "blocked":
+      return n.itemId ? `/admin?aba=conteudo&item=${n.itemId}` : "/admin?aba=conteudo";
+  }
   if (!n.itemId || !n.itemKind) return null;
-  return `/${n.itemKind}/${n.itemId}`;
+  const post = `/${n.itemKind}/${n.itemId}`;
+  // Comentário: rola até ele na página do post.
+  const onComment = n.commentId && (n.type === "comment" || n.type === "comment_upvote" || n.type === "moderation");
+  return onComment ? `${post}#comentario-${n.commentId}` : post;
 }

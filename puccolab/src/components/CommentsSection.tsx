@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Flag, Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, rankComments, timeAgo } from "@/lib/utils";
+import { reasonLabel } from "@/lib/reports";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
@@ -54,6 +55,29 @@ export default function CommentsSection({ item }: { item: Item }) {
   // Mais votados primeiro. A ordem é recalculada quando entra ou sai um comentário (e a cada
   // visita), mas não a cada voto: assim o comentário não "pula" debaixo do mouse ao votar.
   const ids = item.comments.map((c) => c.id).join(",");
+  // Link de notificação (#comentario-<id>): rola até o comentário e o destaca por alguns segundos.
+  // Espera a página terminar de montar (o layout volta ao topo ao trocar de página).
+  useEffect(() => {
+    function focusHash() {
+      const id = window.location.hash.slice(1);
+      if (!id.startsWith("comentario-")) return;
+      const t = setTimeout(() => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("comment-flash");
+        setTimeout(() => el.classList.remove("comment-flash"), 2600);
+      }, 250);
+      return () => clearTimeout(t);
+    }
+    const cleanup = focusHash();
+    window.addEventListener("hashchange", focusHash);
+    return () => {
+      cleanup?.();
+      window.removeEventListener("hashchange", focusHash);
+    };
+  }, [item.id]);
+
   const [order, setOrder] = useState(() => ({ ids, list: rankComments(item.comments).map((c) => c.id) }));
   if (order.ids !== ids) setOrder({ ids, list: rankComments(item.comments).map((c) => c.id) });
   const byId = new Map(item.comments.map((c) => [c.id, c]));
@@ -92,7 +116,7 @@ export default function CommentsSection({ item }: { item: Item }) {
       <div className="overflow-hidden rounded-2xl border border-rule bg-surface divide-y divide-rule">
         {n ? (
           comments.map((c) => (
-            <div key={c.id} className="px-3.5 py-3">
+            <div key={c.id} id={`comentario-${c.id}`} className={`scroll-mt-24 px-3.5 py-3 transition-colors duration-700 ${c.removed ? "bg-red-mist/40" : ""}`}>
               <div className="mb-[5px] flex items-center gap-2 text-[.78rem] text-stone">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
                   <strong className="text-ink">{c.author}</strong>
@@ -129,6 +153,12 @@ export default function CommentsSection({ item }: { item: Item }) {
                     </button>
                   ))}
               </div>
+              {c.removed && (
+                <p className="mb-1.5 text-[.78rem] font-medium text-red-deep">
+                  Removido pela moderação ({c.removed.reasons.map(reasonLabel).join(", ") || "—"}). Só você e a moderação veem.
+                  {c.removed.note ? ` Justificativa: ${c.removed.note}` : ""}
+                </p>
+              )}
               <p className="whitespace-pre-wrap text-[.9rem]">{c.body}</p>
               <CommentVotes itemId={item.id} commentId={c.id} score={c.score} />
             </div>
