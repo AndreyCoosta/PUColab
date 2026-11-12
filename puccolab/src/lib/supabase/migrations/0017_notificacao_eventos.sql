@@ -8,6 +8,8 @@
 -- Os lembretes saem de send_event_reminders(), chamada de hora em hora pelo pg_cron (fim do
 -- arquivo). As datas seguem o fuso de São Paulo. Cada aviso sai uma vez só (event_reminders_sent).
 -- Preferência nova: notification_settings.events (padrão: ligado).
+-- Mantém os tipos blocked e moderation, que já existem no banco (criados fora deste repositório)
+-- com as mesmas regras de campos e de preferência.
 
 -- ========== Evento: pedir notificação ao criar ==========
 alter table public.calendar_events add column notify boolean not null default false;
@@ -21,7 +23,7 @@ create index notifications_event_id_idx on public.notifications (event_id);
 
 alter table public.notifications drop constraint notifications_type_check;
 alter table public.notifications add constraint notifications_type_check
-  check (type in ('platform', 'comment', 'upvote', 'comment_upvote', 'report', 'comment_report', 'event', 'event_reminder'));
+  check (type in ('platform', 'comment', 'upvote', 'comment_upvote', 'report', 'comment_report', 'blocked', 'moderation', 'event', 'event_reminder'));
 
 alter table public.notifications drop constraint notifications_fields;
 alter table public.notifications add constraint notifications_fields check (
@@ -31,6 +33,8 @@ alter table public.notifications add constraint notifications_fields check (
   or (type = 'comment_upvote' and item_id is not null and comment_id is not null)
   or (type = 'report' and item_id is not null)
   or (type = 'comment_report' and item_id is not null and comment_id is not null)
+  or (type = 'blocked' and item_id is not null)
+  or (type = 'moderation' and title is not null)
   or (type = 'event' and event_id is not null)
   or (type = 'event_reminder' and event_id is not null and event_date is not null)
 );
@@ -44,11 +48,13 @@ language sql stable security definer set search_path = '' as $$
   select coalesce((
     select s.enabled and case kind
       when 'platform' then s.platform
+      when 'moderation' then s.platform
       when 'comment' then s.comments
       when 'upvote' then s.upvotes
       when 'comment_upvote' then s.upvotes
       when 'report' then s.reports
       when 'comment_report' then s.reports
+      when 'blocked' then s.reports
       when 'event' then s.events
       when 'event_reminder' then s.events
       else false end

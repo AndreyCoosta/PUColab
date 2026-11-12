@@ -21,7 +21,12 @@ const ICONS = {
 
 function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { text, detail } = notificationText(n);
-  const { Icon, color, label } = ICONS[n.type];
+  // Tipo que este site ainda não conhece (ex.: criado no banco por outra branch): ícone genérico.
+  const { Icon, color, label } = (ICONS as Partial<Record<string, (typeof ICONS)[keyof typeof ICONS]>>)[n.type] ?? {
+    Icon: Bell,
+    color: "bg-chip text-stone",
+    label: "PUColab",
+  };
   const clickable = notificationHref(n) !== null || n.event !== null || !n.read;
   return (
     <li>

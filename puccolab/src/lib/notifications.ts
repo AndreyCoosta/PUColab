@@ -104,6 +104,9 @@ export function notificationText(n: AppNotification): { text: string; detail: st
       const what = e ? `${kindInfo(e.kind).label.toLowerCase()} ${quote(e.title, kindInfo(e.kind).label)}` : "o evento";
       return { text: `${when}: ${what}`, detail: e ? eventDetail(e.subjectName, n.eventDate ?? e.startsAt) : null };
     }
+    default:
+      // Tipo que este site ainda não conhece: mostra o título e o texto que vierem.
+      return { text: n.title ?? "Nova notificação", detail: n.body };
   }
 }
 

@@ -90,3 +90,10 @@ describe("notificações de evento", () => {
     expect(at(7)).toBe("Faltam 7 dias: prova “P2”");
   });
 });
+
+describe("tipo desconhecido", () => {
+  it("mostra o título e o texto que vierem, sem quebrar", () => {
+    const n = { ...base, type: "moderation" as never, title: "Seu post foi revisado", body: "Motivo: spam" };
+    expect(notificationText(n)).toEqual({ text: "Seu post foi revisado", detail: "Motivo: spam" });
+  });
+});
