@@ -127,10 +127,14 @@ export default function SignupForm({ next }: { next: string }) {
         : subjects;
   const shownSubjects = q ? (role === "professor" ? baseSubjects : subjects).filter(matches) : baseSubjects;
 
+  // Nome oficial do curso digitado (sem diferença de maiúsculas), ou null se não está na lista.
+  const courseName = COURSES.find((c) => c.toLowerCase() === course.trim().toLowerCase()) ?? null;
+
   /** Motivo para não sair da etapa, ou null se está completa. */
   function problem(s: Step): string | null {
     if (s === "name" && !name.trim()) return "Informe seu nome.";
-    if (s === "course" && course.trim().length < 2) return "Informe o seu curso.";
+    if (s === "course" && !course.trim()) return "Informe o seu curso.";
+    if (s === "course" && !courseName) return "Escolha um curso da lista.";
     if (s === "course" && role === "aluno" && !period) return "Escolha o período em que você está.";
     if (s === "departments" && chosenDepts.length === 0) return "Escolha pelo menos um departamento.";
     if (s === "access" && !email.trim()) return "Informe o seu e-mail.";
@@ -199,7 +203,7 @@ export default function SignupForm({ next }: { next: string }) {
     // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil e as disciplinas
     // em user_subjects (migrações 0009 e 0012).
     const data: Record<string, unknown> = { display_name: name.trim().slice(0, 40), role };
-    if (role !== "professor") data.course = course.trim().slice(0, 120);
+    if (role !== "professor") data.course = courseName;
     if (role === "aluno") {
       data.period = period;
       data.subject_codes = codes;

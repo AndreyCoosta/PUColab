@@ -1,6 +1,6 @@
 /**
- * Sugestões de cursos de graduação para o cadastro. O campo aceita texto livre: a lista só
- * ajuda a digitar, então um curso que falte aqui não impede ninguém de se cadastrar.
+ * Cursos de graduação aceitos no cadastro. Digitar filtra a lista, mas só vale um curso dela;
+ * curso novo entra aqui.
  */
 export const COURSES = [
   "Administração",
