@@ -2,17 +2,33 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
-import { itemHref, timeAgo } from "@/lib/utils";
-import type { Item } from "@/lib/types";
+import { itemHref, rankComments, timeAgo } from "@/lib/utils";
+import type { Comment, Item } from "@/lib/types";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { CommentVotes } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
   const user = useStore((s) => s.user);
   const addComment = useStore((s) => s.addComment);
+  const deleteComment = useStore((s) => s.deleteComment);
   const showToast = useUI((s) => s.showToast);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  /** Comentário aguardando confirmação para ser apagado. */
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function confirmDelete() {
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    const res = await deleteComment(item.id, toDelete);
+    setDeleting(false);
+    setToDelete(null);
+    showToast(res.ok ? "Comentário apagado." : res.error);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,6 +41,14 @@ export default function CommentsSection({ item }: { item: Item }) {
     setBody("");
     showToast("Comentário publicado!");
   }
+
+  // Mais votados primeiro. A ordem é recalculada quando entra ou sai um comentário (e a cada
+  // visita), mas não a cada voto: assim o comentário não "pula" debaixo do mouse ao votar.
+  const ids = item.comments.map((c) => c.id).join(",");
+  const [order, setOrder] = useState(() => ({ ids, list: rankComments(item.comments).map((c) => c.id) }));
+  if (order.ids !== ids) setOrder({ ids, list: rankComments(item.comments).map((c) => c.id) });
+  const byId = new Map(item.comments.map((c) => [c.id, c]));
+  const comments = order.list.map((id) => byId.get(id)).filter((c): c is Comment => c !== undefined);
 
   const n = item.comments.length;
   return (
@@ -58,18 +82,48 @@ export default function CommentsSection({ item }: { item: Item }) {
       )}
       <div className="overflow-hidden rounded-2xl border border-rule bg-surface divide-y divide-rule">
         {n ? (
-          item.comments.map((c) => (
+          comments.map((c) => (
             <div key={c.id} className="px-3.5 py-3">
-              <div className="mb-[5px] text-[.78rem] text-stone">
-                <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
+              <div className="mb-[5px] flex items-center gap-2 text-[.78rem] text-stone">
+                <span className="min-w-0 flex-1">
+                  <strong className="text-ink">{c.author}</strong> · {timeAgo(c.date)}
+                </span>
+                {user?.id === c.authorId && (
+                  <button
+                    type="button"
+                    onClick={() => setToDelete(c.id)}
+                    aria-label="Apagar comentário"
+                    title="Apagar comentário"
+                    aria-haspopup="dialog"
+                    className="-my-1 rounded-md p-1 text-stone-light hover:bg-red-mist hover:text-red-deep"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
               <p className="whitespace-pre-wrap text-[.9rem]">{c.body}</p>
+              <CommentVotes itemId={item.id} commentId={c.id} score={c.score} />
             </div>
           ))
         ) : (
           <p className="px-3.5 py-3 text-[.85rem] text-stone-light">Nenhum comentário ainda. Seja a primeira pessoa a responder.</p>
         )}
       </div>
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Apagar este comentário?"
+        message={
+          <p>
+            <strong className="text-ink">Depois de apagado, o comentário não poderá ser recuperado.</strong>
+          </p>
+        }
+        confirmLabel="Apagar definitivamente"
+        busyLabel="Apagando…"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
   );
 }

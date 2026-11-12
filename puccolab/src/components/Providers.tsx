@@ -27,10 +27,14 @@ export default function Providers() {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       const userId = session?.user.id ?? null;
       if (userId === lastUserId) return; // ignora renovações de token
+      // Troca de conta (entrar/sair) depois da carga inicial: o que cada um pode ver muda
+      // (material em análise ou bloqueado só aparece para o autor), então recarrega a lista.
+      // Sem isso, quem saía da conta continuava vendo os bloqueados que carregou logado.
+      const switched = lastUserId !== undefined;
       lastUserId = userId;
       // Fora do callback: chamar o Supabase dentro dele trava o cliente de auth.
       setTimeout(async () => {
-        await setUser(userId ? await loadProfile(userId) : null);
+        await Promise.all([setUser(userId ? await loadProfile(userId) : null), switched ? load() : null]);
         firstAuth();
       }, 0);
     });

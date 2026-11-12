@@ -147,7 +147,7 @@ export default function SignupForm({ next }: { next: string }) {
     const p = problem("access");
     if (p) return setError(p);
 
-    // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil (migração 0008).
+    // Os dados do vínculo vão nos metadados; o trigger do banco grava no perfil (migração 0009).
     const data: Record<string, unknown> = { display_name: name.trim().slice(0, 40), role };
     if (role !== "professor") data.course = course.trim().slice(0, 120);
     if (role === "aluno") data.period = period;

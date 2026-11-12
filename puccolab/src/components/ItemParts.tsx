@@ -7,38 +7,88 @@ import { useUI } from "@/store/useUI";
 import { tagColor } from "@/lib/utils";
 import type { ScanStatus } from "@/lib/types";
 
-export function VoteColumn({ id, score, large = false }: { id: string; score: number; large?: boolean }) {
-  const vote = useStore((s) => s.vote);
+type VoteSize = "sm" | "md" | "lg";
+const VOTE_SIZES: Record<VoteSize, { btn: string; icon: number; score: string }> = {
+  sm: { btn: "size-7", icon: 17, score: "text-[.85rem]" }, // comentários
+  md: { btn: "size-8", icon: 20, score: "text-[.95rem]" }, // card do feed
+  lg: { btn: "size-9", icon: 22, score: "text-[.95rem]" }, // página da publicação
+};
+
+/** Seta para cima, placar e seta para baixo; o mesmo visual para publicações e comentários. */
+function VoteButtons({
+  score,
+  my,
+  onVote,
+  size,
+  className,
+}: {
+  score: number;
+  my: number;
+  onVote: (dir: 1 | -1) => Promise<{ ok: true } | { ok: false; error: string }>;
+  size: VoteSize;
+  className: string;
+}) {
   const showToast = useUI((s) => s.showToast);
-  const my = useStore((s) => s.myVotes[id] ?? 0);
-  const btn = `flex items-center justify-center rounded-lg ${large ? "size-9" : "size-8"}`;
+  const s = VOTE_SIZES[size];
+  const btn = `flex items-center justify-center rounded-lg ${s.btn}`;
   const idle = "text-stone-light hover:bg-chip hover:text-ink";
 
-  async function onVote(dir: 1 | -1) {
-    const res = await vote(id, dir);
+  async function vote(dir: 1 | -1) {
+    const res = await onVote(dir);
     if (!res.ok) showToast(res.error);
   }
 
   return (
-    <div className={`flex shrink-0 flex-col items-center gap-0.5 ${large ? "w-10 pt-1" : "w-9"}`}>
+    <div className={className}>
       <button
         type="button"
-        onClick={() => onVote(1)}
+        onClick={() => vote(1)}
         aria-label="Votar a favor"
+        aria-pressed={my === 1}
         className={`${btn} ${my === 1 ? "bg-green-mist text-green-deep" : idle}`}
       >
-        <ChevronUp size={large ? 22 : 20} strokeWidth={2.4} />
+        <ChevronUp size={s.icon} strokeWidth={2.4} />
       </button>
-      <span className="font-mono text-[.95rem] font-semibold">{score}</span>
+      <span className={`min-w-[1.5ch] text-center font-mono font-semibold ${s.score}`}>{score}</span>
       <button
         type="button"
-        onClick={() => onVote(-1)}
+        onClick={() => vote(-1)}
         aria-label="Votar contra"
+        aria-pressed={my === -1}
         className={`${btn} ${my === -1 ? "bg-red-mist text-red-deep" : idle}`}
       >
-        <ChevronDown size={large ? 22 : 20} strokeWidth={2.4} />
+        <ChevronDown size={s.icon} strokeWidth={2.4} />
       </button>
     </div>
+  );
+}
+
+export function VoteColumn({ id, score, large = false }: { id: string; score: number; large?: boolean }) {
+  const vote = useStore((s) => s.vote);
+  const my = useStore((s) => s.myVotes[id] ?? 0);
+  return (
+    <VoteButtons
+      score={score}
+      my={my}
+      onVote={(dir) => vote(id, dir)}
+      size={large ? "lg" : "md"}
+      className={`flex shrink-0 flex-col items-center gap-0.5 ${large ? "w-10 pt-1" : "w-9"}`}
+    />
+  );
+}
+
+/** Votos de um comentário, na horizontal (abaixo do texto). */
+export function CommentVotes({ itemId, commentId, score }: { itemId: string; commentId: string; score: number }) {
+  const voteComment = useStore((s) => s.voteComment);
+  const my = useStore((s) => s.myCommentVotes[commentId] ?? 0);
+  return (
+    <VoteButtons
+      score={score}
+      my={my}
+      onVote={(dir) => voteComment(itemId, commentId, dir)}
+      size="sm"
+      className="-ml-1.5 mt-1.5 flex items-center gap-1"
+    />
   );
 }
 

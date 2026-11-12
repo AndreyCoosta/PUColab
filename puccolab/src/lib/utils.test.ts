@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exactSubject, filterAndSort, groupByDept, matchSubjects, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
-import type { Item } from "@/lib/types";
+import { exactSubject, filterAndSort, groupByDept, matchSubjects, rankComments, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
+import type { Comment, Item } from "@/lib/types";
 
 const NOW = new Date("2026-10-29T12:00:00Z");
 
@@ -160,5 +160,20 @@ describe("filterAndSort", () => {
     expect(filterAndSort(list, base).map((i) => i.id)).toEqual(["p1", "m1", "p2"]);
     expect(filterAndSort(list, { ...base, sort: "new" }).map((i) => i.id).at(-1)).toBe("p2");
     expect(list.map((i) => i.id)).toEqual(["m1", "p1", "p2"]);
+  });
+});
+
+describe("rankComments", () => {
+  const c = (id: string, score: number, date: string): Comment => ({ id, authorId: "u", author: "Ana", body: "", date, score });
+
+  it("põe os mais votados primeiro e, no empate, o mais antigo", () => {
+    const list = [
+      c("novo0", 0, "2026-10-29T12:00:00Z"),
+      c("menos1", -1, "2026-10-28T12:00:00Z"),
+      c("top3", 3, "2026-10-29T13:00:00Z"),
+      c("velho0", 0, "2026-10-27T12:00:00Z"),
+    ];
+    expect(rankComments(list).map((x) => x.id)).toEqual(["top3", "velho0", "novo0", "menos1"]);
+    expect(list[0].id).toBe("novo0"); // não altera a lista original
   });
 });

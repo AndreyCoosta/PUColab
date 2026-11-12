@@ -1,4 +1,4 @@
--- 0008: vínculo do usuário com a PUC, preenchido na página de cadastro. Rode depois da 0007.
+-- 0009: vínculo do usuário com a PUC, preenchido na página de cadastro. Rode depois da 0008.
 --
 -- Aluno: curso e período. Ex-aluno: curso. Professor: departamentos e disciplinas.
 -- O cadastro manda esses dados nos metadados do Supabase Auth, e o trigger handle_new_user

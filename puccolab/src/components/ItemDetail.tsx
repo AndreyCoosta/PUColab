@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass } from "lucide-react";
+import { ArrowLeft, Bookmark, Download, FileText, Share2, ShieldAlert, Hourglass, Trash2 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import ItemCard from "@/components/ItemCard";
 import { EmptyState, SubjectTag, TypeTag, VoteColumn } from "@/components/ItemParts";
 
@@ -79,10 +80,16 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const toggleSave = useStore((s) => s.toggleSave);
   const addDownload = useStore((s) => s.addDownload);
   const saved = useStore((s) => s.savedIds.includes(id));
+  const userId = useStore((s) => s.user?.id);
+  const deleteItem = useStore((s) => s.deleteItem);
   const { showToast } = useUI();
   const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const item = items.find((i) => i.id === id && i.kind === kind);
+  // Recém-apagado: não pisca "não encontrado" enquanto a navegação acontece.
+  if (!item && deleting) return null;
   if (!item) return <EmptyState title={kind === "material" ? "Material não encontrado." : "Fórum não encontrado."} />;
 
   const related = items.filter((i) => i.subjectCode === item.subjectCode && i.id !== id).slice(0, 3);
@@ -102,6 +109,20 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
     // O servidor confere a aprovação, conta o download e redireciona para um link temporário.
     window.open(`/api/download/${m.id}`, "_blank", "noopener");
     addDownload(m.id);
+  }
+
+  async function confirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    const res = await deleteItem(id);
+    if (!res.ok) {
+      setDeleting(false);
+      setConfirmOpen(false);
+      showToast(res.error);
+      return;
+    }
+    showToast(item!.kind === "material" ? "Material apagado." : "Fórum apagado.");
+    router.replace(`/materias/${item!.subjectCode}`);
   }
 
   async function onSave() {
@@ -165,7 +186,40 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         <button type="button" onClick={share} className="btn btn-ghost">
           <Share2 size={13} /> Compartilhar
         </button>
+        {userId === item.authorId && (
+          <button
+            type="button"
+            onClick={() => setConfirmOpen(true)}
+            disabled={deleting}
+            aria-haspopup="dialog"
+            className="btn btn-ghost text-red-deep hover:bg-red-mist disabled:opacity-60 sm:ml-auto"
+          >
+            <Trash2 size={14} /> Apagar
+          </button>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={item.kind === "material" ? "Apagar este material?" : "Apagar este fórum?"}
+        message={
+          <>
+            <p>
+              <strong className="text-ink">Depois de apagado, o post não poderá ser recuperado.</strong>
+            </p>
+            <p>
+              {item.kind === "material"
+                ? "O arquivo anexado, os comentários e os votos também serão apagados."
+                : "Os comentários e os votos também serão apagados."}
+            </p>
+          </>
+        }
+        confirmLabel="Apagar definitivamente"
+        busyLabel="Apagando…"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
 
       <CommentsSection key={item.id} item={item} />
 
