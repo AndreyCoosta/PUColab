@@ -4,7 +4,7 @@ export type Comment = {
   author: string;
   /** Autor com vínculo de professor (profiles.role). */
   authorIsProfessor: boolean;
-  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  /** Pontos de honra do autor (0020); null para professor (0025) ou sem perfil (autor apagado): sem selo. */
   authorPoints: number | null;
   body: string;
   date: string;
@@ -20,7 +20,7 @@ type Base = {
   author: string;
   /** Autor com vínculo de professor: tag no nome e selo de verificado no post. */
   authorIsProfessor: boolean;
-  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  /** Pontos de honra do autor (0020); null para professor (0025) ou sem perfil (autor apagado): sem selo. */
   authorPoints: number | null;
   date: string;
   score: number;
