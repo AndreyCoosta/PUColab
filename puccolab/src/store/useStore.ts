@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fileRejection, fileType, MATERIALS_BUCKET } from "@/lib/files";
 import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
 import type { ReportReason, ReportTarget } from "@/lib/reports";
+import type { CompletedSubject } from "@/lib/completed";
 
 type CommentRow = {
   id: string;
@@ -97,6 +98,30 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const NEED_LOGIN = "Entre na sua conta para continuar.";
 
+/** O PostgREST do Supabase devolve no máximo 1000 linhas por consulta. */
+const PAGE = 1000;
+
+/** Teto de segurança: 20 páginas (20 mil disciplinas), bem acima do catálogo da PUC. */
+const MAX_PAGES = 20;
+
+/** Todas as disciplinas, em páginas: com o catálogo inteiro da PUC são milhares. */
+async function fetchAllSubjects() {
+  const supabase = createClient();
+  const all: Subject[] = [];
+  for (let from = 0; from < PAGE * MAX_PAGES; from += PAGE) {
+    const { data, error } = await supabase
+      .from("subjects")
+      .select("code, name, dept")
+      .order("code")
+      .range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    all.push(...(data as Subject[]));
+    if (data.length < PAGE) break;
+  }
+  return { data: all, error: null };
+}
+
+
 /** DELETE numa rota do servidor; a rota devolve { error } com a mensagem pronta. */
 async function apiDelete(url: string, fallback: string): Promise<Result> {
   try {
@@ -119,6 +144,8 @@ type State = {
   user: Profile | null;
   /** Códigos das disciplinas do usuário ("Minhas disciplinas", tabela user_subjects). */
   mySubjects: string[];
+  /** "Matérias já cursadas" (tabela completed_subjects, 0018). */
+  completed: CompletedSubject[];
   /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
   reported: { items: string[]; comments: string[] };
   loadError: string | null;
@@ -135,6 +162,9 @@ type State = {
   deleteComment: (itemId: string, commentId: string) => Promise<Result>;
   report: (target: ReportTarget, reason: ReportReason, details: string) => Promise<Result>;
   ensureSubject: (code: string, name: string) => Promise<Result>;
+  markCompleted: (code: string, period: number | null) => Promise<Result>;
+  unmarkCompleted: (code: string) => Promise<Result>;
+  setCompletedPeriod: (code: string, period: number | null) => Promise<Result>;
 };
 
 /** Dados do Supabase. Votos e salvos são carregados só para o usuário logado. */
@@ -146,13 +176,14 @@ export const useStore = create<State>()((set, get) => ({
   myCommentVotes: {},
   user: null,
   mySubjects: [],
+  completed: [],
   reported: { items: [], comments: [] },
   loadError: null,
 
   load: async () => {
     const supabase = createClient();
     const [subjects, items] = await Promise.all([
-      supabase.from("subjects").select("code, name, dept").order("code"),
+      fetchAllSubjects(),
       supabase.from("items").select(ITEM_COLS).order("created_at", { ascending: false }),
     ]);
     if (subjects.error || items.error) {
@@ -161,22 +192,23 @@ export const useStore = create<State>()((set, get) => ({
     }
     set({
       loadError: null,
-      subjects: subjects.data as Subject[],
+      subjects: subjects.data,
       items: (items.data as unknown as ItemRow[]).map(toItem),
     });
   },
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], reported: { items: [], comments: [] } });
+      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine, reports] = await Promise.all([
+    const [votes, commentVotes, saved, mine, done, reports] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
       supabase.from("user_subjects").select("subject_code").order("created_at"),
+      supabase.from("completed_subjects").select("subject_code, period").order("created_at"),
       // Só as do próprio usuário (um admin enxerga todas pelo RLS).
       supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
     ]);
@@ -191,6 +223,7 @@ export const useStore = create<State>()((set, get) => ({
       myCommentVotes: Object.fromEntries((commentVotes.data ?? []).map((v) => [v.comment_id, v.value])),
       savedIds: (saved.data ?? []).map((s) => s.item_id),
       mySubjects: (mine.data ?? []).map((s) => s.subject_code),
+      completed: (done.data ?? []).map((s) => ({ code: s.subject_code, period: s.period })),
     });
   },
 
@@ -412,6 +445,48 @@ export const useStore = create<State>()((set, get) => ({
         ? s.subjects
         : [...s.subjects, { code, name, dept: "Outras" }].sort((a, b) => a.code.localeCompare(b.code)),
     }));
+    return { ok: true };
+  },
+
+  markCompleted: async (code, period) => {
+    const { user, completed, mySubjects } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (completed.some((c) => c.code === code)) return get().setCompletedPeriod(code, period);
+    const before = { completed, mySubjects };
+    // No banco, um trigger tira a disciplina de "Minhas disciplinas" (0018); aqui, o mesmo na hora.
+    set({ completed: [...completed, { code, period }], mySubjects: mySubjects.filter((c) => c !== code) });
+    const { error } = await createClient().from("completed_subjects").insert({ user_id: user.id, subject_code: code, period });
+    if (error && error.code !== "23505") {
+      set(before);
+      return {
+        ok: false,
+        error: /limite/i.test(error.message) ? "Você já tem o máximo de 100 matérias cursadas." : "Não foi possível marcar a matéria como cursada.",
+      };
+    }
+    return { ok: true };
+  },
+
+  unmarkCompleted: async (code) => {
+    const { user, completed } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    set({ completed: completed.filter((c) => c.code !== code) });
+    const { error } = await createClient().from("completed_subjects").delete().eq("subject_code", code);
+    if (error) {
+      set({ completed });
+      return { ok: false, error: "Não foi possível tirar a matéria das cursadas." };
+    }
+    return { ok: true };
+  },
+
+  setCompletedPeriod: async (code, period) => {
+    const { user, completed } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    set({ completed: completed.map((c) => (c.code === code ? { ...c, period } : c)) });
+    const { error } = await createClient().from("completed_subjects").update({ period }).eq("subject_code", code);
+    if (error) {
+      set({ completed });
+      return { ok: false, error: "Não foi possível mudar o período." };
+    }
     return { ok: true };
   },
 }));

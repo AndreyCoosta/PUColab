@@ -22,7 +22,8 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Denúncias** — qualquer post, material ou comentário de outra pessoa pode ser denunciado, com o motivo (spam, assédio, discurso de ódio, violência, conteúdo sexual, suicídio/automutilação, informação falsa, plágio, fraude acadêmica, dados pessoais ou outro) e detalhes opcionais. Uma denúncia por pessoa por conteúdo; a denúncia guarda uma cópia do conteúdo para a moderação, e o total de denúncias de cada conteúdo só é visível para admins (que recebem uma notificação).
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
-- **Navegação por departamento e disciplina**, com listagem lateral.
+- **Navegação por departamento e disciplina**, com listagem lateral (departamentos começam fechados) e página "Todas as matérias" com filtro por código, nome e departamento — pensada para o catálogo inteiro da PUC.
+- **Matérias já cursadas** (`/cursadas`) — as disciplinas que a pessoa já fez, agrupadas por período, com link para o conteúdo de cada uma. No cadastro, o aluno já recebe como cursadas as do currículo dos períodos anteriores ao dele; marcar uma matéria como cursada a tira de "Minhas disciplinas".
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
 - **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
 - **Feedback visual** com toasts e modais para as ações principais.
@@ -62,7 +63,6 @@ Além do que já está no protótipo, o design do produto prevê um conjunto mai
 - Quem tem a medalha **pula a etapa de revisão/moderação** ao publicar.
 - A medalha aparece ao lado de postagens e comentários do usuário, para destaque.
 **Organização por trajetória acadêmica**
-- Seção de **"Matérias já cursadas"**, organizada por período, para o usuário revisitar conteúdo de disciplinas antigas.
 - **Busca de disciplinas** que o usuário ainda não cursa/não tem, permitindo conhecer ou ajudar em outras matérias.
 > As seções acima refletem o conceito de produto do FigJam e ainda **não estão implementadas** no protótipo HTML deste repositório — servem como roteiro para próximas iterações.
 
@@ -113,7 +113,15 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql` e `0017_notificacao_eventos.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql` e `0018_disciplinas_cursadas.sql`.
+
+**Catálogo completo de disciplinas**: exporte a lista de disciplinas da PUC (CSV, TSV ou JSON com código e nome; departamento opcional) e gere a migração com
+
+```bash
+npm run importar-disciplinas -- disciplinas.csv
+```
+
+O script cria `0019_todas_disciplinas.sql` (rode no SQL Editor depois da 0018). O departamento sai da coluna do arquivo ou, sem ela, do prefixo do código (`src/lib/departamentos.json`). Pode rodar de novo quando o catálogo mudar: atualiza nomes e não apaga nada.
 
 Depois abra <http://localhost:3000>.
 

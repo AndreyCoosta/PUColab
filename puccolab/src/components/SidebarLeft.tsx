@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, BookOpen, ChevronDown, Home } from "lucide-react";
+import { Bookmark, BookOpen, ChevronDown, GraduationCap, Home } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import type { Subject } from "@/lib/types";
 import { useUI } from "@/store/useUI";
@@ -14,33 +14,35 @@ const sideLink =
 const sideActive =
   "bg-blue-mist text-blue-deep hover:bg-blue-mist [&_svg]:text-blue-deep";
 
-const COLLAPSED_KEY = "puccolab-depts-fechados";
+const OPEN_KEY = "puccolab-depts-abertos";
 
-/** Departamentos que a pessoa encolheu, lembrados neste navegador. */
-function useCollapsedDepts() {
-  const [collapsed, setCollapsed] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
+/**
+ * Seções abertas, lembradas neste navegador. Começa só com "Minhas disciplinas" aberta: com o
+ * catálogo inteiro da PUC, abrir todos os departamentos seria uma lista de milhares de matérias.
+ */
+function useOpenSections() {
+  const [opened, setOpened] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [MINE];
     try {
-      return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      const saved = localStorage.getItem(OPEN_KEY);
+      return saved ? JSON.parse(saved) : [MINE];
     } catch {
-      return [];
+      return [MINE];
     }
   });
-  function toggle(dept: string) {
-    const next = collapsed.includes(dept)
-      ? collapsed.filter((d) => d !== dept)
-      : [...collapsed, dept];
-    setCollapsed(next);
+  function toggle(section: string) {
+    const next = opened.includes(section) ? opened.filter((d) => d !== section) : [...opened, section];
+    setOpened(next);
     try {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
     } catch {
       // armazenamento bloqueado: vale só para esta visita
     }
   }
-  return { collapsed, toggle };
+  return { isOpen: (section: string) => opened.includes(section), toggle };
 }
 
-/** Chave da seção "Minhas disciplinas" na lista de seções encolhidas. */
+/** Chave da seção "Minhas disciplinas" na lista de seções abertas. */
 const MINE = "__minhas__";
 
 function SubjectLink({ s, active, onClick }: { s: Subject; active: boolean; onClick: () => void }) {
@@ -71,10 +73,11 @@ export default function SidebarLeft() {
   const subjects = useAllSubjects();
   const { feedFilter, setFilter, menuOpen, setMenuOpen, resetNav, closeMenu } = useUI();
   const mySubjects = useStore((s) => s.mySubjects);
+  const user = useStore((s) => s.user);
   // "Minhas disciplinas" (do cadastro ou da página da matéria) vêm primeiro; todas, por departamento, depois.
   const mine = mySubjects.map((c) => subjects.find((s) => s.code === c)).filter((s): s is Subject => !!s);
   const { depts, order } = groupByDept(subjects);
-  const { collapsed, toggle } = useCollapsedDepts();
+  const { isOpen, toggle } = useOpenSections();
 
   // Minimizado = só ícones, e só no desktop; no celular o menu é sempre a gaveta completa.
   // Quem esconde e centraliza é o CSS (globals.css, html[data-sidebar="collapsed"]), para
@@ -131,6 +134,17 @@ export default function SidebarLeft() {
             <Bookmark size={15} /> <span className={hideRail}>Salvos</span>
             <span className="rail-tip" aria-hidden>Salvos</span>
           </button>
+          {user && (
+            <Link
+              href="/cursadas"
+              onClick={closeMenu}
+              aria-label="Já cursadas"
+              className={`${sideLink} ${railLink} ${pathname === "/cursadas" ? sideActive : "[&_svg]:text-stone"}`}
+            >
+              <GraduationCap size={15} /> <span className={hideRail}>Já cursadas</span>
+              <span className="rail-tip" aria-hidden>Já cursadas</span>
+            </Link>
+          )}
         </nav>
 
         <div className={`divide-y divide-rule border-t border-rule ${hideRail}`}>
@@ -139,40 +153,43 @@ export default function SidebarLeft() {
               <button
                 type="button"
                 onClick={() => toggle(MINE)}
-                aria-expanded={!collapsed.includes(MINE)}
+                aria-expanded={isOpen(MINE)}
                 aria-controls="depto-minhas"
                 className="flex w-full items-center justify-between rounded-[10px] px-2.5 pb-1 pt-2 text-left text-[.8rem] font-semibold text-blue-deep"
               >
                 <span>Minhas disciplinas</span>
-                <ChevronDown size={15} className={`transition-transform ${collapsed.includes(MINE) ? "-rotate-90" : ""}`} />
+                <ChevronDown size={15} className={`transition-transform ${isOpen(MINE) ? "" : "-rotate-90"}`} />
               </button>
-              <div id="depto-minhas" hidden={collapsed.includes(MINE)}>
-                {mine.map((s) => (
-                  <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={closeMenu} />
-                ))}
+              <div id="depto-minhas" hidden={!isOpen(MINE)}>
+                {isOpen(MINE) &&
+                  mine.map((s) => <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={closeMenu} />)}
               </div>
             </div>
           )}
           {order.map((d) => {
-            const isOpen = !collapsed.includes(d);
+            // A matéria aberta agora fica visível mesmo com o departamento fechado.
+            const open = isOpen(d);
             const listId = `depto-${d.replace(/\W+/g, "-")}`;
             return (
               <div key={d} className="py-1.5">
                 <button
                   type="button"
                   onClick={() => toggle(d)}
-                  aria-expanded={isOpen}
+                  aria-expanded={open}
                   aria-controls={listId}
                   className="flex w-full items-center justify-between rounded-[10px] px-2.5 pb-1 pt-2 text-left text-[.8rem] font-semibold text-stone hover:text-ink"
                 >
-                  <span>{d}</span>
+                  <span>
+                    {d} <span className="font-normal text-stone-light">· {depts[d].length}</span>
+                  </span>
                   <ChevronDown
                     size={15}
-                    className={`transition-transform ${isOpen ? "" : "-rotate-90"}`}
+                    className={`transition-transform ${open ? "" : "-rotate-90"}`}
                   />
                 </button>
-                <div id={listId} hidden={!isOpen}>
-                  {depts[d].map((s) => (
+                <div id={listId}>
+                  {/* Fechado não renderiza a lista (são até centenas por departamento), só a matéria aberta. */}
+                  {(open ? depts[d] : depts[d].filter((s) => s.code === activeCode)).map((s) => (
                     <SubjectLink key={s.code} s={s} active={activeCode === s.code} onClick={closeMenu} />
                   ))}
                 </div>

@@ -13,7 +13,7 @@ export function slug(s: string) {
 }
 
 /** Texto para comparação: sem acentos, minúsculo e sem espaços nas pontas. */
-function fold(s: string) {
+export function fold(s: string) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
