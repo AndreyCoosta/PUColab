@@ -113,12 +113,13 @@ function parseText(text) {
   const iDept = col("departamento", "dept", "depto");
   const iCourse = col("curso", "course");
   const iPeriod = col("periodo", "period");
+  const iKind = col("tipo", "kind");
   const hasHeader = iCode >= 0 && iName >= 0;
   const at = (f, i) => (i >= 0 ? f[i] : "");
 
   return (hasHeader ? lines.slice(1) : lines).map((line) => {
     const f = splitLine(line, sep);
-    if (hasHeader) return { code: f[iCode], name: f[iName], dept: at(f, iDept), course: at(f, iCourse), period: at(f, iPeriod) };
+    if (hasHeader) return { code: f[iCode], name: f[iName], dept: at(f, iDept), course: at(f, iCourse), period: at(f, iPeriod), kind: at(f, iKind) };
     const i = f.findIndex((x) => CODE_RE.test(x.replace(/\s+/g, "").toUpperCase()));
     return i < 0 ? { code: "", name: line } : { code: f[i], name: f[i + 1] ?? "" };
   });
@@ -148,6 +149,8 @@ export function buildMigration(records, source) {
   let skipped = 0;
 
   for (const r of records) {
+    // Blocos de optativas (tipo "grupo") não são disciplinas: vão para o fluxograma (gerar-fluxogramas.mjs).
+    if (clean(r.kind) === "grupo") continue;
     const code = clean(r.code).replace(/\s+/g, "").toUpperCase();
     // "Humano- Computador" (quebra de linha no meio da palavra composta) vira "Humano-Computador".
     const name = clean(r.name).replace(/(\p{L})- (\p{L})/gu, "$1-$2").slice(0, 120);

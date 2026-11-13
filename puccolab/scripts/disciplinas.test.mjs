@@ -73,10 +73,80 @@ describe("parsePage", () => {
     </table><table><tr><td>sem disciplinas</td></tr></table>`;
     expect(parsePage(html)).toEqual([
       [
-        { code: "INF1025", name: "Introdução à Programação", period: 1 },
-        { code: "ELO0900", name: "Eletivas de Orientação", period: 1 },
-        { code: "MAT4161", name: "Cálculo a Uma Variável", period: 2 },
+        { code: "INF1025", name: "Introdução à Programação", period: 1, credits: 4 },
+        { code: "ELO0900", name: "Eletivas de Orientação", period: 1, credits: 4 },
+        { code: "MAT4161", name: "Cálculo a Uma Variável", period: 2, credits: 4 },
       ],
     ]);
+  });
+});
+
+import { buildCourse, parseEmenta, pickAlternative } from "./gerar-fluxogramas.mjs";
+
+const ementa = (pre, co = "Nenhum co-requisito encontrado") =>
+  `<h2>INF1721 | ANALISE DE ALGORITMOS</h2><p>4 créditos</p><h3>Pré-requisitos</h3>${pre}<h3>Co-requisitos</h3>${co}<p>Última atualização da ementa: 01/01/2024</p>`;
+
+describe("parseEmenta", () => {
+  it("lê créditos, alternativas com 'e'/'ou', créditos exigidos e ignora nivelamento", () => {
+    const e = parseEmenta(
+      ementa(
+        "<a>INF1010</a> e <a>INF1631</a> ou <a>INF1037</a> e PORTUGUÊS (nivel 3) ou 118 créditos ou MATEMÁTICA (nivel 2)",
+        "<a>INF1403</a>",
+      ),
+    );
+    expect(e.credits).toBe(4);
+    expect(e.pre).toEqual([
+      { codes: ["INF1010", "INF1631"], credits: null },
+      { codes: ["INF1037"], credits: null },
+      { codes: [], credits: 118 },
+    ]);
+    expect(e.co).toEqual([{ codes: ["INF1403"], credits: null }]);
+  });
+  it("sem requisitos", () => {
+    expect(parseEmenta(ementa("Nenhum pré-requisito encontrado")).pre).toEqual([]);
+  });
+});
+
+describe("pickAlternative", () => {
+  const period = { INF1037: 2, INF1010: 3, INF1631: 5 };
+  const inCur = (c) => c in period;
+  const at = (c) => period[c];
+  it("só vale alternativa com disciplinas do currículo; empate vai para a de períodos mais cedo", () => {
+    const alts = [
+      { codes: ["INF1006", "INF1631"], credits: null }, // INF1006 não é do currículo
+      { codes: ["INF1010", "INF1631"], credits: null },
+      { codes: ["INF1037", "INF1631"], credits: null },
+    ];
+    expect(pickAlternative(alts, inCur, "INF1721", at)?.codes).toEqual(["INF1037", "INF1631"]);
+  });
+  it("prefere disciplina a só créditos, mas usa créditos quando é o que sobra", () => {
+    expect(pickAlternative([{ codes: [], credits: 100 }, { codes: ["INF1010"], credits: null }], inCur, "X", at)?.codes).toEqual(["INF1010"]);
+    expect(pickAlternative([{ codes: ["INF9999"], credits: null }, { codes: [], credits: 118 }], inCur, "X", at)?.credits).toBe(118);
+  });
+});
+
+describe("buildCourse", () => {
+  const rows = [
+    { code: "INF1037", name: "Programação em C", period: 2, credits: 4, kind: "disciplina" },
+    { code: "INF1010", name: "Estruturas de Dados", period: 3, credits: 4, kind: "disciplina" },
+    { code: "INF1920", name: "Estágio", period: 6, credits: 1, kind: "disciplina" },
+    { code: "ELO0900", name: "ELETIVAS DE ORIENTAÇÃO", period: 7, credits: 4, kind: "grupo" },
+    { code: "ELO0900", name: "Eletivas de Orientação", period: 7, credits: 4, kind: "grupo" },
+  ];
+  const ementas = new Map([
+    ["INF1010", { credits: 4, pre: [{ codes: ["INF1037"], credits: null }], co: [] }],
+    // Exige uma disciplina de período posterior: contradiz a periodização e é descartado.
+    ["INF1037", { credits: 4, pre: [{ codes: ["INF1010"], credits: null }], co: [] }],
+    ["INF1920", { credits: 1, pre: [{ codes: [], credits: 118 }], co: [] }],
+  ]);
+  const { subjects, groups, edges, dropped } = buildCourse(rows, ementas);
+  it("monta setas, créditos exigidos e blocos (somando o mesmo bloco no período)", () => {
+    expect(edges).toEqual([{ subject: "INF1010", requires: "INF1037", kind: "pre" }]);
+    expect(subjects.get("INF1920")?.minCredits).toBe(118);
+    expect(groups).toEqual([{ code: "ELO0900", name: "Eletivas de Orientação", period: 7, credits: 8 }]);
+  });
+  it("descarta requisito que contradiz a periodização", () => {
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toContain("INF1037");
   });
 });

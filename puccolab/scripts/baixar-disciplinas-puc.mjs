@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Baixa as periodizações dos cursos de graduação da PUC-Rio (puc-rio.br/ensinopesq/ccg/cursos.html)
- * e grava um CSV com as disciplinas: codigo;nome;curso;periodo. Uso:
+ * e grava um CSV com as disciplinas: codigo;nome;curso;periodo;creditos;tipo. Uso:
  *
  *   node scripts/baixar-disciplinas-puc.mjs [saida.csv]
  *
@@ -10,7 +10,8 @@
  * - Lê todas as tabelas de cada página (currículo atual, currículos antigos e listas de
  *   optativas), então o CSV tem todas as disciplinas citadas, não só as obrigatórias.
  * - Grupos de optativas/eletivas (código com 0 depois das letras, ex.: INF0400, ELL0900) não são
- *   disciplinas e ficam de fora, como na 0005.
+ *   disciplinas: entram só as linhas do currículo atual, com tipo "grupo" (são os blocos de
+ *   optativas do fluxograma). As disciplinas têm tipo "disciplina".
  * - "curso" e "periodo" vêm só da tabela do currículo atual de cada curso (CURSOS abaixo); as
  *   outras linhas saem com curso vazio e servem só para o catálogo.
  * - Uma página por segundo, para não pesar no site.
@@ -103,7 +104,8 @@ export function parsePage(html) {
         continue;
       }
       const code = (cells[0] ?? "").replace(/\s+/g, "").toUpperCase();
-      if (/^[A-Z]{3}[0-9]{4}$/.test(code) && cells[1]) rows.push({ code, name: cells[1], period });
+      const credits = Number((cells[2] ?? "").match(/^\d+/)?.[0]) || null;
+      if (/^[A-Z]{3}[0-9]{4}$/.test(code) && cells[1]) rows.push({ code, name: cells[1], period, credits });
     }
     if (rows.length) tables.push(rows);
   }
@@ -114,7 +116,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const csv = (v) => (/[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 async function main() {
-  const out = [["codigo", "nome", "curso", "periodo"]];
+  const out = [["codigo", "nome", "curso", "periodo", "creditos", "tipo"]];
   for (const [page, course, current] of PAGES) {
     const res = await fetch(BASE + page);
     if (!res.ok) {
@@ -127,14 +129,19 @@ async function main() {
       const isCurriculum = course && i === current;
       const seen = new Set();
       for (const r of rows) {
-        if (!CODE_RE.test(r.code)) continue;
+        const inPeriod = isCurriculum && r.period && r.period <= 12;
+        if (!CODE_RE.test(r.code)) {
+          // Bloco de optativas: só do currículo atual; pode repetir em vários períodos.
+          if (inPeriod) out.push([r.code, r.name, course, r.period, r.credits ?? "", "grupo"]);
+          continue;
+        }
         disciplines++;
         // No currículo, cada disciplina entra uma vez, no primeiro período em que aparece.
-        if (isCurriculum && !seen.has(r.code) && r.period && r.period <= 12) {
+        if (inPeriod && !seen.has(r.code)) {
           seen.add(r.code);
-          out.push([r.code, r.name, course, r.period]);
+          out.push([r.code, r.name, course, r.period, r.credits ?? "", "disciplina"]);
         } else {
-          out.push([r.code, r.name, "", ""]);
+          out.push([r.code, r.name, "", "", r.credits ?? "", "disciplina"]);
         }
       }
     });

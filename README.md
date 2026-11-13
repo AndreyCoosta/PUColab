@@ -26,7 +26,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Navegação por departamento e disciplina**, com listagem lateral (departamentos começam fechados) e página "Todas as matérias" com filtro por código, nome e departamento — pensada para o catálogo inteiro da PUC.
 - **Matérias já cursadas** (`/cursadas`) — as disciplinas que a pessoa já fez, agrupadas por período, com link para o conteúdo de cada uma. No cadastro, o aluno já recebe como cursadas as do currículo dos períodos anteriores ao dele; marcar uma matéria como cursada a tira de "Minhas disciplinas".
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
-- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; no celular, segura o dedo na disciplina para arrastar. Também dá para adicionar disciplinas de fora do currículo do curso; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Por enquanto há o currículo de Ciência da Computação (2023).
+- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; no celular, segura o dedo na disciplina para arrastar. Também dá para adicionar disciplinas de fora do currículo do curso; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Tem o fluxograma dos 39 cursos da 0019: Ciência da Computação conferido à mão (0021) e os outros gerados das periodizações e ementas do site da PUC (0023), com créditos, blocos de optativas e pré/co-requisitos.
 - **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
 - **Feedback visual** com toasts e modais para as ações principais.
 - **Layout responsivo** (menu lateral vira drawer no mobile; no computador ele pode ser minimizado ou ter a largura ajustada, e a escolha fica salva no navegador).
@@ -113,7 +113,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_disciplinas_cursadas.sql`, `0019_todas_disciplinas.sql`, `0020_pontos_de_honra.sql`, `0021_fluxograma.sql` e `0022_fluxograma_extras.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_disciplinas_cursadas.sql`, `0019_todas_disciplinas.sql`, `0020_pontos_de_honra.sql`, `0021_fluxograma.sql`, `0022_fluxograma_extras.sql` e `0023_fluxograma_todos_os_cursos.sql`.
 
 **Catálogo de disciplinas**: a `0019` traz as ~1.950 disciplinas citadas nas periodizações dos cursos de graduação ([site da PUC-Rio](https://www.puc-rio.br/ensinopesq/ccg/cursos.html)) e o currículo atual de 39 cursos, com o período de cada disciplina (usado no cadastro para sugerir "Minhas disciplinas" e as "Já cursadas"). Para atualizar quando a PUC mudar os currículos (dentro de `puccolab/`):
 
@@ -122,7 +122,16 @@ npm run baixar-disciplinas
 npm run importar-disciplinas -- disciplinas-puc.csv
 ```
 
-O primeiro baixa as páginas dos cursos (uma por segundo) e grava `disciplinas-puc.csv`; o segundo gera de novo a `0019`. A página de cada curso e qual tabela é o currículo atual ficam em `scripts/baixar-disciplinas-puc.mjs`; o departamento sai do prefixo do código (`src/lib/departamentos.json`). A migração pode rodar de novo: não apaga disciplinas nem muda as que já foram organizadas. O importador também aceita um CSV/JSON qualquer com código e nome. Medicina e Nutrição não publicam os códigos das disciplinas no site e ficam de fora.
+O primeiro baixa as páginas dos cursos (uma por segundo) e grava `disciplinas-puc.csv`; o segundo gera de novo a `0019`.
+
+**Fluxograma de todos os cursos** (créditos, blocos de optativas e as setas de pré-requisitos): com o `disciplinas-puc.csv` em mãos,
+
+```bash
+npm run baixar-ementas -- disciplinas-puc.csv
+npm run gerar-fluxogramas -- disciplinas-puc.csv ementas-puc
+```
+
+O primeiro baixa a ementa de cada disciplina (uma por segundo, ~1h na primeira vez; as que já estão em `ementas-puc/` não são baixadas de novo) e o segundo gera a `0023`. Das alternativas de pré-requisito que a PUC lista, vale a formada só por disciplinas do currículo do curso, a que exige menos; requisito que contradiz a periodização oficial é descartado e listado. Conferido contra Ciência da Computação (feito à mão na 0021): 42 dos 46 requisitos iguais e nenhum a mais; os 4 que faltam dependem do PDF do currículo e não estão nas ementas (por isso Ciência da Computação fica de fora da 0023). A página de cada curso e qual tabela é o currículo atual ficam em `scripts/baixar-disciplinas-puc.mjs`; o departamento sai do prefixo do código (`src/lib/departamentos.json`). A migração pode rodar de novo: não apaga disciplinas nem muda as que já foram organizadas. O importador também aceita um CSV/JSON qualquer com código e nome. Medicina e Nutrição não publicam os códigos das disciplinas no site e ficam de fora.
 
 Depois abra <http://localhost:3000>.
 

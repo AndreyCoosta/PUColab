@@ -47,7 +47,7 @@ const all = (text: string, re: RegExp) => [...text.matchAll(re)];
 function realCurriculum(): Curriculum {
   const names = new Map(all(sql("0005_disciplinas_computacao.sql"), /\('([A-Z]{3}\d{4})', '([^']+)', '[^']+'\)/g).map((m) => [m[1], m[2]]));
   const periods = all(sql("0012_curso_disciplinas.sql"), /\('Ciência da Computação', '([A-Z]{3}\d{4})', (\d+)\)/g);
-  const flow = sql("0018_fluxograma.sql");
+  const flow = sql("0021_fluxograma.sql");
   const credits = new Map(all(flow, /\('([A-Z]{3}\d{4})', (\d+), (null|\d+)\)/g).map((m) => [m[1], { credits: Number(m[2]), min: m[3] === "null" ? null : Number(m[3]) }]));
   const subjects: SubjectRow[] = periods.map((m) => ({
     subject_code: m[1],
