@@ -53,7 +53,7 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
       : at === plan.current
         ? "cursando agora"
         : at > plan.until
-          ? `fica para o ${at}º período, fora da projeção`
+          ? `fica para o ${at}º período, que ainda não foi criado`
           : `planejada para o ${at}º período`;
 
   function choose(period: number) {

@@ -24,7 +24,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
-- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está e até qual quer projetar, marca o que já cursou e arrasta as disciplinas (ou escolhe o período no painel da disciplina); o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Por enquanto há o currículo de Ciência da Computação (2023).
+- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Por enquanto há o currículo de Ciência da Computação (2023).
 - **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
 - **Feedback visual** com toasts e modais para as ações principais.
 - **Layout responsivo** (menu lateral vira drawer no mobile; no computador ele pode ser minimizado ou ter a largura ajustada, e a escolha fica salva no navegador).

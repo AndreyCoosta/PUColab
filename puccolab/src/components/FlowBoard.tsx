@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Pin } from "lucide-react";
+import { Check, Pin, Plus, X } from "lucide-react";
 import {
   dropTargets,
   edges as allEdges,
@@ -21,6 +21,8 @@ type Tone = "idle" | "faint" | "before" | "after";
 const COL_MIN = 120;
 const COL_MAX = 196;
 const COL_GAP = 24;
+/** Largura do retângulo que cria mais um período. */
+const ADD_WIDTH = 52;
 
 const TONES: Record<Tone, { stroke: string; opacity: number; width: number }> = {
   idle: { stroke: "var(--color-stone-light)", opacity: 0.3, width: 1 },
@@ -94,6 +96,10 @@ type Props = {
   /** viaKeyboard: a seleção veio do teclado (o painel da disciplina recebe o foco). */
   onSelect: (id: string | null, viaKeyboard?: boolean) => void;
   onMove: (id: string, period: number) => void;
+  /** Cria mais um período depois do último; ausente quando já está no limite. */
+  onAddPeriod?: () => void;
+  /** Tira o último período (o que estiver nele fica para "depois"); ausente quando só resta o atual. */
+  onRemovePeriod?: () => void;
   /**
    * Quais setas aparecem: todas; só as da disciplina em foco para o que ela tranca
    * diretamente ("direct") ou para tudo o que ela tranca em cadeia ("chain"); ou nenhuma.
@@ -107,7 +113,7 @@ type Props = {
  * o que ela exige, em azul, e o que ela libera, em roxo. Com o mouse, o cartão pode ser
  * arrastado para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
  */
-export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, edgeMode }: Props) {
+export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, onAddPeriod, onRemovePeriod, edgeMode }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -330,7 +336,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [panning, setPanning] = useState(false);
   function onPanDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === "touch" || e.button !== 0 || (e.target as HTMLElement).closest("[data-node]")) return;
+    if (e.pointerType === "touch" || e.button !== 0 || (e.target as HTMLElement).closest("[data-node], button")) return;
     pan.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: window.scrollY };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -348,7 +354,10 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
   }
 
   const dragNode = drag ? byId.get(drag.id) : undefined;
-  const minWidth = columns.length * COL_MIN + (columns.length - 1) * COL_GAP;
+  // O retângulo "+" (criar período) fica logo depois do último período, antes da coluna "depois".
+  const lastPeriod = columns.filter((c) => c.kind !== "beyond").at(-1);
+  const template = columns.flatMap((c) => [`minmax(0, ${COL_MAX}px)`, ...(onAddPeriod && c === lastPeriod ? [`${ADD_WIDTH}px`] : [])]);
+  const minWidth = columns.length * COL_MIN + (template.length - 1) * COL_GAP + (template.length - columns.length) * ADD_WIDTH;
 
   return (
     // Sangra até a borda da área de conteúdo: a rolagem horizontal usa a largura toda.
@@ -363,7 +372,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
       <div
         ref={innerRef}
         className={`relative grid w-full items-stretch ${drag ? "cursor-grabbing select-none" : ""}`}
-        style={{ minWidth, columnGap: COL_GAP, gridTemplateColumns: `repeat(${columns.length}, minmax(0, ${COL_MAX}px))` }}
+        style={{ minWidth, columnGap: COL_GAP, gridTemplateColumns: template.join(" ") }}
       >
         <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
           <defs>
@@ -396,14 +405,26 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
           </g>
         </svg>
 
-        {columns.map((col) => {
+        {columns.flatMap((col) => {
           const reason = drag ? drag.targets[col.period] : undefined;
           const accepts = drag != null && reason === null;
           const over = drag?.over === col.period;
           const limit = plan.maxCredits;
           const heavy = (col.kind === "current" || col.kind === "future") && limit != null && col.credits > limit;
-          const label = col.kind === "past" ? (col.period === 0 ? "Aproveitadas" : "Cursado") : col.kind === "current" ? "Cursando" : col.kind === "beyond" ? "Fora da projeção" : "Planejado";
-          return (
+          const label = col.kind === "past" ? (col.period === 0 ? "Aproveitadas" : "Cursado") : col.kind === "current" ? "Cursando" : col.kind === "beyond" ? "Sem período criado" : "Planejado";
+          const addTile = onAddPeriod && col === lastPeriod && (
+            <button
+              key="add"
+              type="button"
+              onClick={onAddPeriod}
+              aria-label={`Criar o ${plan.until + 1}º período`}
+              title={`Criar o ${plan.until + 1}º período`}
+              className="relative z-10 flex min-h-40 cursor-pointer items-center justify-center rounded-xl border border-dashed border-rule text-stone-light transition-colors hover:border-blue hover:bg-blue-mist hover:text-blue-deep"
+            >
+              <Plus size={20} />
+            </button>
+          );
+          return [
             // Sem "position": o fundo da coluna fica atrás das setas, e só os cartões na frente delas.
             <div
               key={col.period}
@@ -422,9 +443,22 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
               } ${drag && !accepts ? "opacity-55" : ""}`}
             >
               <header className="px-1 pb-2">
-                <h2 className={`text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
-                  {columnTitle(col, plan)}
-                </h2>
+                <div className="flex items-center justify-between gap-1">
+                  <h2 className={`text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
+                    {columnTitle(col, plan)}
+                  </h2>
+                  {onRemovePeriod && col === lastPeriod && col.kind === "future" && (
+                    <button
+                      type="button"
+                      onClick={onRemovePeriod}
+                      aria-label={`Remover o ${col.period}º período`}
+                      title={col.ids.length ? `Remover o ${col.period}º período (as disciplinas dele ficam para depois)` : `Remover o ${col.period}º período`}
+                      className="-my-1 -mr-1 cursor-pointer rounded-md p-1 text-stone-light hover:bg-chip hover:text-ink"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
                 {/* rótulo curto: cabe em uma linha na coluna mais estreita, e os cartões começam alinhados */}
                 <p className={`mt-0.5 truncate text-[.7rem] leading-tight ${heavy ? "font-medium text-red-deep" : col.kind === "current" ? "text-blue-deep" : "text-stone"}`}>
                   {heavy ? `${col.credits} cr · acima de ${limit}` : `${label} · ${col.credits} cr`}
@@ -484,8 +518,9 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                   </li>
                 )}
               </ul>
-            </div>
-          );
+            </div>,
+            addTile,
+          ];
         })}
       </div>
 

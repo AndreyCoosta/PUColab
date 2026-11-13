@@ -108,7 +108,7 @@ export default function Flowchart() {
       <h1 className="text-[1.75rem] font-normal tracking-[-.01em]">Fluxograma</h1>
       <p className="mt-1 max-w-[720px] text-[.9rem] text-stone">
         {course ? `${course} · ` : ""}
-        Monte a sua periodização: diga em que período está, marque o que já cursou e mova as disciplinas. O resto se reorganiza respeitando os pré-requisitos.
+        Monte a sua periodização: diga em que período está, marque o que já cursou, mova as disciplinas e crie mais períodos se precisar. O resto se reorganiza respeitando os pré-requisitos.
       </p>
     </div>
   );
@@ -140,9 +140,6 @@ export default function Flowchart() {
   const sum = summarize(curriculum, plan, schedule);
   const beyond = curriculum.nodes.filter((n) => schedule.at[n.id] > plan.until);
   const end = schedule.end;
-  // Até onde dá para projetar: alguns períodos além do fim do currículo e do plano atual.
-  const lastOption = Math.min(MAX_UNTIL, Math.max(curriculum.periods, plan.current, plan.until, end ?? 0) + 4);
-  const untilOptions = Array.from({ length: lastOption - plan.current + 1 }, (_, i) => plan.current + i).map((p): [string, string] => [String(p), `${p}º período`]);
   const loads = plan.maxCredits != null && !LOADS.includes(plan.maxCredits) ? [plan.maxCredits, ...LOADS].sort((a, b) => b - a) : LOADS;
   const loadOptions: [string, string][] = [...loads.map((n): [string, string] => [String(n), `${n} créditos`]), ["none", "Sem limite"]];
 
@@ -170,7 +167,6 @@ export default function Flowchart() {
           value={String(plan.current)}
           onChange={(v) => change((cur, p) => setCurrent(cur, p, Number(v)))}
         />
-        <ChoiceMenu label="Projetar até" align="left" options={untilOptions} value={String(plan.until)} onChange={(v) => change((_, p) => setUntil(p, Number(v)))} />
         <ChoiceMenu
           label="Carga máxima"
           align="left"
@@ -215,11 +211,11 @@ export default function Flowchart() {
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-rule bg-surface px-4 py-2.5 text-[.86rem]">
           <TriangleAlert size={16} className="shrink-0 text-gold-deep" aria-hidden />
           <span className="min-w-0 flex-1">
-            {beyond.length === 1 ? "1 disciplina fica" : `${beyond.length} disciplinas ficam`} para depois do {plan.until}º período, fora da projeção.
+            {beyond.length === 1 ? "1 disciplina fica" : `${beyond.length} disciplinas ficam`} para depois do {plan.until}º período.
           </span>
           {end <= MAX_UNTIL && (
             <button type="button" onClick={() => change((_, p) => setUntil(p, end))} className="btn btn-secondary py-[5px] text-[.82rem]">
-              Projetar até o {end}º
+              Criar até o {end}º período
             </button>
           )}
         </div>
@@ -257,6 +253,8 @@ export default function Flowchart() {
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
         onMove={(id, period) => change((cur, p) => move(cur, p, id, period))}
+        onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => setUntil(p, p.until + 1)) : undefined}
+        onRemovePeriod={plan.until > plan.current ? () => change((_, p) => setUntil(p, p.until - 1)) : undefined}
         edgeMode={edgeMode}
       />
 
