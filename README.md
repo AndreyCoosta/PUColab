@@ -24,7 +24,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral.
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
-- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Por enquanto há o currículo de Ciência da Computação (2023).
+- **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; no celular, segura o dedo na disciplina para arrastar. Também dá para adicionar disciplinas de fora do currículo do curso; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano fica salvo na conta (ou só no navegador, para quem não entrou). Por enquanto há o currículo de Ciência da Computação (2023).
 - **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
 - **Feedback visual** com toasts e modais para as ações principais.
 - **Layout responsivo** (menu lateral vira drawer no mobile; no computador ele pode ser minimizado ou ter a largura ajustada, e a escolha fica salva no navegador).
@@ -114,7 +114,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql` e `0018_fluxograma.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_fluxograma.sql` e `0019_fluxograma_extras.sql`.
 
 Depois abra <http://localhost:3000>.
 

@@ -37,11 +37,14 @@ function tagOf(node: FlowNode, plan: PlanState, s: Schedule) {
     late: "bg-gold-mist text-gold-deep",
     early: "bg-blue-mist text-blue-deep",
     when: "bg-chip text-stone",
+    extra: "bg-purple-mist text-purple-deep",
   };
   const at = s.at[node.id];
+  if (s.done.has(node.id) && node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
   if (s.done.has(node.id)) return node.period >= plan.current ? { text: `do ${node.period}º`, tone: tones.early, title: "Cursada antes do período recomendado" } : null;
   if (at == null) return { text: "sem período", tone: tones.when, title: "Não há período possível com este plano" };
   if (at > plan.until) return { text: `${at}º período`, tone: tones.when, title: `Fica para o ${at}º período` };
+  if (node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
   if (at > node.period) return { text: `do ${node.period}º`, tone: tones.late, title: `Pendente: o currículo recomenda o ${node.period}º período` };
   if (at < node.period) return { text: `do ${node.period}º`, tone: tones.early, title: `Adiantada: o currículo recomenda o ${node.period}º período` };
   return null;
@@ -83,7 +86,9 @@ function columnTitle(col: Column, plan: PlanState) {
 }
 
 type Drag = { id: string; width: number; over: number | null; targets: Record<number, string | null> };
-type Press = { id: string; x: number; y: number; grabX: number; grabY: number; width: number };
+type Press = { id: string; x: number; y: number; grabX: number; grabY: number; width: number; touch: boolean };
+/** No toque, segurar o dedo parado por este tempo (ms) começa a arrastar; antes disso, mexer é rolar a tela. */
+const HOLD = 320;
 
 export type EdgeMode = "all" | "direct" | "chain" | "none";
 
@@ -110,8 +115,8 @@ type Props = {
 /**
  * O quadro do fluxograma: uma coluna por período, um cartão por disciplina e as setas dos
  * pré-requisitos por trás. Passar o mouse (ou selecionar) destaca a cadeia da disciplina:
- * o que ela exige, em azul, e o que ela libera, em roxo. Com o mouse, o cartão pode ser
- * arrastado para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
+ * o que ela exige, em azul, e o que ela libera, em roxo. O cartão pode ser arrastado (no toque, segurando o dedo nele)
+ * para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
  */
 export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, onAddPeriod, onRemovePeriod, edgeMode }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -217,7 +222,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     return inAfter(e.from) && inAfter(e.to) ? "after" : "faint";
   };
 
-  // ---------- Arrastar (mouse e caneta; no toque, o painel da disciplina tem os períodos) ----------
+  // ---------- Arrastar (mouse e caneta: basta puxar; toque: segurar o dedo no cartão e então puxar) ----------
   const press = useRef<Press | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
@@ -272,10 +277,23 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     scrollTimer.current = requestAnimationFrame(tick);
   }, [follow, stopScroll]);
 
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
+  // Com um cartão no dedo, mexer não pode rolar a página: o navegador só obedece a um
+  // touchmove não passivo, que o React não registra.
+  useEffect(() => {
+    const inner = innerRef.current;
+    if (!inner) return;
+    const block = (e: TouchEvent) => dragRef.current && e.cancelable && e.preventDefault();
+    inner.addEventListener("touchmove", block, { passive: false });
+    return () => inner.removeEventListener("touchmove", block);
+  }, []);
+
   const endDrag = useCallback(
     (drop: boolean) => {
       const d = dragRef.current;
       press.current = null;
+      clearTimeout(holdTimer.current);
       stopScroll();
       if (!d) return;
       // O clique que o navegador dispara ao soltar não deve selecionar o cartão.
@@ -302,10 +320,25 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, id: string) {
     justDragged.current = false;
-    if (e.pointerType === "touch" || e.button !== 0) return;
+    if (e.button !== 0) return;
+    const touch = e.pointerType === "touch";
     const r = e.currentTarget.getBoundingClientRect();
-    press.current = { id, x: e.clientX, y: e.clientY, grabX: e.clientX - r.left, grabY: e.clientY - r.top, width: r.width };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    press.current = { id, x: e.clientX, y: e.clientY, grabX: e.clientX - r.left, grabY: e.clientY - r.top, width: r.width, touch };
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (!touch) return void e.currentTarget.setPointerCapture(e.pointerId);
+    // Toque: o arraste começa depois de segurar o dedo parado (o navegador já entrega ao cartão os movimentos do dedo).
+    clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(() => {
+      if (press.current?.id !== id || dragRef.current) return;
+      navigator.vibrate?.(12);
+      beginDrag(press.current);
+    }, HOLD);
+  }
+
+  function beginDrag(p: Press) {
+    setHovered(null);
+    setDragState({ id: p.id, width: p.width, over: null, targets: dropTargets(curriculum, plan, p.id) });
+    autoScroll();
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
@@ -313,10 +346,17 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     if (!p) return;
     pointer.current = { x: e.clientX, y: e.clientY };
     if (!dragRef.current) {
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; // ainda é um clique
-      setHovered(null);
-      setDragState({ id: p.id, width: p.width, over: null, targets: dropTargets(curriculum, plan, p.id) });
-      autoScroll();
+      const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (p.touch) {
+        // dedo andou antes do tempo de segurar: é rolagem, não arraste
+        if (moved > 8) {
+          clearTimeout(holdTimer.current);
+          press.current = null;
+        }
+        return;
+      }
+      if (moved < 6) return; // ainda é um clique
+      beginDrag(p);
       return;
     }
     follow();
@@ -483,6 +523,8 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                         aria-label={`${node.group ? node.name : `${node.code}, ${node.name}`}, ${node.credits} créditos, ${statusText(node, plan, s)}`}
                         title={node.name}
                         onClick={(e) => onClick(e, id)}
+                        // segurar o dedo abriria o menu do navegador no meio do arraste
+                        onContextMenu={(e) => (press.current?.touch || dragRef.current) && e.preventDefault()}
                         onPointerDown={(e) => onPointerDown(e, id)}
                         onPointerMove={onPointerMove}
                         onPointerUp={() => endDrag(true)}
@@ -491,7 +533,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                         onPointerLeave={() => setHovered((h) => (h === id ? null : h))}
                         onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHovered(id)}
                         onBlur={() => setHovered((h) => (h === id ? null : h))}
-                        className={`relative z-10 block w-full cursor-grab select-none rounded-[10px] border px-2.5 py-2 text-left transition-[border-color,background-color,opacity,box-shadow] duration-150 ${
+                        className={`relative z-10 block w-full cursor-grab select-none rounded-[10px] [-webkit-touch-callout:none] border px-2.5 py-2 text-left transition-[border-color,background-color,opacity,box-shadow] duration-150 ${
                           node.group ? "border-dashed" : ""
                         } ${
                           role === "self" || isSelected

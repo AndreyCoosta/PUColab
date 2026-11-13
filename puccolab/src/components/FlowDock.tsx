@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, X } from "lucide-react";
+import { ArrowUpRight, Check, Trash2, X } from "lucide-react";
 import { usePlan } from "@/store/usePlan";
-import { dependentsOf, dropTargets, explain, move, setDone, unpin, type Curriculum, type FlowNode, type PlanState, type Schedule } from "@/lib/plan";
+import { dependentsOf, dropTargets, explain, move, removeExtra, setDone, unpin, type Curriculum, type FlowNode, type PlanState, type Schedule } from "@/lib/plan";
 import Checkbox from "@/components/Checkbox";
 
 type Props = {
@@ -41,7 +41,9 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
   const at = s.at[id];
   const targets = dropTargets(curriculum, plan, id);
   const periods = Object.keys(targets).map(Number);
-  const why = explain(curriculum, plan, s, id);
+  const why = node.extra ? "Disciplina de fora do currículo do curso, adicionada por você." : explain(curriculum, plan, s, id);
+  // Só disciplina com código da PUC tem página de materiais no site.
+  const hasPage = !node.group && /^[A-Z]{3}\d{4}$/.test(node.code);
   const pre = node.pre.map((p) => byId.get(p)!);
   const co = node.co.map((c) => byId.get(c)!);
   const unlocks = dependentsOf(curriculum, id);
@@ -74,7 +76,7 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[.78rem] text-stone">
-              <span className="code-tag">{node.code}</span>
+              <span className="code-tag">{node.code || "Extra"}</span>
               <span>
                 {node.credits} créditos · {status}
               </span>
@@ -87,7 +89,7 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
               </p>
             )}
           </div>
-          {!node.group && (
+          {hasPage && (
             <Link href={`/materias/${node.code}`} className="mt-0.5 hidden shrink-0 items-center gap-1 text-[.8rem] font-medium text-blue-deep hover:underline sm:inline-flex">
               Materiais e fóruns <ArrowUpRight size={14} />
             </Link>
@@ -151,10 +153,22 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
               </p>
             )}
             {unlocks.length > 0 && <Relation title="Libera" nodes={unlocks} s={s} onSelect={onSelect} />}
-            {pre.length + co.length + unlocks.length === 0 && node.minCredits === 0 && (
+            {pre.length + co.length + unlocks.length === 0 && node.minCredits === 0 && !node.extra && (
               <p className="text-[.8rem] text-stone">Não tem pré-requisitos e nenhuma disciplina depende dela.</p>
             )}
-            {!node.group && (
+            {node.extra && (
+              <button
+                type="button"
+                onClick={() => {
+                  change((_, p) => removeExtra(p, id));
+                  onClose();
+                }}
+                className="inline-flex w-fit items-center gap-1.5 text-[.8rem] font-medium text-red-deep hover:underline"
+              >
+                <Trash2 size={14} /> Tirar do plano
+              </button>
+            )}
+            {hasPage && (
               <Link href={`/materias/${node.code}`} className="inline-flex w-fit items-center gap-1 text-[.8rem] font-medium text-blue-deep hover:underline sm:hidden">
                 Materiais e fóruns <ArrowUpRight size={14} />
               </Link>

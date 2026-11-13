@@ -7,6 +7,7 @@ import {
   defaultPlan,
   samePlan,
   sanitizePlan,
+  withExtras,
   type Curriculum,
   type GroupRow,
   type PlanState,
@@ -27,7 +28,7 @@ export type PlanViewer = {
 /** local: só neste navegador (sem conta). saving/saved/error: envio para a conta. */
 export type SaveStatus = "local" | "saving" | "saved" | "error";
 
-type PlanRow = { current_period: number; until_period: number; max_credits: number | null; done: unknown; pins: unknown };
+type PlanRow = { current_period: number; until_period: number; max_credits: number | null; done: unknown; pins: unknown; extras?: unknown };
 
 type State = {
   status: "loading" | "ready" | "error";
@@ -80,6 +81,8 @@ const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled:
 const SAVE_DELAY = 700;
 let openCount = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** O banco já tem a coluna course_plans.extras (o plano lido veio com ela, ou um envio com ela deu certo). */
+let extrasKnown = false;
 
 /**
  * Fluxograma: o currículo do curso (tabelas course_*, 0018) e o plano de quem está vendo.
@@ -90,6 +93,9 @@ export const usePlan = create<State>()((set, get) => {
   async function push() {
     const { plan, course, viewer } = get();
     if (!plan || !course || !viewer.userId) return;
+    // A coluna extras veio na 0019. Enquanto o plano não tem disciplina de fora, ela não é
+    // enviada: assim o resto continua salvando num banco que ainda não rodou a migração.
+    const sendExtras = extrasKnown || Object.keys(plan.extras).length > 0;
     const { error } = await createClient()
       .from("course_plans")
       .upsert(
@@ -100,6 +106,7 @@ export const usePlan = create<State>()((set, get) => {
           max_credits: plan.maxCredits,
           done: plan.done,
           pins: plan.pins,
+          ...(sendExtras ? { extras: plan.extras } : {}),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id,course" },
@@ -108,6 +115,7 @@ export const usePlan = create<State>()((set, get) => {
     const now = get();
     if (now.plan !== plan || now.course !== course || now.viewer.userId !== viewer.userId) return;
     if (error) return set({ save: "error" });
+    if (sendExtras) extrasKnown = true;
     writeCache(cacheKey(viewer.userId, course), { plan, synced: true });
     set({ save: "saved" });
   }
@@ -157,7 +165,7 @@ export const usePlan = create<State>()((set, get) => {
         supabase.from("course_groups").select("code, name, period, credits").eq("course", chosen),
         supabase.from("course_prerequisites").select("subject_code, requires_code, kind").eq("course", chosen),
         viewer.userId
-          ? supabase.from("course_plans").select("current_period, until_period, max_credits, done, pins").eq("user_id", viewer.userId).eq("course", chosen).maybeSingle()
+          ? supabase.from("course_plans").select("*").eq("user_id", viewer.userId).eq("course", chosen).maybeSingle()
           : null,
       ]);
       if (ticket !== openCount) return;
@@ -170,8 +178,9 @@ export const usePlan = create<State>()((set, get) => {
       const local = readCache(key);
       const fromLocal = local ? sanitizePlan(curriculum, local.plan) : null;
       const row = saved?.data as PlanRow | null | undefined;
+      extrasKnown = !!row && "extras" in row;
       const fromAccount = row
-        ? sanitizePlan(curriculum, { current: row.current_period, until: row.until_period, maxCredits: row.max_credits, done: row.done, pins: row.pins })
+        ? sanitizePlan(curriculum, { current: row.current_period, until: row.until_period, maxCredits: row.max_credits, done: row.done, pins: row.pins, extras: row.extras })
         : null;
       // O período e as disciplinas do perfil só valem para o curso do próprio aluno.
       const own = viewer.course === chosen;
@@ -217,7 +226,7 @@ export const usePlan = create<State>()((set, get) => {
     change: (fn) => {
       const { curriculum, plan, history } = get();
       if (!curriculum || !plan) return;
-      const next = fn(curriculum, plan);
+      const next = fn(withExtras(curriculum, plan), plan);
       if (samePlan(next, plan)) return;
       store(next, [...history.slice(-49), plan]);
     },

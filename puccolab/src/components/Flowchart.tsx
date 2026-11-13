@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, LoaderCircle, Pin, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
-import { useStore } from "@/store/useStore";
+import { Check, LoaderCircle, Pin, Plus, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
+import { useAllSubjects, useStore } from "@/store/useStore";
 import { usePlan, type SaveStatus } from "@/store/usePlan";
 import { PERIOD_OPTIONS } from "@/lib/courses";
 import {
   DEFAULT_MAX_CREDITS,
+  MAX_EXTRAS,
   MAX_UNTIL,
+  addExtra,
+  withExtras,
   columns as buildColumns,
   move,
   schedule as buildSchedule,
@@ -22,6 +25,7 @@ import ChoiceMenu from "@/components/ChoiceMenu";
 import Checkbox from "@/components/Checkbox";
 import FlowBoard, { type EdgeMode } from "@/components/FlowBoard";
 import FlowDock from "@/components/FlowDock";
+import FlowAddDialog from "@/components/FlowAddDialog";
 import { EmptyState } from "@/components/ItemParts";
 
 const HIDE_PAST_KEY = "puccolab-fluxograma-ocultar-cursados";
@@ -42,7 +46,11 @@ const LOADS = [DEFAULT_MAX_CREDITS, 28, 24, 20, 16, 12];
 export default function Flowchart() {
   const user = useStore((s) => s.user);
   const mySubjects = useStore((s) => s.mySubjects);
-  const { status, courses, course, curriculum, plan, history, save, change, undo, reset, retry } = usePlan();
+  const { status, courses, course, curriculum: official, plan, history, save, change, undo, reset, retry } = usePlan();
+  const allSubjects = useAllSubjects();
+  const [adding, setAdding] = useState(false);
+  // O currículo oficial mais as disciplinas de fora que o aluno acrescentou ao plano.
+  const curriculum = useMemo(() => (official && plan ? withExtras(official, plan) : official), [official, plan]);
 
   // Só o período e as disciplinas de aluno servem de ponto de partida (professor não cursa as dele).
   const isStudent = user?.role === "aluno";
@@ -180,6 +188,15 @@ export default function Flowchart() {
           <button type="button" onClick={undo} disabled={history.length === 0} title="Desfazer a última mudança (Ctrl+Z)" className="btn btn-ghost disabled:cursor-default disabled:opacity-45">
             <Undo2 size={15} /> Desfazer
           </button>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            disabled={Object.keys(plan.extras).length >= MAX_EXTRAS}
+            title="Adiciona uma disciplina de fora do currículo do curso"
+            className="btn btn-ghost disabled:cursor-default disabled:opacity-45"
+          >
+            <Plus size={15} /> Disciplina
+          </button>
           <button type="button" onClick={reset} title="Volta ao plano padrão do período em que você está" className="btn btn-ghost">
             <RotateCcw size={15} /> Recomeçar
           </button>
@@ -199,7 +216,7 @@ export default function Flowchart() {
             ) : (
               <>
                 Conclusão prevista: <strong className="font-semibold text-ink">{end}º período</strong>
-                {end > curriculum.periods && ` (${end - curriculum.periods} além dos ${curriculum.periods} do currículo)`}
+                {end > official!.periods && ` (${end - official!.periods} além dos ${official!.periods} do currículo)`}
               </>
             )}
           </p>
@@ -268,6 +285,18 @@ export default function Flowchart() {
         O plano segue a periodização oficial do curso e respeita pré-requisitos, co-requisitos e créditos exigidos. Ele não considera nivelamento de Matemática e de
         Português, equivalências de outros currículos nem a oferta de turmas: confira no sistema da PUC antes da matrícula.
       </p>
+
+      {adding && (
+        <FlowAddDialog
+          subjects={allSubjects.filter((sub) => !curriculum.nodes.some((n) => n.id === sub.code || n.code === sub.code))}
+          periods={Array.from({ length: plan.until - plan.current + 1 }, (_, i) => plan.current + i)}
+          onClose={() => setAdding(false)}
+          onAdd={(extra) => {
+            change((cur, p) => addExtra(cur, p, extra));
+            setAdding(false);
+          }}
+        />
+      )}
 
       {selectedId && (
         <>
@@ -398,6 +427,12 @@ function Legend() {
           do 2º
         </span>
         Fora do período recomendado
+      </li>
+      <li className={item}>
+        <span aria-hidden className="rounded bg-purple-mist px-1.5 py-[1px] text-[.64rem] font-medium text-purple-deep">
+          extra
+        </span>
+        Fora do currículo (você adicionou)
       </li>
       <li className={item}>
         <svg aria-hidden width="26" height="10" viewBox="0 0 26 10">

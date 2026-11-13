@@ -27,6 +27,8 @@ export type FlowNode = {
   period: number;
   /** Bloco de optativas ou eletivas: quem escolhe a disciplina é o aluno. */
   group: boolean;
+  /** Disciplina de fora do currículo, que o aluno acrescentou ao plano. */
+  extra?: boolean;
   /** Créditos já cursados que a disciplina exige (0: nenhum). */
   minCredits: number;
   /** Pré-requisitos: precisam vir em um período anterior. */
@@ -56,7 +58,14 @@ export type PlanState = {
   done: Record<string, boolean>;
   /** Período escolhido à mão. */
   pins: Record<string, number>;
+  /** Disciplinas de fora do currículo que o aluno acrescentou, pela chave que as identifica no plano. */
+  extras: Record<string, Extra>;
 };
+
+/** Disciplina de fora do currículo: `period` é o período em que o aluno a colocou. */
+export type Extra = { code: string; name: string; credits: number; period: number };
+/** Quantas disciplinas de fora o plano aceita. */
+export const MAX_EXTRAS = 30;
 
 export type Schedule = {
   /** Período de cada disciplina que falta cursar. */
@@ -181,7 +190,7 @@ export function schedule(cur: Curriculum, st: PlanState): Schedule {
   const chain = chainLengths(todo);
   const queue = [...todo].sort((a, b) => chain.get(b.id)! - chain.get(a.id)! || Number(a.group) - Number(b.group) || a.period - b.period || a.id.localeCompare(b.id));
 
-  const fixed = (n: FlowNode, period: number) => st.pins[n.id] != null || (period === first && n.period === first);
+  const fixed = (n: FlowNode, period: number) => st.pins[n.id] != null || !!n.extra || (period === first && n.period === first);
   const earliest = (n: FlowNode) => Math.max(first, st.pins[n.id] ?? n.period);
   const lastEarliest = Math.max(first, ...queue.map(earliest));
 
@@ -263,11 +272,43 @@ function withPin(cur: Curriculum, st: PlanState, id: string, period: number): Pl
  * devolver uma disciplina ao lugar de origem desfaz a escolha.
  */
 export function move(cur: Curriculum, st: PlanState, id: string, period: number): PlanState {
-  if (!cur.nodes.some((n) => n.id === id)) return st;
+  const node = cur.nodes.find((n) => n.id === id);
+  if (!node) return st;
   const target = clamp(period, st.current, MAX_UNTIL);
+  // Disciplina de fora não tem período recomendado: o lugar dela é onde o aluno a puser.
+  if (node.extra && st.extras[id]) {
+    return { ...st, done: without(st.done, id), pins: without(st.pins, id), extras: { ...st.extras, [id]: { ...st.extras[id], period: target } } };
+  }
   const free = unpin(setDone(cur, st, id, false), id);
   if (schedule(cur, free).at[id] === target) return free;
   return withPin(cur, st, id, target);
+}
+
+/**
+ * O currículo mais as disciplinas de fora que o aluno acrescentou. Elas entram como qualquer
+ * outra (créditos, carga do período, cursada ou não), só que sem pré-requisitos.
+ */
+export function withExtras(cur: Curriculum, st: Pick<PlanState, "extras">): Curriculum {
+  const added = Object.entries(st.extras).filter(([id]) => !cur.nodes.some((n) => n.id === id));
+  if (!added.length) return cur;
+  const nodes = added.map(([id, e]): FlowNode => ({ id, code: e.code, name: e.name, credits: e.credits, period: e.period, group: false, extra: true, minCredits: 0, pre: [], co: [] }));
+  return { ...cur, nodes: [...cur.nodes, ...nodes].sort(byCurriculum) };
+}
+
+/** Chave de uma disciplina de fora: o código, ou o nome quando ela não tem código. */
+export const extraId = (code: string, name: string) => (code ? code : `+${name.trim().toLowerCase()}`).slice(0, 80);
+
+/** Acrescenta ao plano uma disciplina de fora do currículo (ou devolve o mesmo plano se não couber). */
+export function addExtra(cur: Curriculum, st: PlanState, extra: Extra): PlanState {
+  const id = extraId(extra.code, extra.name);
+  if (!extra.name.trim() || st.extras[id] || cur.nodes.some((n) => n.id === id) || Object.keys(st.extras).length >= MAX_EXTRAS) return st;
+  return { ...st, extras: { ...st.extras, [id]: { ...extra, name: extra.name.trim(), period: clamp(extra.period, 1, MAX_UNTIL), credits: clamp(extra.credits, 0, 60) } } };
+}
+
+/** Tira do plano uma disciplina de fora, com as marcações dela. */
+export function removeExtra(st: PlanState, id: string): PlanState {
+  if (!st.extras[id]) return st;
+  return { ...st, extras: without(st.extras, id), done: without(st.done, id), pins: without(st.pins, id) };
 }
 
 /** Tira a escolha manual: a disciplina volta a ser encaixada automaticamente. */
@@ -359,7 +400,7 @@ export function setMaxCredits(st: PlanState, value: number | null): PlanState {
  */
 export function defaultPlan(cur: Curriculum, period: number | null = null, enrolled: string[] = []): PlanState {
   const current = clamp(period ?? 1, 1, MAX_CURRENT);
-  let st: PlanState = { current, until: Math.max(cur.periods, current), maxCredits: DEFAULT_MAX_CREDITS, done: {}, pins: {} };
+  let st: PlanState = { current, until: Math.max(cur.periods, current), maxCredits: DEFAULT_MAX_CREDITS, done: {}, pins: {}, extras: {} };
   for (const code of enrolled) {
     const node = cur.nodes.find((n) => n.id === code && !n.group);
     if (node && node.period !== current) st = withPin(cur, st, node.id, current);
@@ -376,7 +417,15 @@ export function sanitizePlan(cur: Curriculum, raw: unknown): PlanState | null {
   const current = clamp(r.current, 1, MAX_CURRENT);
   const until = clamp(typeof r.until === "number" && Number.isFinite(r.until) ? r.until : cur.periods, current, MAX_UNTIL);
   const maxCredits = typeof r.maxCredits === "number" && Number.isFinite(r.maxCredits) ? clamp(r.maxCredits, 1, 60) : null;
-  const known = new Map(cur.nodes.map((n) => [n.id, n]));
+  const extras: Record<string, Extra> = {};
+  for (const [id, v] of Object.entries(isRecord(r.extras) ? r.extras : {})) {
+    if (Object.keys(extras).length >= MAX_EXTRAS || id.length > 80 || cur.nodes.some((n) => n.id === id) || !isRecord(v)) continue;
+    const { code, name, credits, period } = v;
+    if (typeof code !== "string" || typeof name !== "string" || !name.trim() || typeof credits !== "number" || typeof period !== "number") continue;
+    if (!Number.isInteger(credits) || credits < 0 || credits > 60 || !Number.isInteger(period) || period < 1 || period > MAX_UNTIL) continue;
+    extras[id] = { code: code.slice(0, 12), name: name.trim().slice(0, 120), credits, period };
+  }
+  const known = new Map(withExtras(cur, { extras }).nodes.map((n) => [n.id, n]));
   const done: Record<string, boolean> = {};
   const pins: Record<string, number> = {};
   for (const [id, v] of Object.entries(isRecord(r.done) ? r.done : {})) {
@@ -387,12 +436,14 @@ export function sanitizePlan(cur: Curriculum, raw: unknown): PlanState | null {
     const node = known.get(id);
     if (node && typeof v === "number" && Number.isInteger(v) && v >= current && v <= MAX_UNTIL && !(done[id] ?? node.period < current)) pins[id] = v;
   }
-  return { current, until, maxCredits, done, pins };
+  return { current, until, maxCredits, done, pins, extras };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
+
+const flat = (extras: Record<string, Extra>) => Object.fromEntries(Object.entries(extras).map(([id, e]) => [id, `${e.code}|${e.name}|${e.credits}|${e.period}`]));
 
 /** Dois planos com as mesmas escolhas (a ordem das chaves não importa). */
 export function samePlan(a: PlanState, b: PlanState) {
@@ -400,7 +451,7 @@ export function samePlan(a: PlanState, b: PlanState) {
     const keys = Object.keys(x);
     return keys.length === Object.keys(y).length && keys.every((k) => x[k] === y[k]);
   };
-  return a.current === b.current && a.until === b.until && a.maxCredits === b.maxCredits && sameMap(a.done, b.done) && sameMap(a.pins, b.pins);
+  return a.current === b.current && a.until === b.until && a.maxCredits === b.maxCredits && sameMap(a.done, b.done) && sameMap(a.pins, b.pins) && sameMap(flat(a.extras), flat(b.extras));
 }
 
 // ---------- Para desenhar ----------

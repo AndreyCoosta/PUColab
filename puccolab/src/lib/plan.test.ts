@@ -4,6 +4,7 @@ import {
   buildCurriculum,
   columns,
   creditsBefore,
+  addExtra,
   defaultPlan,
   dropTargets,
   edges,
@@ -11,7 +12,9 @@ import {
   isDone,
   move,
   related,
+  removeExtra,
   sanitizePlan,
+  samePlan,
   schedule,
   setCurrent,
   setDone,
@@ -19,7 +22,9 @@ import {
   setUntil,
   summarize,
   unpin,
+  withExtras,
   type Curriculum,
+  type Extra,
   type GroupRow,
   type PlanState,
   type PrereqRow,
@@ -61,7 +66,7 @@ function realCurriculum(): Curriculum {
 
 const cur = realCurriculum();
 const node = (id: string) => cur.nodes.find((n) => n.id === id)!;
-const plan = (over: Partial<PlanState> = {}): PlanState => ({ current: 1, until: 8, maxCredits: 30, done: {}, pins: {}, ...over });
+const plan = (over: Partial<PlanState> = {}): PlanState => ({ current: 1, until: 8, maxCredits: 30, done: {}, pins: {}, extras: {}, ...over });
 
 /** As regras que todo plano calculado precisa respeitar. */
 function expectValid(c: Curriculum, st: PlanState, s: Schedule) {
@@ -352,8 +357,9 @@ describe("plano inicial e plano salvo", () => {
       maxCredits: 60,
       done: { MAT4161: false, INF1771: true }, // INF1010 já é "a cursar" no 3º; o resto é lixo
       pins: { MAT4161: 4, "ELO0900@7": 8 }, // cursada não tem período; antes do atual ou fora do limite não vale
+      extras: {},
     });
-    expect(sanitizePlan(cur, { current: 2, done: [1], pins: "x" })).toEqual({ current: 2, until: 8, maxCredits: null, done: {}, pins: {} });
+    expect(sanitizePlan(cur, { current: 2, done: [1], pins: "x" })).toEqual({ current: 2, until: 8, maxCredits: null, done: {}, pins: {}, extras: {} });
   });
 
   it("limita até onde projetar", () => {
@@ -363,6 +369,47 @@ describe("plano inicial e plano salvo", () => {
     expect(setUntil(st, 8)).toBe(st);
     expect(setMaxCredits(st, 30)).toBe(st);
     expect(setMaxCredits(st, null).maxCredits).toBeNull();
+  });
+});
+
+describe("disciplinas de fora do currículo", () => {
+  const fis: Extra = { code: "FIS1053", name: "Física 1", credits: 4, period: 4 };
+
+  it("entram no plano como as outras, no período em que o aluno puser", () => {
+    const st = addExtra(cur, defaultPlan(cur, 3), fis);
+    const full = withExtras(cur, st);
+    expect(full.nodes.find((n) => n.id === "FIS1053")).toMatchObject({ extra: true, credits: 4, pre: [], period: 4 });
+    const s = schedule(full, st);
+    expect(s.at.FIS1053).toBe(4);
+    expect(s.load[4]).toBe(28); // ocupa a carga do período: a de menor prioridade cede o lugar
+    expect(s.at.MAT4202).toBe(5);
+    expect(summarize(full, st, s).total).toEqual({ count: 53, credits: 206 });
+    expectValid(full, st, s);
+
+    const later = move(full, st, "FIS1053", 6);
+    expect(later.extras.FIS1053.period).toBe(6);
+    expect(later.pins).toEqual({});
+    expect(schedule(withExtras(cur, later), later).at.FIS1053).toBe(6);
+
+    const done = setDone(full, st, "FIS1053", true);
+    expect(schedule(full, done).done.has("FIS1053")).toBe(true);
+    expect(schedule(withExtras(cur, setCurrent(full, st, 5)), setCurrent(full, st, 5)).done.has("FIS1053")).toBe(true); // o 4º passou
+  });
+
+  it("não repetem disciplina, somem com as marcações e sobrevivem a salvar e ler", () => {
+    const st = addExtra(cur, defaultPlan(cur, 3), fis);
+    expect(addExtra(cur, st, fis)).toBe(st);
+    expect(addExtra(cur, st, { ...fis, code: "INF1010" })).toBe(st); // já é do currículo
+    expect(addExtra(cur, st, { code: "", name: "  ", credits: 2, period: 3 })).toBe(st);
+    const free = addExtra(cur, st, { code: "", name: "Intercâmbio", credits: 2, period: 5 });
+    expect(Object.keys(free.extras)).toEqual(["FIS1053", "+intercâmbio"]);
+    expect(sanitizePlan(cur, JSON.parse(JSON.stringify(free)))).toEqual(free);
+    expect(samePlan(free, st)).toBe(false);
+
+    const marked = setDone(withExtras(cur, st), st, "FIS1053", true);
+    expect(removeExtra(marked, "FIS1053")).toEqual(defaultPlan(cur, 3));
+    expect(removeExtra(st, "NADA")).toBe(st);
+    expect(sanitizePlan(cur, { current: 3, extras: { INF1010: fis, X: { code: "X", name: "", credits: 4, period: 3 }, Y: { code: "Y", name: "Y", credits: 4.5, period: 3 }, Z: "z" } })?.extras).toEqual({});
   });
 });
 
