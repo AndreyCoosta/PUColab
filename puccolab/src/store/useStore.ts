@@ -251,7 +251,6 @@ type State = {
   deleteItem: (id: string) => Promise<Result>;
   deleteComment: (itemId: string, commentId: string) => Promise<Result>;
   report: (target: ReportTarget, reason: ReportReason, details: string) => Promise<Result>;
-  ensureSubject: (code: string, name: string) => Promise<Result>;
   markCompleted: (code: string, period: number | null) => Promise<Result>;
   unmarkCompleted: (code: string) => Promise<Result>;
   setCompletedPeriod: (code: string, period: number | null) => Promise<Result>;
@@ -581,21 +580,7 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  ensureSubject: async (code, name) => {
-    if (!get().user) return { ok: false, error: NEED_LOGIN };
-    if (get().subjects.some((s) => s.code === code)) return { ok: true };
-    const { error } = await createClient().from("subjects").insert({ code, name });
-    // 23505 = já existe (alguém criou enquanto o formulário estava aberto): segue normalmente.
-    if (error && error.code !== "23505") {
-      return { ok: false, error: "Código de matéria inválido. Use o formato ABC1234." };
-    }
-    set((s) => ({
-      subjects: s.subjects.some((x) => x.code === code)
-        ? s.subjects
-        : [...s.subjects, { code, name, dept: "Outras" }].sort((a, b) => a.code.localeCompare(b.code)),
-    }));
-    return { ok: true };
-  },
+
 
   markCompleted: async (code, period) => {
     const { user, completed, mySubjects } = get();

@@ -12,42 +12,57 @@ import RefPicker from "@/components/RefPicker";
 import { refToken } from "@/lib/refs";
 import type { Item } from "@/lib/types";
 
-const OTHER = "__other__";
-const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
 const MAX_FILE_MB = 20;
 
 /** Formulário de "Enviar material" / "Criar fórum", dentro do overlay de publicação. */
 export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const router = useRouter();
   const subjects = useAllSubjects();
-  const { addItem, ensureSubject } = useStore();
+  const { addItem } = useStore();
   const { showToast, closeMenu, closePublish, setPublishBusy, setPublishDirty } = useUI();
   const isUpload = kind === "material";
 
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
-  const [newCode, setNewCode] = useState("");
-  const [newName, setNewName] = useState("");
   const [category, setCategory] = useState(isUpload ? DOC_TYPES[0] : FORUM_TAGS[0]);
   const [text, setText] = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
+  // Referências a outras publicações: no texto aparece só "@Título" (destacado); a marcação
+  // completa (lib/refs.ts) entra no lugar dela ao publicar. Apagar o "@Título" tira a referência.
+  const [refs, setRefs] = useState<{ label: string; token: string }[]>([]);
   /** Põe a referência no lugar do cursor (ou no fim) e volta o foco para o texto. */
   function insertRef(item: Item) {
     const el = textRef.current;
     const token = refToken(item);
+    // mesmo título de outra publicação já citada: "@Título (2)", para não confundir as duas
+    let label = refs.find((r) => r.token === token)?.label;
+    if (!label) {
+      const base = `@${item.title.replace(/\s+/g, " ").trim().slice(0, 80)}`;
+      label = base;
+      for (let n = 2; refs.some((r) => r.label === label); n++) label = `${base} (${n})`;
+      setRefs([...refs, { label, token }]);
+    }
     // a posição do cursor continua guardada no campo mesmo depois de clicar na busca
     const at = el ? el.selectionStart : text.length;
     const end = el?.selectionEnd ?? at;
     const before = text.slice(0, at);
     const pad = before && !/\s$/.test(before) ? " " : "";
-    const next = before + pad + token + " " + text.slice(end);
-    setText(next);
+    setText(before + pad + label + " " + text.slice(end));
     requestAnimationFrame(() => {
-      const pos = (before + pad + token + " ").length;
+      const pos = (before + pad + label + " ").length;
       el?.focus();
       el?.setSelectionRange(pos, pos);
     });
   }
+  /** Texto que vai para o banco: cada "@Título" vira a marcação da referência. */
+  const finalText = () => refs.reduce((t, r) => t.split(r.label).join(r.token), text.trim());
+  // O campo cresce com o texto (sem barra de rolagem), para o destaque das referências alinhar.
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [text]);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -59,7 +74,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   useEffect(() => titleRef.current?.focus(), []);
 
   // Avisa o overlay se há rascunho, para perguntar antes de descartar.
-  const dirty = Boolean(title.trim() || text.trim() || file || newCode.trim() || newName.trim());
+  const dirty = Boolean(title.trim() || text.trim() || file);
   useEffect(() => setPublishDirty(dirty), [dirty, setPublishDirty]);
 
   const chosen = subjects.find((x) => x.code === subject);
@@ -67,25 +82,13 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (sendingRef.current) return;
-    let code: string;
-    let name: string;
-    if (subject === OTHER) {
-      code = newCode.trim().toUpperCase();
-      name = newName.trim();
-    } else {
-      code = chosen?.code ?? "";
-      name = chosen?.name ?? "";
-    }
-    if (!title.trim() || !text.trim() || !code || !name) {
+    const code = chosen?.code ?? "";
+    if (!title.trim() || !text.trim() || !code) {
       setError("Preencha título, matéria e texto.");
       return;
     }
     if (title.trim().length < 3) {
       setError("O título precisa ter pelo menos 3 caracteres.");
-      return;
-    }
-    if (subject === OTHER && !CODE_RE.test(code)) {
-      setError("Código da matéria no formato ABC1234 (3 letras e 4 números).");
       return;
     }
     if (isUpload && !file) {
@@ -112,15 +115,11 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       setPublishBusy(false);
       setError(message);
     };
-    if (subject === OTHER) {
-      const res = await ensureSubject(code, name);
-      if (!res.ok) return fail(res.error);
-    }
     const res = await addItem({
       kind: isUpload ? "material" : "post",
       subjectCode: code,
       title: title.trim(),
-      text: text.trim(),
+      text: finalText(),
       category,
       file: isUpload ? file : null,
     });
@@ -155,16 +154,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       {/* Busca em vez de <select>: com o catálogo inteiro da PUC são milhares de matérias. */}
       <div className={label}>
         <span>Matéria</span>
-        {chosen || subject === OTHER ? (
+        {chosen ? (
           <span className="flex items-center gap-2 rounded-[10px] bg-blue-mist px-3 py-[9px] text-[.92rem] font-normal text-blue-deep">
-            {chosen ? (
-              <>
-                <span className="font-mono text-[.8rem] font-semibold">{chosen.code}</span>
-                <span className="min-w-0 truncate">{chosen.name}</span>
-              </>
-            ) : (
-              <span>Outra matéria</span>
-            )}
+            <span className="font-mono text-[.8rem] font-semibold">{chosen.code}</span>
+            <span className="min-w-0 truncate">{chosen.name}</span>
             <button type="button" onClick={() => setSubject("")} aria-label="Trocar matéria" className="ml-auto shrink-0 rounded p-0.5 hover:bg-surface">
               <X size={14} />
             </button>
@@ -172,25 +165,9 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
         ) : (
           <div className="flex flex-col gap-1.5 font-normal">
             <SubjectPicker onPick={(s) => setSubject(s.code)} aria-label="Matéria" />
-            <button type="button" onClick={() => setSubject(OTHER)} className="self-start text-[.8rem] font-medium text-blue-deep hover:underline">
-              + Não achei: cadastrar outra matéria
-            </button>
           </div>
         )}
       </div>
-
-      {subject === OTHER && (
-        <div className="-mt-1 mb-[13px] flex flex-col rounded-lg bg-paper p-3 [&>label]:mb-2.5 [&>label:last-child]:mb-0">
-          <label className={label}>
-            Código da matéria
-            <input type="text" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="Ex: INF1010" className="field" />
-          </label>
-          <label className={label}>
-            Nome da matéria
-            <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex: Estrutura de Dados" className="field" />
-          </label>
-        </div>
-      )}
 
       <label className={label}>
         {isUpload ? "Tipo de material" : "Categoria"}
@@ -205,15 +182,21 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
 
       <label className={`${label} !mb-1.5`}>
         {isUpload ? "Descrição" : "Sua pergunta ou aviso"}
-        <textarea
-          ref={textRef}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          required
-          rows={4}
-          placeholder={isUpload ? "O que tem nesse material e o que ele ajuda a entender" : "Dê detalhes pra turma conseguir ajudar"}
-          className="field"
-        />
+        {/* Destaque das referências: uma cópia do texto atrás do campo, com "@Título" marcado. */}
+        <span className="relative block font-normal">
+          <span aria-hidden className="field pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap border-transparent text-transparent [overflow-wrap:break-word]">
+            {highlight(text, refs.map((r) => r.label))}
+          </span>
+          <textarea
+            ref={textRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            required
+            rows={4}
+            placeholder={isUpload ? "O que tem nesse material e o que ele ajuda a entender" : "Dê detalhes pra turma conseguir ajudar"}
+            className="field relative block w-full resize-none overflow-hidden !bg-transparent"
+          />
+        </span>
       </label>
       {/* Referência a outra publicação: entra no texto onde está o cursor (lib/refs.ts). */}
       <div className="mb-[13px]">
@@ -245,4 +228,23 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       </button>
     </form>
   );
+}
+
+/** Texto com cada "@Título" de referência marcado (fica atrás do campo de texto). */
+function highlight(text: string, labels: string[]) {
+  const found = labels.filter((l) => text.includes(l)).sort((a, b) => b.length - a.length);
+  if (!found.length) return text + "\n";
+  const re = new RegExp(`(${found.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
+  return [
+    ...text.split(re).map((part, i) =>
+      found.includes(part) ? (
+        <mark key={i} className="rounded-[4px] bg-blue-mist text-transparent shadow-[0_0_0_2px_var(--color-blue-mist)]">
+          {part}
+        </mark>
+      ) : (
+        part
+      ),
+    ),
+    "\n",
+  ];
 }
