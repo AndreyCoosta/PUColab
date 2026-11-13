@@ -95,7 +95,11 @@ export default function Calendar() {
     ? occurrencesIn(events, new Date(day.y, day.m, day.d), new Date(day.y, day.m, day.d + 1))
     : [];
   // Próximas ocorrências, de hoje até um ano à frente (no servidor, sem data, nenhuma).
-  const upcoming = todayKey ? occurrencesIn(events, new Date(ty, tm, td), new Date(ty + 1, tm, td)).slice(0, 6) : [];
+  // Aluno: só os eventos das matérias que cursa ("Minhas disciplinas") e os gerais (sem disciplina).
+  const mySubjects = useStore((s) => s.mySubjects);
+  const isStudent = user?.role === "aluno";
+  const relevant = isStudent ? events.filter((e) => !e.subjectCode || mySubjects.includes(e.subjectCode)) : events;
+  const upcoming = todayKey ? occurrencesIn(relevant, new Date(ty, tm, td), new Date(ty + 1, tm, td)).slice(0, 6) : [];
 
   const arrow =
     "flex size-8 items-center justify-center rounded-[10px] border border-rule text-stone hover:bg-paper hover:text-ink";
@@ -218,7 +222,8 @@ export default function Calendar() {
 
       {/* Próximos eventos, de hoje em diante (aparece mesmo com o calendário minimizado);
           clicar leva ao dia no calendário, abrindo-o se estiver minimizado. */}
-      {upcoming.length > 0 && (
+      {/* Aparece sempre para quem entrou (com o aviso quando não há nada); visitante, só com eventos. */}
+      {(upcoming.length > 0 || user) && (
         <section aria-label="Próximos eventos" className="shrink-0 rounded-xl border border-rule bg-surface">
           <button
             type="button"
@@ -230,7 +235,16 @@ export default function Calendar() {
             <span className="font-display text-[.95rem] font-semibold">Próximos eventos</span>
             <ChevronDown size={16} className={`text-stone transition-transform ${listOpen ? "" : "-rotate-90"}`} />
           </button>
-          <ul id="proximos-eventos" hidden={!listOpen} className="max-h-[340px] divide-y divide-rule overflow-y-auto border-t border-rule">
+          {upcoming.length === 0 && listOpen && (
+            <p className="border-t border-rule px-4 py-3 text-[.82rem] text-stone">
+              {isStudent
+                ? mySubjects.length
+                  ? "Nenhum evento marcado nas matérias que você cursa."
+                  : "Você ainda não tem matérias cadastradas como cursando."
+                : "Nenhum evento marcado."}
+            </p>
+          )}
+          <ul id="proximos-eventos" hidden={!listOpen || upcoming.length === 0} className="max-h-[340px] divide-y divide-rule overflow-y-auto border-t border-rule">
             {upcoming.map((o) => {
               const d = o.start;
               return (
