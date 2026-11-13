@@ -300,9 +300,9 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
       setDragState(null);
-      if (drop && d.over != null && d.targets[d.over] === null && d.over !== s.at[d.id]) onMove(d.id, d.over);
+      if (drop && d.over != null && d.targets[d.over] === null && d.over !== s.at[d.id] && !(d.over < currentPeriod && s.done.has(d.id))) onMove(d.id, d.over);
     },
-    [onMove, s.at, setDragState, stopScroll],
+    [onMove, s.at, s.done, currentPeriod, setDragState, stopScroll],
   );
 
   // Esc cancela o arraste.
@@ -337,7 +337,9 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
 
   function beginDrag(p: Press) {
     setHovered(null);
-    setDragState({ id: p.id, width: p.width, over: null, targets: dropTargets(curriculum, plan, p.id) });
+    // Além dos períodos à frente, aceita os já cursados: soltar num deles marca a disciplina como cursada.
+    const past = Object.fromEntries(Array.from({ length: plan.current - 1 }, (_, i) => [i + 1, null]));
+    setDragState({ id: p.id, width: p.width, over: null, targets: { ...past, ...dropTargets(curriculum, plan, p.id) } });
     autoScroll();
   }
 
@@ -477,9 +479,11 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                   ? "bg-blue-mist ring-2 ring-inset ring-blue"
                   : accepts
                     ? "ring-1 ring-inset ring-blue/45"
-                    : col.kind === "current"
-                      ? "bg-blue-mist"
-                      : ""
+                    : heavy
+                      ? "bg-red-mist ring-1 ring-inset ring-red"
+                      : col.kind === "current"
+                        ? "bg-blue-mist"
+                        : ""
               } ${drag && !accepts ? "opacity-55" : ""}`}
             >
               <header className="px-1 pb-2">
@@ -501,10 +505,11 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                 </div>
                 {/* rótulo curto: cabe em uma linha na coluna mais estreita, e os cartões começam alinhados */}
                 <p className={`mt-0.5 truncate text-[.7rem] leading-tight ${heavy ? "font-medium text-red-deep" : col.kind === "current" ? "text-blue-deep" : "text-stone"}`}>
-                  {heavy ? `${col.credits} cr · acima de ${limit}` : `${label} · ${col.credits} cr`}
+                  {heavy ? `${col.credits} cr · limite: ${limit}` : `${label} · ${col.credits} cr`}
                 </p>
               </header>
 
+              {heavy && !drag && <p role="alert" className="mb-2 rounded-lg bg-surface px-2 py-1.5 text-[.68rem] font-medium leading-snug text-red-deep">Ultrapassou o limite de {limit} créditos.</p>}
               {drag && reason && <p className="mb-2 rounded-lg bg-red-mist px-2 py-1.5 text-[.68rem] leading-snug text-red-deep">{reason}</p>}
 
               <ul className="flex flex-1 flex-col gap-2">

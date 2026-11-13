@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import {
+  DEFAULT_MAX_CREDITS,
   buildCurriculum,
   defaultPlan,
   samePlan,
@@ -157,7 +158,8 @@ export const usePlan = create<State>()((set, get) => {
 
       // O curso pedido; senão o do perfil. Quem não tem curso (visitante, professor) vê o primeiro da lista.
       const wanted = course ?? viewer.course;
-      const chosen = wanted ? (courses.includes(wanted) ? wanted : null) : (courses[0] ?? null);
+      // Curso sem currículo cadastrado também abre: a grade vem vazia e o aluno põe as disciplinas dele.
+      const chosen = wanted ?? courses[0] ?? null;
       if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, history: [], save: "local" });
 
       const [subjects, groups, prereqs, saved] = await Promise.all([
@@ -210,6 +212,9 @@ export const usePlan = create<State>()((set, get) => {
           plan = fresh();
         }
       }
+
+      // A carga máxima é a da PUC-Rio para todo mundo (planos antigos podem ter outra salva).
+      plan = { ...plan, maxCredits: DEFAULT_MAX_CREDITS };
 
       set({
         status: "ready",

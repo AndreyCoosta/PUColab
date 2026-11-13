@@ -15,6 +15,8 @@ export const MAX_UNTIL = 20;
  * (as atividades complementares ficam fora dele); o aluno pode escolher menos.
  */
 export const DEFAULT_MAX_CREDITS = 30;
+/** Períodos de um curso que ainda não tem currículo cadastrado (o aluno cria ou apaga os que precisar). */
+export const DEFAULT_PERIODS = 8;
 
 /** Disciplina, ou bloco de optativas/eletivas, no fluxograma. */
 export type FlowNode = {
@@ -127,7 +129,7 @@ export function buildCurriculum(course: string, subjects: SubjectRow[], groups: 
   for (const n of nodes) n.co = n.co.filter((c) => !n.pre.includes(c));
 
   nodes.sort(byCurriculum);
-  return { course, periods: Math.max(1, ...nodes.map((n) => n.period)), nodes, loose };
+  return { course, periods: nodes.length ? Math.max(...nodes.map((n) => n.period)) : DEFAULT_PERIODS, nodes, loose };
 }
 
 /** Ordem da grade: período, disciplinas antes dos blocos de optativas, código. */

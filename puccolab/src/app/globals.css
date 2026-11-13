@@ -271,6 +271,8 @@ html:not([data-sidebar="collapsed"]) .rail-tip {
     padding: 0.5rem;
     /* as etiquetas dos ícones saem para fora do menu: sem isto ficariam cortadas */
     overflow: visible;
+    /* e passam por cima do conteúdo da página (menus e cartões posicionados) */
+    z-index: 75;
   }
   /* minimizado: botões maiores, com ícone maior */
   html[data-sidebar="collapsed"] .rail-link {

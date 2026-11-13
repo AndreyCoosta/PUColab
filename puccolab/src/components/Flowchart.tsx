@@ -7,7 +7,6 @@ import { useAllSubjects, useStore } from "@/store/useStore";
 import { usePlan, type SaveStatus } from "@/store/usePlan";
 import { PERIOD_OPTIONS } from "@/lib/courses";
 import {
-  DEFAULT_MAX_CREDITS,
   MAX_EXTRAS,
   MAX_UNTIL,
   addExtra,
@@ -17,7 +16,7 @@ import {
   move,
   schedule as buildSchedule,
   setCurrent,
-  setMaxCredits,
+  setDone,
   setUntil,
   summarize,
   type Totals,
@@ -37,8 +36,6 @@ const EDGE_MODES: [EdgeMode, string][] = [
   ["chain", "Tudo o que tranca"],
   ["none", "Nenhuma"],
 ];
-/** Opções de carga máxima por período, em créditos ("none" = sem limite). */
-const LOADS = [DEFAULT_MAX_CREDITS, 28, 24, 20, 16, 12];
 
 /**
  * Página do fluxograma: o aluno diz em que período está e até qual quer projetar, marca o
@@ -149,8 +146,6 @@ export default function Flowchart() {
   const sum = summarize(curriculum, plan, schedule);
   const beyond = curriculum.nodes.filter((n) => schedule.at[n.id] > plan.until);
   const end = schedule.end;
-  const loads = plan.maxCredits != null && !LOADS.includes(plan.maxCredits) ? [plan.maxCredits, ...LOADS].sort((a, b) => b - a) : LOADS;
-  const loadOptions: [string, string][] = [...loads.map((n): [string, string] => [String(n), `${n} créditos`]), ["none", "Sem limite"]];
 
   return (
     <>
@@ -175,13 +170,6 @@ export default function Flowchart() {
           options={PERIOD_OPTIONS.map((o): [string, string] => [o.value, o.label])}
           value={String(plan.current)}
           onChange={(v) => change((cur, p) => setCurrent(cur, p, Number(v)))}
-        />
-        <ChoiceMenu
-          label="Carga máxima"
-          align="left"
-          options={loadOptions}
-          value={plan.maxCredits == null ? "none" : String(plan.maxCredits)}
-          onChange={(v) => change((_, p) => setMaxCredits(p, v === "none" ? null : Number(v)))}
         />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -263,6 +251,13 @@ export default function Flowchart() {
         {plan.current > 1 && <Checkbox label="Mostrar períodos já cursados" checked={!hidePast} onChange={(show) => toggle(HIDE_PAST_KEY, setHidePast, show)} />}
       </div>
 
+      {official!.nodes.length === 0 && (
+        <div className="mb-3 rounded-xl border border-rule bg-surface px-4 py-3 text-[.86rem] text-stone">
+          Ainda não temos a grade de <strong className="font-semibold text-ink">{course}</strong>. Monte o seu fluxograma adicionando as disciplinas pelo botão{" "}
+          <strong className="font-semibold text-ink">+ Disciplina</strong> e arrastando cada uma para o período dela.
+        </div>
+      )}
+
       <FlowBoard
         curriculum={curriculum}
         plan={plan}
@@ -270,7 +265,8 @@ export default function Flowchart() {
         columns={cols}
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
-        onMove={(id, period) => change((cur, p) => move(cur, p, id, period))}
+        // soltar num período já cursado marca como cursada; nos outros, move
+        onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true) : move(cur, p, id, period)))}
         onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => setUntil(p, p.until + 1)) : undefined}
         onRemovePeriod={(period) => change((_, p) => removePeriod(p, period))}
         edgeMode={edgeMode}
@@ -409,7 +405,7 @@ function Legend() {
   return (
     <ul aria-label="Legenda" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[.78rem] text-stone">
       <li className={item}>
-        <span aria-hidden className={`${box} flex items-center justify-center border-rule bg-paper`}>
+        <span aria-hidden className="inline-flex h-4 w-6 items-center justify-center rounded-[5px] border border-rule bg-paper">
           <Check size={11} strokeWidth={3} className="text-green-deep" />
         </span>
         Cursada
