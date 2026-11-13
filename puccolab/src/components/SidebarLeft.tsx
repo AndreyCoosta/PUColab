@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, BookOpen, ChevronDown, GraduationCap, Home } from "lucide-react";
+import { Bookmark, BookOpen, ChevronDown, GraduationCap, Home, Workflow } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import type { Subject } from "@/lib/types";
 import { useUI } from "@/store/useUI";
@@ -124,6 +124,15 @@ export default function SidebarLeft() {
           >
             <BookOpen size={15} /> <span className={hideRail}>Todas as matérias</span>
             <span className="rail-tip" aria-hidden>Todas as matérias</span>
+          </Link>
+          <Link
+            href="/fluxograma"
+            onClick={closeMenu}
+            aria-label="Fluxograma"
+            className={`${sideLink} ${railLink} ${pathname === "/fluxograma" ? sideActive : "[&_svg]:text-stone"}`}
+          >
+            <Workflow size={15} /> <span className={hideRail}>Fluxograma</span>
+            <span className="rail-tip" aria-hidden>Fluxograma</span>
           </Link>
           <button
             type="button"

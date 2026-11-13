@@ -48,6 +48,9 @@ export type Profile = {
   displayName: string;
   /** Vínculo com a PUC (aluno, ex_aluno, professor) ou null. */
   role: string | null;
+  /** Curso (aluno e ex-aluno) e período (só aluno), informados no cadastro. */
+  course: string | null;
+  period: number | null;
   /** Permissão de admin (0013). */
   isAdmin: boolean;
 };
