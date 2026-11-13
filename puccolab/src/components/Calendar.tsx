@@ -91,9 +91,10 @@ export default function Calendar() {
   const myDept = user?.course ? (courseDept[user.course] ?? null) : null;
   const storedFilter = useSyncExternalStore(subscribeFilter, filterSnapshot, () => null);
   const filter: CalFilter = storedFilter && (storedFilter !== "mine" || isStudent) ? storedFilter : isStudent ? "mine" : "all";
-  const filterOptions: [CalFilter, string][] = [
+  // O terceiro texto é o que aparece no botão (o calendário é estreito).
+  const filterOptions: [CalFilter, string, string?][] = [
     ...(isStudent ? ([["mine", "Minhas matérias"]] as [CalFilter, string][]) : []),
-    ["activities", "Atividades complementares"],
+    ["activities", "Atividades complementares", "Complementares"],
     ["all", "Tudo"],
   ];
   const shown = filterEvents(events, filter, mySubjects, myDept);
