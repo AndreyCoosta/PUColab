@@ -15,6 +15,12 @@ export const MAX_UNTIL = 20;
  * (as atividades complementares ficam fora dele); o aluno pode escolher menos.
  */
 export const DEFAULT_MAX_CREDITS = 30;
+/**
+ * Valor de `pins` para "sem período": com a correção automática desligada, é onde fica a
+ * disciplina cujo período foi apagado (ou que não cabia nos períodos criados), até o aluno
+ * arrastá-la para algum. Com a correção ligada, não vale nada.
+ */
+export const PARKED = MAX_UNTIL + 1;
 /** Períodos de um curso que ainda não tem currículo cadastrado (o aluno cria ou apaga os que precisar). */
 export const DEFAULT_PERIODS = 8;
 
@@ -195,8 +201,10 @@ export function schedule(cur: Curriculum, st: PlanState, manual = false): Schedu
   const chain = chainLengths(todo);
   const queue = [...todo].sort((a, b) => chain.get(b.id)! - chain.get(a.id)! || Number(a.group) - Number(b.group) || a.period - b.period || a.id.localeCompare(b.id));
 
-  const fixed = (n: FlowNode, period: number) => st.pins[n.id] != null || !!n.extra || (period === first && n.period === first);
-  const earliest = (n: FlowNode) => Math.max(first, st.pins[n.id] ?? n.period);
+  const pinOf = (n: FlowNode) => (st.pins[n.id] === PARKED ? undefined : st.pins[n.id]);
+  const parked = new Set<string>();
+  const fixed = (n: FlowNode, period: number) => pinOf(n) != null || !!n.extra || (period === first && n.period === first);
+  const earliest = (n: FlowNode) => Math.max(first, pinOf(n) ?? n.period);
   const lastEarliest = Math.max(first, ...queue.map(earliest));
 
   const at: Record<string, number> = {};
@@ -207,10 +215,14 @@ export function schedule(cur: Curriculum, st: PlanState, manual = false): Schedu
   if (manual) {
     for (const n of queue) {
       if (st.pins[n.id] == null && !n.extra) continue;
+      left--;
+      if (st.pins[n.id] === PARKED) {
+        parked.add(n.id); // sem período: fica de fora até o aluno arrastar
+        continue;
+      }
       const period = earliest(n);
       at[n.id] = period;
       preset[period] = (preset[period] ?? 0) + n.credits;
-      left--;
     }
   }
 
@@ -228,7 +240,7 @@ export function schedule(cur: Curriculum, st: PlanState, manual = false): Schedu
       placed = false;
       for (const forced of [true, false]) {
         for (const n of queue) {
-          if (at[n.id] != null || fixed(n, period) !== forced || !ready(n)) continue;
+          if (at[n.id] != null || parked.has(n.id) || fixed(n, period) !== forced || !ready(n)) continue;
           // Período ainda vazio sempre aceita uma disciplina, mesmo maior que a carga máxima.
           if (!forced && st.maxCredits != null && used > 0 && used + n.credits > st.maxCredits) continue;
           at[n.id] = period;
@@ -370,8 +382,19 @@ export function problems(cur: Curriculum, s: Schedule): Record<string, string> {
 export function freeze(cur: Curriculum, st: PlanState): PlanState {
   const s = schedule(cur, st);
   const pins = { ...st.pins };
-  for (const n of cur.nodes) if (s.at[n.id] != null && !n.extra) pins[n.id] = s.at[n.id];
+  // O que está além do último período criado fica "sem período": não entra sozinho em período novo.
+  for (const n of cur.nodes) if (!s.done.has(n.id) && !n.extra) pins[n.id] = s.at[n.id] <= st.until ? s.at[n.id] : PARKED;
   return { ...st, pins };
+}
+
+/**
+ * Cria mais um período. Sem correção automática ele nasce vazio: o que estava para depois do
+ * último período fica "sem período" em vez de cair nele.
+ */
+export function addPeriod(st: PlanState, manual = false): PlanState {
+  if (st.until >= MAX_UNTIL) return st;
+  const pins = manual ? Object.fromEntries(Object.entries(st.pins).map(([id, p]) => [id, p > st.until ? PARKED : p])) : st.pins;
+  return { ...st, until: st.until + 1, pins };
 }
 
 /** Créditos cursados antes do período: os já feitos mais os planejados para antes dele. */
@@ -430,13 +453,16 @@ export function setUntil(st: PlanState, value: number): PlanState {
  * o aluno tinha posto nele vai para o período que ocupa o lugar; o resto se encaixa de novo
  * (e o que não couber fica para depois do último período).
  */
-export function removePeriod(st: PlanState, period: number): PlanState {
+export function removePeriod(st: PlanState, period: number, manual = false): PlanState {
   if (period <= st.current || period > st.until) return st;
-  const shift = (p: number) => (p > period ? p - 1 : p);
+  const shift = (p: number) => (p > period && p !== PARKED ? p - 1 : p);
+  // O que o aluno tinha fixado no período apagado: sem correção automática fica "sem período";
+  // com ela, volta a ser encaixado sozinho (respeitando a carga máxima).
+  const kept = Object.entries(st.pins).filter(([, p]) => manual || p !== period);
   return {
     ...st,
     until: st.until - 1,
-    pins: Object.fromEntries(Object.entries(st.pins).map(([id, p]) => [id, shift(p)])),
+    pins: Object.fromEntries(kept.map(([id, p]) => [id, p === period ? PARKED : shift(p)])),
     extras: Object.fromEntries(Object.entries(st.extras).map(([id, e]) => [id, { ...e, period: shift(e.period) }])),
   };
 }
@@ -489,7 +515,7 @@ export function sanitizePlan(cur: Curriculum, raw: unknown): PlanState | null {
   }
   for (const [id, v] of Object.entries(isRecord(r.pins) ? r.pins : {})) {
     const node = known.get(id);
-    if (node && typeof v === "number" && Number.isInteger(v) && v >= current && v <= MAX_UNTIL && !(done[id] ?? node.period < current)) pins[id] = v;
+    if (node && typeof v === "number" && Number.isInteger(v) && v >= current && v <= PARKED && !(done[id] ?? node.period < current)) pins[id] = v;
   }
   return { current, until, maxCredits, done, pins, extras };
 }

@@ -48,7 +48,7 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, problem, f
   const status = done
     ? "cursada"
     : at == null
-      ? "sem período possível"
+      ? "sem período"
       : at === plan.current
         ? "cursando agora"
         : at > plan.until

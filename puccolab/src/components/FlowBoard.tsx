@@ -42,7 +42,7 @@ function tagOf(node: FlowNode, plan: PlanState, s: Schedule) {
   const at = s.at[node.id];
   if (s.done.has(node.id) && node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
   if (s.done.has(node.id)) return node.period >= plan.current ? { text: `do ${node.period}º`, tone: tones.early, title: "Cursada antes do período recomendado" } : null;
-  if (at == null) return { text: "sem período", tone: tones.when, title: "Não há período possível com este plano" };
+  if (at == null) return { text: "sem período", tone: tones.when, title: "Ainda sem período: arraste para um" };
   if (at > plan.until) return { text: `${at}º período`, tone: tones.when, title: `Fica para o ${at}º período` };
   if (node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
   if (at > node.period) return { text: `do ${node.period}º`, tone: tones.late, title: `Pendente: o currículo recomenda o ${node.period}º período` };

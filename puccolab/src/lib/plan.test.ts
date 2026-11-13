@@ -12,6 +12,8 @@ import {
   isDone,
   move,
   problems,
+  PARKED,
+  addPeriod,
   freeze,
   withPin,
   related,
@@ -371,6 +373,8 @@ describe("plano inicial e plano salvo", () => {
     const cut = removePeriod(st, 5);
     expect(cut.until).toBe(7);
     expect(cut.pins).toEqual({ INF1316: 5, INF1771: 6 }); // o que era do 6º e do 7º desce junto
+    expect(removePeriod(st, 6).pins).toEqual({ INF1771: 6 }); // o fixado no período apagado volta ao automático
+    expect(removePeriod(st, 6, true).pins).toEqual({ INF1316: PARKED, INF1771: 6 }); // sem correção: fica sem período
     const s = schedule(cur, cut);
     expectValid(cur, cut, s);
     expect(columns(cur, cut, s).at(-1)!.kind).toBe("beyond"); // sobra disciplina além do 7º
@@ -388,6 +392,19 @@ describe("plano inicial e plano salvo", () => {
     expect(problems(cur, s)).toEqual({ INF1643: "Precisa de INF1316 antes (6º período)." });
     expect(s.load[6]).toBe(30);
     expect(schedule(cur, st).at.INF1643).toBe(7); // com a correção ligada, volta a ser empurrada
+
+    // apagar períodos e criar um novo: o novo nasce vazio, e o que saiu fica sem período
+    let cut = frozen;
+    for (const p of [8, 7, 6, 5, 4]) cut = removePeriod(cut, p, true);
+    const sc = schedule(cur, cut, true);
+    expect(sc.load).toEqual({ 3: 28 });
+    expect(sc.stuck).toHaveLength(34); // tudo o que era do 4º ao 8º
+    const more = addPeriod(cut, true);
+    expect(more.until).toBe(4);
+    expect(schedule(cur, more, true).load).toEqual({ 3: 28 });
+    expect(sanitizePlan(cur, JSON.parse(JSON.stringify(more)))).toEqual(more);
+    const back = { ...more, pins: {} }; // religar a correção: tudo se encaixa de novo, dentro da carga
+    expect(Math.max(...Object.values(schedule(cur, back).load))).toBeLessThanOrEqual(30);
   });
 
   it("limita até onde projetar", () => {

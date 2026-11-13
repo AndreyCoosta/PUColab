@@ -11,6 +11,7 @@ import {
   MAX_UNTIL,
   addExtra,
   removePeriod,
+  addPeriod,
   withExtras,
   columns as buildColumns,
   move,
@@ -154,7 +155,8 @@ export default function Flowchart() {
   }
 
   const sum = summarize(curriculum, plan, schedule);
-  const beyond = curriculum.nodes.filter((n) => schedule.at[n.id] > plan.until);
+  // Sem correção automática, o que está sem período é escolha do aluno: não vira aviso.
+  const beyond = manual ? [] : curriculum.nodes.filter((n) => schedule.at[n.id] > plan.until);
   const end = schedule.end;
 
   return (
@@ -243,7 +245,7 @@ export default function Flowchart() {
           )}
         </div>
       )}
-      {schedule.stuck.length > 0 && (
+      {schedule.stuck.length > 0 && !manual && (
         <div role="alert" className="mb-3 flex items-center gap-3 rounded-xl bg-red-mist px-4 py-2.5 text-[.86rem] text-red-deep">
           <TriangleAlert size={16} className="shrink-0" aria-hidden />
           {schedule.stuck.length === 1 ? "1 disciplina não tem" : `${schedule.stuck.length} disciplinas não têm`} período possível com este plano.
@@ -271,6 +273,8 @@ export default function Flowchart() {
           onChange={(auto) => {
             // Ao desligar, tudo fica fixado onde está; ao religar, o plano volta a se ajeitar sozinho.
             if (!auto) change((cur, p) => freeze(cur, p));
+            // Religada, as posições fixadas saem: tudo volta a ser encaixado dentro da carga máxima.
+            else change((_, p) => ({ ...p, pins: {} }));
             toggle(MANUAL_KEY, setManual, auto);
           }}
         />
@@ -295,8 +299,8 @@ export default function Flowchart() {
         onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true) : manual && !cur.nodes.find((n) => n.id === id)?.extra ? withPin(cur, p, id, period) : move(cur, p, id, period)))}
         freeMove={manual}
         problems={problems}
-        onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => setUntil(p, p.until + 1)) : undefined}
-        onRemovePeriod={(period) => change((_, p) => removePeriod(p, period))}
+        onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => addPeriod(p, manual)) : undefined}
+        onRemovePeriod={(period) => change((_, p) => removePeriod(p, period, manual))}
         edgeMode={edgeMode}
       />
 
