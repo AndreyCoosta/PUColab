@@ -18,9 +18,9 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Tone = "idle" | "faint" | "before" | "after";
 
 /** Largura mínima e máxima de uma coluna e o vão entre elas (por onde passam as setas). */
-const COL_MIN = 124;
+const COL_MIN = 120;
 const COL_MAX = 196;
-const COL_GAP = 18;
+const COL_GAP = 24;
 
 const TONES: Record<Tone, { stroke: string; opacity: number; width: number }> = {
   idle: { stroke: "var(--color-stone-light)", opacity: 0.3, width: 1 },
@@ -58,8 +58,8 @@ function CardFace({ node, done, pinned, tag }: { node: FlowNode; done: boolean; 
   return (
     <>
       <span className="flex items-center justify-between gap-1.5">
-        <span className="truncate font-mono text-[.68rem] font-medium tracking-[.01em] text-stone">{node.code}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[.66rem] text-stone-light">
+        <span className="shrink-0 font-mono text-[.68rem] font-medium tracking-[.01em] text-stone">{node.code}</span>
+        <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[.66rem] text-stone-light">
           {pinned && <Pin size={11} aria-hidden />}
           {node.credits > 0 && <span>{node.credits} cr</span>}
           {done && <Check size={12} strokeWidth={3} className="text-green-deep" aria-hidden />}
@@ -92,6 +92,8 @@ type Props = {
   /** viaKeyboard: a seleção veio do teclado (o painel da disciplina recebe o foco). */
   onSelect: (id: string | null, viaKeyboard?: boolean) => void;
   onMove: (id: string, period: number) => void;
+  /** Desenha as setas dos pré-requisitos (o destaque dos cartões continua sem elas). */
+  showEdges: boolean;
 };
 
 /**
@@ -100,7 +102,7 @@ type Props = {
  * o que ela exige, em azul, e o que ela libera, em roxo. Com o mouse, o cartão pode ser
  * arrastado para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
  */
-export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove }: Props) {
+export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, showEdges }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -181,7 +183,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     return chain.after.has(id) ? "after" : "other";
   };
 
-  const lines = useMemo(() => drawEdges(edgeList, rects), [edgeList, rects]);
+  const lines = useMemo(() => (showEdges ? drawEdges(edgeList, rects) : []), [showEdges, edgeList, rects]);
   const toneOf = (e: Edge): Tone => {
     if (!chain || !active) return "idle";
     const inBefore = (id: string) => id === active || chain.before.has(id);
@@ -305,12 +307,40 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     onSelect(selected === id ? null : id, e.detail === 0);
   }
 
+  // ---------- Arrastar o fundo: move o quadro (e a página, na vertical) ----------
+  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+  function onPanDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === "touch" || e.button !== 0 || (e.target as HTMLElement).closest("[data-node]")) return;
+    pan.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: window.scrollY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPanMove(e: React.PointerEvent<HTMLDivElement>) {
+    const p = pan.current;
+    if (!p) return;
+    if (!panning && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return;
+    if (!panning) setPanning(true);
+    e.currentTarget.scrollLeft = p.left - (e.clientX - p.x);
+    window.scrollTo({ top: p.top - (e.clientY - p.y) });
+  }
+  function onPanEnd() {
+    pan.current = null;
+    setPanning(false);
+  }
+
   const dragNode = drag ? byId.get(drag.id) : undefined;
   const minWidth = columns.length * COL_MIN + (columns.length - 1) * COL_GAP;
 
   return (
     // Sangra até a borda da área de conteúdo: a rolagem horizontal usa a largura toda.
-    <div ref={scrollRef} className="-mx-4 overflow-x-auto px-4 pb-2 min-[761px]:-mx-8 min-[761px]:px-8">
+    <div
+      ref={scrollRef}
+      onPointerDown={onPanDown}
+      onPointerMove={onPanMove}
+      onPointerUp={onPanEnd}
+      onPointerCancel={onPanEnd}
+      className={`-mx-4 overflow-x-auto px-4 pb-2 min-[761px]:-mx-8 min-[761px]:px-8 ${panning ? "cursor-grabbing select-none" : "cursor-grab"}`}
+    >
       <div
         ref={innerRef}
         className={`relative grid w-full items-stretch ${drag ? "cursor-grabbing select-none" : ""}`}
@@ -338,6 +368,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                     strokeOpacity={TONES[tone].opacity}
                     strokeWidth={TONES[tone].width}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                     strokeDasharray={l.edge.kind === "co" ? "4 3.5" : undefined}
                     markerEnd={`url(#flow-arrow-${tone})`}
                   />
@@ -352,7 +383,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
           const over = drag?.over === col.period;
           const limit = plan.maxCredits;
           const heavy = (col.kind === "current" || col.kind === "future") && limit != null && col.credits > limit;
-          const label = col.kind === "past" ? (col.period === 0 ? "Aproveitadas" : "Cursado") : col.kind === "current" ? "Cursando agora" : col.kind === "beyond" ? "Fora da projeção" : "Planejado";
+          const label = col.kind === "past" ? (col.period === 0 ? "Aproveitadas" : "Cursado") : col.kind === "current" ? "Cursando" : col.kind === "beyond" ? "Fora da projeção" : "Planejado";
           return (
             // Sem "position": o fundo da coluna fica atrás das setas, e só os cartões na frente delas.
             <div
@@ -372,14 +403,12 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
               } ${drag && !accepts ? "opacity-55" : ""}`}
             >
               <header className="px-1 pb-2">
-                <div className="flex items-baseline justify-between gap-1">
-                  <h2 className={`truncate text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
-                    {columnTitle(col, plan)}
-                  </h2>
-                  <span className={`shrink-0 text-[.7rem] ${heavy ? "font-medium text-red-deep" : "text-stone"}`}>{col.credits} cr</span>
-                </div>
-                <p className={`mt-0.5 text-[.7rem] leading-tight ${heavy ? "font-medium text-red-deep" : col.kind === "current" ? "text-blue-deep" : "text-stone"}`}>
-                  {heavy ? `Acima de ${limit} créditos` : label}
+                <h2 className={`text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
+                  {columnTitle(col, plan)}
+                </h2>
+                {/* rótulo curto: cabe em uma linha na coluna mais estreita, e os cartões começam alinhados */}
+                <p className={`mt-0.5 truncate text-[.7rem] leading-tight ${heavy ? "font-medium text-red-deep" : col.kind === "current" ? "text-blue-deep" : "text-stone"}`}>
+                  {heavy ? `${col.credits} cr · acima de ${limit}` : `${label} · ${col.credits} cr`}
                 </p>
               </header>
 
@@ -455,6 +484,15 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
   );
 }
 
+/**
+ * O quanto a curva se alonga na horizontal antes de virar. Metade da distância dá um "S"
+ * simétrico; o desnível soma um pouco mais, para a seta entre cartões de alturas bem
+ * diferentes fazer uma curva redonda em vez de quase uma reta inclinada.
+ */
+function roundness(dx: number, dy: number) {
+  return Math.max(14, dx * 0.5) + Math.min(Math.abs(dy), 220) * 0.14;
+}
+
 function sameRects(a: Map<string, Rect>, b: Map<string, Rect>) {
   if (a.size !== b.size) return false;
   for (const [id, r] of a) {
@@ -494,13 +532,13 @@ function drawEdges(list: Edge[], rects: Map<string, Rect>) {
       // da direita do pré-requisito até a esquerda de quem depende dele
       const x1 = a.x + a.w;
       const x2 = b.x - 1.5;
-      const bend = Math.max(11, (x2 - x1) / 2);
+      const bend = roundness(x2 - x1, y2 - y1);
       d = `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
     } else if (b.x + b.w <= a.x) {
       // quem depende ficou à esquerda (só acontece com disciplina já cursada fora de ordem)
       const x1 = a.x;
       const x2 = b.x + b.w + 1.5;
-      const bend = Math.max(11, (x1 - x2) / 2);
+      const bend = roundness(x1 - x2, y2 - y1);
       d = `M${x1},${y1} C${x1 - bend},${y1} ${x2 + bend},${y2} ${x2},${y2}`;
     } else {
       // mesma coluna (co-requisito): contorna pela esquerda dos cartões

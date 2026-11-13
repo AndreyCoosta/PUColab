@@ -25,6 +25,7 @@ import FlowDock from "@/components/FlowDock";
 import { EmptyState } from "@/components/ItemParts";
 
 const HIDE_PAST_KEY = "puccolab-fluxograma-ocultar-cursados";
+const HIDE_EDGES_KEY = "puccolab-fluxograma-ocultar-setas";
 /** Opções de carga máxima por período, em créditos ("none" = sem limite). */
 const LOADS = [DEFAULT_MAX_CREDITS, 28, 24, 20, 16, 12];
 
@@ -48,13 +49,8 @@ export default function Flowchart() {
   }, [userId, userCourse, userPeriod, enrolled]);
 
   const [selected, setSelected] = useState<{ id: string; viaKeyboard: boolean } | null>(null);
-  const [hidePast, setHidePast] = useState(() => {
-    try {
-      return typeof window !== "undefined" && localStorage.getItem(HIDE_PAST_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [hidePast, setHidePast] = useState(() => remembered(HIDE_PAST_KEY));
+  const [hideEdges, setHideEdges] = useState(() => remembered(HIDE_EDGES_KEY));
 
   const schedule = useMemo(() => (curriculum && plan ? buildSchedule(curriculum, plan) : null), [curriculum, plan]);
   const cols = useMemo(() => (curriculum && plan && schedule ? buildColumns(curriculum, plan, schedule, hidePast) : []), [curriculum, plan, schedule, hidePast]);
@@ -81,10 +77,11 @@ export default function Flowchart() {
     card(id)?.focus({ preventScroll: true });
   }
 
-  function toggleHidePast(show: boolean) {
-    setHidePast(!show);
+  /** Filtros de exibição, lembrados neste navegador. */
+  function toggle(key: string, set: (hidden: boolean) => void, show: boolean) {
+    set(!show);
     try {
-      localStorage.setItem(HIDE_PAST_KEY, show ? "0" : "1");
+      localStorage.setItem(key, show ? "0" : "1");
     } catch {
       // armazenamento bloqueado: vale só para esta visita
     }
@@ -221,7 +218,10 @@ export default function Flowchart() {
         </div>
       )}
 
-      {plan.current > 1 && <Checkbox label="Mostrar períodos já cursados" checked={!hidePast} onChange={toggleHidePast} className="mb-3 text-[.85rem] text-stone" />}
+      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2 text-[.85rem] text-stone">
+        <Checkbox label="Mostrar setas" checked={!hideEdges} onChange={(show) => toggle(HIDE_EDGES_KEY, setHideEdges, show)} />
+        {plan.current > 1 && <Checkbox label="Mostrar períodos já cursados" checked={!hidePast} onChange={(show) => toggle(HIDE_PAST_KEY, setHidePast, show)} />}
+      </div>
 
       <FlowBoard
         curriculum={curriculum}
@@ -231,6 +231,7 @@ export default function Flowchart() {
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
         onMove={(id, period) => change((cur, p) => move(cur, p, id, period))}
+        showEdges={!hideEdges}
       />
 
       <Legend />
@@ -265,6 +266,14 @@ export default function Flowchart() {
       )}
     </>
   );
+}
+
+function remembered(key: string) {
+  try {
+    return typeof window !== "undefined" && localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
 }
 
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`);
