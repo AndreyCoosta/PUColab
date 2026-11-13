@@ -1,0 +1,512 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, Pin } from "lucide-react";
+import {
+  dropTargets,
+  edges as allEdges,
+  related,
+  type Column,
+  type Curriculum,
+  type Edge,
+  type FlowNode,
+  type PlanState,
+  type Schedule,
+} from "@/lib/plan";
+
+type Rect = { x: number; y: number; w: number; h: number };
+type Tone = "idle" | "faint" | "before" | "after";
+
+/** Largura mínima e máxima de uma coluna e o vão entre elas (por onde passam as setas). */
+const COL_MIN = 124;
+const COL_MAX = 196;
+const COL_GAP = 18;
+
+const TONES: Record<Tone, { stroke: string; opacity: number; width: number }> = {
+  idle: { stroke: "var(--color-stone-light)", opacity: 0.3, width: 1 },
+  faint: { stroke: "var(--color-stone-light)", opacity: 0.1, width: 1 },
+  before: { stroke: "var(--color-blue)", opacity: 1, width: 1.75 },
+  after: { stroke: "var(--color-purple)", opacity: 1, width: 1.75 },
+};
+
+/** Etiqueta do cartão quando a disciplina está fora do período que o currículo recomenda. */
+function tagOf(node: FlowNode, plan: PlanState, s: Schedule) {
+  const tones = {
+    late: "bg-gold-mist text-gold-deep",
+    early: "bg-blue-mist text-blue-deep",
+    when: "bg-chip text-stone",
+  };
+  const at = s.at[node.id];
+  if (s.done.has(node.id)) return node.period >= plan.current ? { text: `do ${node.period}º`, tone: tones.early, title: "Cursada antes do período recomendado" } : null;
+  if (at == null) return { text: "sem período", tone: tones.when, title: "Não há período possível com este plano" };
+  if (at > plan.until) return { text: `${at}º período`, tone: tones.when, title: `Fica para o ${at}º período` };
+  if (at > node.period) return { text: `do ${node.period}º`, tone: tones.late, title: `Pendente: o currículo recomenda o ${node.period}º período` };
+  if (at < node.period) return { text: `do ${node.period}º`, tone: tones.early, title: `Adiantada: o currículo recomenda o ${node.period}º período` };
+  return null;
+}
+
+function statusText(node: FlowNode, plan: PlanState, s: Schedule) {
+  if (s.done.has(node.id)) return "cursada";
+  const at = s.at[node.id];
+  if (at == null) return "sem período possível";
+  if (at === plan.current) return "cursando agora";
+  return `planejada para o ${at}º período`;
+}
+
+/** O conteúdo do cartão; o mesmo no quadro e no cartão que acompanha o mouse ao arrastar. */
+function CardFace({ node, done, pinned, tag }: { node: FlowNode; done: boolean; pinned: boolean; tag: ReturnType<typeof tagOf> }) {
+  return (
+    <>
+      <span className="flex items-center justify-between gap-1.5">
+        <span className="truncate font-mono text-[.68rem] font-medium tracking-[.01em] text-stone">{node.code}</span>
+        <span className="flex shrink-0 items-center gap-1 text-[.66rem] text-stone-light">
+          {pinned && <Pin size={11} aria-hidden />}
+          {node.credits > 0 && <span>{node.credits} cr</span>}
+          {done && <Check size={12} strokeWidth={3} className="text-green-deep" aria-hidden />}
+        </span>
+      </span>
+      <span className="mt-0.5 line-clamp-4 text-[.8rem] font-medium leading-[1.25]">{node.name}</span>
+      {tag && (
+        <span title={tag.title} className={`mt-1 inline-block rounded px-1.5 py-[1px] text-[.64rem] font-medium ${tag.tone}`}>
+          {tag.text}
+        </span>
+      )}
+    </>
+  );
+}
+
+function columnTitle(col: Column, plan: PlanState) {
+  if (col.kind === "beyond") return `Depois do ${plan.until}º`;
+  return col.period === 0 ? "Antes do 1º" : `${col.period}º período`;
+}
+
+type Drag = { id: string; width: number; over: number | null; targets: Record<number, string | null> };
+type Press = { id: string; x: number; y: number; grabX: number; grabY: number; width: number };
+
+type Props = {
+  curriculum: Curriculum;
+  plan: PlanState;
+  schedule: Schedule;
+  columns: Column[];
+  selected: string | null;
+  /** viaKeyboard: a seleção veio do teclado (o painel da disciplina recebe o foco). */
+  onSelect: (id: string | null, viaKeyboard?: boolean) => void;
+  onMove: (id: string, period: number) => void;
+};
+
+/**
+ * O quadro do fluxograma: uma coluna por período, um cartão por disciplina e as setas dos
+ * pré-requisitos por trás. Passar o mouse (ou selecionar) destaca a cadeia da disciplina:
+ * o que ela exige, em azul, e o que ela libera, em roxo. Com o mouse, o cartão pode ser
+ * arrastado para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
+ */
+export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove }: Props) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [rects, setRects] = useState<Map<string, Rect>>(new Map());
+  const [drag, setDrag] = useState<Drag | null>(null);
+
+  const byId = useMemo(() => new Map(curriculum.nodes.map((n) => [n.id, n])), [curriculum]);
+  const edgeList = useMemo(() => allEdges(curriculum), [curriculum]);
+  // Muda quando algum cartão troca de lugar: é o gatilho para medir e animar.
+  const layout = columns.map((c) => `${c.period}:${c.ids.join(",")}`).join("|");
+
+  // ---------- Posição dos cartões (para as setas e para a animação) ----------
+  const lastRects = useRef<Map<string, Rect>>(new Map());
+  const measure = useCallback(() => {
+    const inner = innerRef.current;
+    const next = new Map<string, Rect>();
+    if (!inner) return next;
+    inner.querySelectorAll<HTMLElement>("[data-node]").forEach((el) => {
+      // offsetLeft/Top ignoram a animação em andamento: é sempre a posição final.
+      let x = 0;
+      let y = 0;
+      for (let node: HTMLElement | null = el; node && node !== inner; node = node.offsetParent as HTMLElement | null) {
+        x += node.offsetLeft;
+        y += node.offsetTop;
+      }
+      next.set(el.dataset.node!, { x, y, w: el.offsetWidth, h: el.offsetHeight });
+    });
+    lastRects.current = next;
+    setRects((prev) => (sameRects(prev, next) ? prev : next));
+    return next;
+  }, []);
+
+  // Cartão que mudou de lugar desliza da posição antiga para a nova (o resto do plano se
+  // reorganiza sozinho, e sem a animação não dá para ver o que mudou).
+  useLayoutEffect(() => {
+    const before = lastRects.current;
+    const after = measure();
+    const inner = innerRef.current;
+    if (!inner || !before.size || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    inner.querySelectorAll<HTMLElement>("[data-node]").forEach((el) => {
+      const a = before.get(el.dataset.node!);
+      const b = after.get(el.dataset.node!);
+      if (!b || typeof el.animate !== "function") return;
+      if (!a) return void el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.75,.25,1)" });
+    });
+  }, [layout, measure]);
+
+  // A largura da página (ou a fonte, ao carregar) muda o tamanho dos cartões: mede de novo.
+  useEffect(() => {
+    const inner = innerRef.current;
+    if (!inner || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [measure]);
+
+  // Ao abrir (e ao mudar o período atual), o quadro rola até o período atual ficar à vista.
+  const currentPeriod = plan.current;
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const col = innerRef.current?.querySelector<HTMLElement>('[data-kind="current"]');
+    if (!scroller || !col || scroller.scrollWidth <= scroller.clientWidth) return;
+    const left = col.offsetLeft - 24;
+    if (left > scroller.scrollLeft + scroller.clientWidth - col.offsetWidth - 48 || left < scroller.scrollLeft) scroller.scrollLeft = Math.max(0, left - col.offsetWidth);
+  }, [currentPeriod]);
+
+  // ---------- Destaque da cadeia ----------
+  const active = drag?.id ?? hovered ?? selected;
+  const chain = useMemo(() => (active && byId.has(active) ? related(curriculum, active) : null), [active, byId, curriculum]);
+  const roleOf = (id: string): "self" | "before" | "after" | "other" | null => {
+    if (!chain || !active) return null;
+    if (id === active) return "self";
+    if (chain.before.has(id)) return "before";
+    return chain.after.has(id) ? "after" : "other";
+  };
+
+  const lines = useMemo(() => drawEdges(edgeList, rects), [edgeList, rects]);
+  const toneOf = (e: Edge): Tone => {
+    if (!chain || !active) return "idle";
+    const inBefore = (id: string) => id === active || chain.before.has(id);
+    const inAfter = (id: string) => id === active || chain.after.has(id);
+    if (inBefore(e.from) && inBefore(e.to)) return "before";
+    return inAfter(e.from) && inAfter(e.to) ? "after" : "faint";
+  };
+
+  // ---------- Arrastar (mouse e caneta; no toque, o painel da disciplina tem os períodos) ----------
+  const press = useRef<Press | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+  const justDragged = useRef(false);
+  const scrollTimer = useRef<number | null>(null);
+
+  const setDragState = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+
+  /** Período da coluna sob o ponteiro (só as que aceitam a disciplina arrastada entram em `targets`). */
+  const periodAt = useCallback((x: number) => {
+    for (const el of innerRef.current?.querySelectorAll<HTMLElement>("[data-period]") ?? []) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left - COL_GAP / 2 && x < r.right + COL_GAP / 2) return Number(el.dataset.period);
+    }
+    return null;
+  }, []);
+
+  const follow = useCallback(() => {
+    const d = dragRef.current;
+    const p = press.current;
+    if (!d || !p) return;
+    const { x, y } = pointer.current;
+    if (ghostRef.current) ghostRef.current.style.transform = `translate3d(${x - p.grabX}px, ${y - p.grabY}px, 0) rotate(1.5deg)`;
+    const period = periodAt(x);
+    const over = period != null && period in d.targets ? period : null;
+    if (over !== d.over) setDragState({ ...d, over });
+  }, [periodAt, setDragState]);
+
+  const stopScroll = useCallback(() => {
+    if (scrollTimer.current != null) cancelAnimationFrame(scrollTimer.current);
+    scrollTimer.current = null;
+  }, []);
+
+  /** Perto da borda do quadro, ele rola sozinho enquanto a disciplina é arrastada. */
+  const autoScroll = useCallback(() => {
+    stopScroll();
+    const tick = () => {
+      const scroller = scrollRef.current;
+      if (!scroller || !dragRef.current) return;
+      const r = scroller.getBoundingClientRect();
+      const { x } = pointer.current;
+      const speed = x < r.left + 56 ? -14 : x > r.right - 56 ? 14 : 0;
+      if (speed) {
+        scroller.scrollLeft += speed;
+        follow();
+      }
+      scrollTimer.current = requestAnimationFrame(tick);
+    };
+    scrollTimer.current = requestAnimationFrame(tick);
+  }, [follow, stopScroll]);
+
+  const endDrag = useCallback(
+    (drop: boolean) => {
+      const d = dragRef.current;
+      press.current = null;
+      stopScroll();
+      if (!d) return;
+      // O clique que o navegador dispara ao soltar não deve selecionar o cartão.
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      setDragState(null);
+      if (drop && d.over != null && d.targets[d.over] === null && d.over !== s.at[d.id]) onMove(d.id, d.over);
+    },
+    [onMove, s.at, setDragState, stopScroll],
+  );
+
+  // Esc cancela o arraste.
+  useEffect(() => {
+    if (!drag) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // não fecha também o painel da disciplina
+      endDrag(false);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [drag, endDrag]);
+  useEffect(() => stopScroll, [stopScroll]);
+
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, id: string) {
+    justDragged.current = false;
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    press.current = { id, x: e.clientX, y: e.clientY, grabX: e.clientX - r.left, grabY: e.clientY - r.top, width: r.width };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const p = press.current;
+    if (!p) return;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (!dragRef.current) {
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; // ainda é um clique
+      setHovered(null);
+      setDragState({ id: p.id, width: p.width, over: null, targets: dropTargets(curriculum, plan, p.id) });
+      autoScroll();
+      return;
+    }
+    follow();
+  }
+
+  // O cartão fantasma só existe depois do primeiro render do arraste: posiciona assim que aparece.
+  useLayoutEffect(() => {
+    if (drag) follow();
+  }, [drag, follow]);
+
+  function onClick(e: React.MouseEvent, id: string) {
+    if (justDragged.current) return void (justDragged.current = false);
+    onSelect(selected === id ? null : id, e.detail === 0);
+  }
+
+  const dragNode = drag ? byId.get(drag.id) : undefined;
+  const minWidth = columns.length * COL_MIN + (columns.length - 1) * COL_GAP;
+
+  return (
+    // Sangra até a borda da área de conteúdo: a rolagem horizontal usa a largura toda.
+    <div ref={scrollRef} className="-mx-4 overflow-x-auto px-4 pb-2 min-[761px]:-mx-8 min-[761px]:px-8">
+      <div
+        ref={innerRef}
+        className={`relative grid w-full items-stretch ${drag ? "cursor-grabbing select-none" : ""}`}
+        style={{ minWidth, columnGap: COL_GAP, gridTemplateColumns: `repeat(${columns.length}, minmax(0, ${COL_MAX}px))` }}
+      >
+        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
+          <defs>
+            {(Object.keys(TONES) as Tone[]).map((tone) => (
+              <marker key={tone} id={`flow-arrow-${tone}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,0.8 L7.5,4 L0.5,7.2 z" fill={TONES[tone].stroke} />
+              </marker>
+            ))}
+          </defs>
+          {/* key: as setas reaparecem suavemente quando os cartões mudam de lugar */}
+          <g key={layout} className="flow-edges">
+            {(["faint", "idle", "after", "before"] as Tone[]).flatMap((tone) =>
+              lines
+                .filter((l) => toneOf(l.edge) === tone)
+                .map((l) => (
+                  <path
+                    key={`${l.edge.from}>${l.edge.to}`}
+                    d={l.d}
+                    fill="none"
+                    stroke={TONES[tone].stroke}
+                    strokeOpacity={TONES[tone].opacity}
+                    strokeWidth={TONES[tone].width}
+                    strokeLinecap="round"
+                    strokeDasharray={l.edge.kind === "co" ? "4 3.5" : undefined}
+                    markerEnd={`url(#flow-arrow-${tone})`}
+                  />
+                )),
+            )}
+          </g>
+        </svg>
+
+        {columns.map((col) => {
+          const reason = drag ? drag.targets[col.period] : undefined;
+          const accepts = drag != null && reason === null;
+          const over = drag?.over === col.period;
+          const limit = plan.maxCredits;
+          const heavy = (col.kind === "current" || col.kind === "future") && limit != null && col.credits > limit;
+          const label = col.kind === "past" ? (col.period === 0 ? "Aproveitadas" : "Cursado") : col.kind === "current" ? "Cursando agora" : col.kind === "beyond" ? "Fora da projeção" : "Planejado";
+          return (
+            // Sem "position": o fundo da coluna fica atrás das setas, e só os cartões na frente delas.
+            <div
+              key={col.period}
+              role="group"
+              data-period={col.kind === "beyond" ? undefined : col.period}
+              data-kind={col.kind}
+              aria-label={`${columnTitle(col, plan)}, ${label.toLowerCase()}, ${col.credits} créditos`}
+              className={`flex min-w-0 flex-col rounded-xl px-1.5 pb-2 pt-1.5 transition-[background-color,box-shadow,opacity] duration-150 ${
+                over && accepts
+                  ? "bg-blue-mist ring-2 ring-inset ring-blue"
+                  : accepts
+                    ? "ring-1 ring-inset ring-blue/45"
+                    : col.kind === "current"
+                      ? "bg-blue-mist"
+                      : ""
+              } ${drag && !accepts ? "opacity-55" : ""}`}
+            >
+              <header className="px-1 pb-2">
+                <div className="flex items-baseline justify-between gap-1">
+                  <h2 className={`truncate text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
+                    {columnTitle(col, plan)}
+                  </h2>
+                  <span className={`shrink-0 text-[.7rem] ${heavy ? "font-medium text-red-deep" : "text-stone"}`}>{col.credits} cr</span>
+                </div>
+                <p className={`mt-0.5 text-[.7rem] leading-tight ${heavy ? "font-medium text-red-deep" : col.kind === "current" ? "text-blue-deep" : "text-stone"}`}>
+                  {heavy ? `Acima de ${limit} créditos` : label}
+                </p>
+              </header>
+
+              {drag && reason && <p className="mb-2 rounded-lg bg-red-mist px-2 py-1.5 text-[.68rem] leading-snug text-red-deep">{reason}</p>}
+
+              <ul className="flex flex-1 flex-col gap-2">
+                {col.ids.map((id) => {
+                  const node = byId.get(id)!;
+                  const done = s.done.has(id);
+                  const role = roleOf(id);
+                  const isSelected = selected === id;
+                  const tag = tagOf(node, plan, s);
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        data-node={id}
+                        aria-pressed={isSelected}
+                        aria-label={`${node.group ? node.name : `${node.code}, ${node.name}`}, ${node.credits} créditos, ${statusText(node, plan, s)}`}
+                        title={node.name}
+                        onClick={(e) => onClick(e, id)}
+                        onPointerDown={(e) => onPointerDown(e, id)}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={() => endDrag(true)}
+                        onPointerCancel={() => endDrag(false)}
+                        onPointerEnter={(e) => e.pointerType === "mouse" && !dragRef.current && setHovered(id)}
+                        onPointerLeave={() => setHovered((h) => (h === id ? null : h))}
+                        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHovered(id)}
+                        onBlur={() => setHovered((h) => (h === id ? null : h))}
+                        className={`relative z-10 block w-full cursor-grab select-none rounded-[10px] border px-2.5 py-2 text-left transition-[border-color,background-color,opacity,box-shadow] duration-150 ${
+                          node.group ? "border-dashed" : ""
+                        } ${
+                          role === "self" || isSelected
+                            ? "border-blue bg-surface shadow-card ring-1 ring-blue"
+                            : role === "before"
+                              ? "border-blue/70 bg-blue-mist"
+                              : role === "after"
+                                ? "border-purple/70 bg-purple-mist"
+                                : done
+                                  ? "border-rule bg-paper hover:border-stone-light"
+                                  : "border-rule bg-surface hover:border-stone-light"
+                        } ${done && role !== "self" && !isSelected ? "text-stone" : "text-ink"} ${role === "other" && !isSelected ? "opacity-45" : ""} ${
+                          drag?.id === id ? "opacity-30" : ""
+                        }`}
+                      >
+                        <CardFace node={node} done={done} pinned={plan.pins[id] != null && !done} tag={tag} />
+                      </button>
+                    </li>
+                  );
+                })}
+                {col.ids.length === 0 && (
+                  <li className="rounded-[10px] border border-dashed border-rule px-2 py-4 text-center text-[.72rem] text-stone-light">
+                    {drag && accepts ? "Solte aqui" : "Nada neste período"}
+                  </li>
+                )}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+
+      {drag && dragNode && (
+        <div
+          ref={ghostRef}
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-[250] rounded-[10px] border border-blue bg-surface px-2.5 py-2 text-ink shadow-card"
+          style={{ width: drag.width }}
+        >
+          <CardFace node={dragNode} done={false} pinned={false} tag={null} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function sameRects(a: Map<string, Rect>, b: Map<string, Rect>) {
+  if (a.size !== b.size) return false;
+  for (const [id, r] of a) {
+    const o = b.get(id);
+    if (!o || o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h) return false;
+  }
+  return true;
+}
+
+/**
+ * O traçado das setas. Cada cartão distribui as pontas ao longo da borda (em vez de juntar
+ * todas no meio), na ordem em que os vizinhos aparecem, para as linhas não se embolarem.
+ */
+function drawEdges(list: Edge[], rects: Map<string, Rect>) {
+  const shown = list.filter((e) => rects.has(e.from) && rects.has(e.to));
+  const mid = (id: string) => rects.get(id)!.y + rects.get(id)!.h / 2;
+  const outs = new Map<string, Edge[]>();
+  const ins = new Map<string, Edge[]>();
+  for (const e of shown) {
+    outs.set(e.from, [...(outs.get(e.from) ?? []), e]);
+    ins.set(e.to, [...(ins.get(e.to) ?? []), e]);
+  }
+  outs.forEach((l) => l.sort((a, b) => mid(a.to) - mid(b.to)));
+  ins.forEach((l) => l.sort((a, b) => mid(a.from) - mid(b.from)));
+  const port = (edgesAt: Edge[], e: Edge, r: Rect) => {
+    const step = Math.min(7, (r.h - 16) / Math.max(1, edgesAt.length - 1));
+    return r.y + r.h / 2 + (edgesAt.indexOf(e) - (edgesAt.length - 1) / 2) * step;
+  };
+
+  return shown.map((e) => {
+    const a = rects.get(e.from)!;
+    const b = rects.get(e.to)!;
+    const y1 = port(outs.get(e.from)!, e, a);
+    const y2 = port(ins.get(e.to)!, e, b);
+    let d: string;
+    if (b.x >= a.x + a.w) {
+      // da direita do pré-requisito até a esquerda de quem depende dele
+      const x1 = a.x + a.w;
+      const x2 = b.x - 1.5;
+      const bend = Math.max(11, (x2 - x1) / 2);
+      d = `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
+    } else if (b.x + b.w <= a.x) {
+      // quem depende ficou à esquerda (só acontece com disciplina já cursada fora de ordem)
+      const x1 = a.x;
+      const x2 = b.x + b.w + 1.5;
+      const bend = Math.max(11, (x1 - x2) / 2);
+      d = `M${x1},${y1} C${x1 - bend},${y1} ${x2 + bend},${y2} ${x2},${y2}`;
+    } else {
+      // mesma coluna (co-requisito): contorna pela esquerda dos cartões
+      const x = Math.min(a.x, b.x);
+      d = `M${a.x},${y1} C${x - 15},${y1} ${x - 15},${y2} ${b.x - 1.5},${y2}`;
+    }
+    return { edge: e, d };
+  });
+}

@@ -8,11 +8,14 @@ export default function ChoiceMenu<T extends string>({
   options,
   value,
   onChange,
+  align = "right",
 }: {
   label: string;
   options: [T, string][];
   value: T;
   onChange: (value: T) => void;
+  /** Lado do botão em que a lista abre encostada (à esquerda da página, use "left"). */
+  align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -59,7 +62,14 @@ export default function ChoiceMenu<T extends string>({
         <ChevronDown size={15} className={`text-stone transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div role="menu" onKeyDown={onMenuKey} className="absolute right-0 top-[calc(100%+6px)] z-70 w-44 rounded-lg border border-rule bg-surface p-1 shadow-card">
+        <div
+          role="menu"
+          onKeyDown={onMenuKey}
+          // lista longa (ex.: períodos) rola dentro do menu
+          className={`absolute top-[calc(100%+6px)] z-70 max-h-[min(60vh,340px)] w-44 overflow-y-auto rounded-lg border border-rule bg-surface p-1 shadow-card ${
+            align === "left" ? "left-0" : "right-0"
+          }`}
+        >
           {options.map(([v, text], i) => (
             <button
               key={v}

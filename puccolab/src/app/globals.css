@@ -210,6 +210,20 @@ button {
   }
 }
 
+/* Fluxograma: as setas somem enquanto os cartões deslizam para o lugar novo e voltam em seguida. */
+.flow-edges {
+  animation: flowEdges 0.4s ease-out both;
+}
+@keyframes flowEdges {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 /* Etiqueta dos ícones do menu minimizado: escondida até o hover/foco (regras abaixo). */
 .rail-tip {
   position: absolute;
