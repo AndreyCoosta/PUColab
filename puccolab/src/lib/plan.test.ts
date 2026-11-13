@@ -13,6 +13,7 @@ import {
   move,
   related,
   removeExtra,
+  removePeriod,
   sanitizePlan,
   samePlan,
   schedule,
@@ -360,6 +361,18 @@ describe("plano inicial e plano salvo", () => {
       extras: {},
     });
     expect(sanitizePlan(cur, { current: 2, done: [1], pins: "x" })).toEqual({ current: 2, until: 8, maxCredits: null, done: {}, pins: {}, extras: {} });
+  });
+
+  it("apaga um período à frente: os seguintes descem e o que não cabe fica para depois", () => {
+    const st = move(cur, move(cur, defaultPlan(cur, 3), "INF1316", 6), "INF1771", 7);
+    const cut = removePeriod(st, 5);
+    expect(cut.until).toBe(7);
+    expect(cut.pins).toEqual({ INF1316: 5, INF1771: 6 }); // o que era do 6º e do 7º desce junto
+    const s = schedule(cur, cut);
+    expectValid(cur, cut, s);
+    expect(columns(cur, cut, s).at(-1)!.kind).toBe("beyond"); // sobra disciplina além do 7º
+    expect(removePeriod(st, 3)).toBe(st); // o atual não se apaga
+    expect(removePeriod(st, 9)).toBe(st);
   });
 
   it("limita até onde projetar", () => {

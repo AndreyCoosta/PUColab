@@ -386,6 +386,22 @@ export function setUntil(st: PlanState, value: number): PlanState {
   return until === st.until ? st : { ...st, until };
 }
 
+/**
+ * Apaga um período à frente do atual: os seguintes passam a valer um número a menos. O que
+ * o aluno tinha posto nele vai para o período que ocupa o lugar; o resto se encaixa de novo
+ * (e o que não couber fica para depois do último período).
+ */
+export function removePeriod(st: PlanState, period: number): PlanState {
+  if (period <= st.current || period > st.until) return st;
+  const shift = (p: number) => (p > period ? p - 1 : p);
+  return {
+    ...st,
+    until: st.until - 1,
+    pins: Object.fromEntries(Object.entries(st.pins).map(([id, p]) => [id, shift(p)])),
+    extras: Object.fromEntries(Object.entries(st.extras).map(([id, e]) => [id, { ...e, period: shift(e.period) }])),
+  };
+}
+
 export function setMaxCredits(st: PlanState, value: number | null): PlanState {
   const maxCredits = value == null ? null : clamp(value, 1, 60);
   return maxCredits === st.maxCredits ? st : { ...st, maxCredits };

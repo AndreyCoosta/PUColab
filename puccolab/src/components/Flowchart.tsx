@@ -11,6 +11,7 @@ import {
   MAX_EXTRAS,
   MAX_UNTIL,
   addExtra,
+  removePeriod,
   withExtras,
   columns as buildColumns,
   move,
@@ -271,7 +272,7 @@ export default function Flowchart() {
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
         onMove={(id, period) => change((cur, p) => move(cur, p, id, period))}
         onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => setUntil(p, p.until + 1)) : undefined}
-        onRemovePeriod={plan.until > plan.current ? () => change((_, p) => setUntil(p, p.until - 1)) : undefined}
+        onRemovePeriod={(period) => change((_, p) => removePeriod(p, period))}
         edgeMode={edgeMode}
       />
 
@@ -289,10 +290,10 @@ export default function Flowchart() {
       {adding && (
         <FlowAddDialog
           subjects={allSubjects.filter((sub) => !curriculum.nodes.some((n) => n.id === sub.code || n.code === sub.code))}
-          periods={Array.from({ length: plan.until - plan.current + 1 }, (_, i) => plan.current + i)}
           onClose={() => setAdding(false)}
-          onAdd={(extra) => {
-            change((cur, p) => addExtra(cur, p, extra));
+          onAdd={(found) => {
+            // entra no período atual; dali o aluno arrasta para onde quiser
+            change((cur, p) => addExtra(cur, p, { ...found, period: p.current }));
             setAdding(false);
           }}
         />

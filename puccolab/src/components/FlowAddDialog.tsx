@@ -6,26 +6,22 @@ import type { Extra } from "@/lib/plan";
 import type { Subject } from "@/lib/types";
 import ComboField from "@/components/ComboField";
 
-const CREDITS = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: i === 0 ? "1 crédito" : `${i + 1} créditos` }));
-
 type Props = {
   /** Disciplinas do site que ainda não estão no fluxograma. */
   subjects: Subject[];
-  /** Períodos em que ela pode entrar (do atual ao último criado). */
-  periods: number[];
-  onAdd: (extra: Extra) => void;
+  /** A disciplina escolhida, já com os créditos oficiais (0 quando não se sabe). */
+  onAdd: (found: Omit<Extra, "period">) => void;
   onClose: () => void;
 };
 
 /**
  * Janela para pôr no fluxograma uma disciplina de fora do currículo do curso: uma das que o
  * site já tem (de outro curso, por exemplo) ou qualquer outra, pelo nome. O site não conhece
- * os pré-requisitos dela, então ela entra solta, só com créditos e período.
+ * os pré-requisitos dela, então ela entra solta; os créditos vêm da ementa oficial.
  */
-export default function FlowAddDialog({ subjects, periods, onAdd, onClose }: Props) {
+export default function FlowAddDialog({ subjects, onAdd, onClose }: Props) {
   const [text, setText] = useState("");
-  const [credits, setCredits] = useState("4");
-  const [period, setPeriod] = useState(String(periods[0]));
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -45,19 +41,31 @@ export default function FlowAddDialog({ subjects, periods, onAdd, onClose }: Pro
     };
   }, [onClose]);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const typed = text.trim();
     if (typed.length < 3) return setError("Escolha uma disciplina da lista ou digite o nome dela.");
     const upper = typed.toUpperCase();
     const known = subjects.find((s) => s.code === upper || `${s.code} · ${s.name}`.toUpperCase() === upper);
     // "ABC1234 Nome da disciplina": aproveita o código digitado.
     const coded = /^([A-Za-z]{3}\d{4})\s*[·\-–:]?\s*(.{3,})$/.exec(typed);
-    onAdd(
-      known
-        ? { code: known.code, name: known.name, credits: Number(credits), period: Number(period) }
-        : { code: coded ? coded[1].toUpperCase() : "", name: (coded ? coded[2] : typed).slice(0, 120), credits: Number(credits), period: Number(period) },
-    );
+    const code = known?.code ?? (coded ? coded[1].toUpperCase() : "");
+    const name = known?.name ?? (coded ? coded[2] : typed).slice(0, 120);
+    // Os créditos são os da ementa oficial da PUC-Rio; sem código (ou sem resposta), fica sem.
+    let credits = 0;
+    if (code) {
+      setBusy(true);
+      try {
+        const res = await fetch(`/api/creditos/${code}`);
+        const body = (await res.json()) as { credits?: number | null };
+        if (typeof body.credits === "number") credits = body.credits;
+      } catch {
+        // sem conexão: entra sem créditos
+      }
+      setBusy(false);
+    }
+    onAdd({ code, name, credits });
   }
 
   // Tab fica preso dentro da janela.
@@ -97,7 +105,7 @@ export default function FlowAddDialog({ subjects, periods, onAdd, onClose }: Pro
           </button>
         </div>
         <p className="mb-4 text-[.88rem] text-stone">
-          Para disciplinas de fora do currículo do seu curso. Ela entra no plano sem pré-requisitos; depois é só mover como as outras.
+          Para disciplinas de fora do currículo do seu curso. Ela entra no período em que você está, com os créditos oficiais da PUC-Rio e sem pré-requisitos; depois é só arrastar para o período que quiser.
         </p>
 
         <form onSubmit={submit} noValidate className="grid gap-4">
@@ -112,10 +120,6 @@ export default function FlowAddDialog({ subjects, periods, onAdd, onClose }: Pro
             allowCustom
             maxLength={130}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <ComboField label="Créditos" value={credits} onChange={setCredits} options={CREDITS} />
-            <ComboField label="Período" value={period} onChange={setPeriod} options={periods.map((p) => ({ value: String(p), label: `${p}º período` }))} />
-          </div>
           {error && (
             <p role="alert" className="text-[.85rem] text-red-deep">
               {error}
@@ -125,8 +129,8 @@ export default function FlowAddDialog({ subjects, periods, onAdd, onClose }: Pro
             <button type="button" onClick={onClose} className="btn btn-ghost">
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary min-w-[110px] justify-center">
-              Adicionar
+            <button type="submit" disabled={busy} className="btn btn-primary min-w-[110px] justify-center disabled:opacity-70">
+              {busy ? "Buscando…" : "Adicionar"}
             </button>
           </div>
         </form>

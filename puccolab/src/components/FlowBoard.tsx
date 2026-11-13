@@ -103,8 +103,8 @@ type Props = {
   onMove: (id: string, period: number) => void;
   /** Cria mais um período depois do último; ausente quando já está no limite. */
   onAddPeriod?: () => void;
-  /** Tira o último período (o que estiver nele fica para "depois"); ausente quando só resta o atual. */
-  onRemovePeriod?: () => void;
+  /** Apaga um período à frente do atual (os seguintes descem um número). */
+  onRemovePeriod: (period: number) => void;
   /**
    * Quais setas aparecem: todas; só as da disciplina em foco para o que ela tranca
    * diretamente ("direct") ou para tudo o que ela tranca em cadeia ("chain"); ou nenhuma.
@@ -487,12 +487,12 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                   <h2 className={`text-[.86rem] font-semibold leading-tight ${col.kind === "current" ? "text-blue-deep" : col.kind === "past" ? "text-stone" : ""}`}>
                     {columnTitle(col, plan)}
                   </h2>
-                  {onRemovePeriod && col === lastPeriod && col.kind === "future" && (
+                  {col.kind === "future" && !drag && (
                     <button
                       type="button"
-                      onClick={onRemovePeriod}
-                      aria-label={`Remover o ${col.period}º período`}
-                      title={col.ids.length ? `Remover o ${col.period}º período (as disciplinas dele ficam para depois)` : `Remover o ${col.period}º período`}
+                      onClick={() => onRemovePeriod(col.period)}
+                      aria-label={`Apagar o ${col.period}º período`}
+                      title={`Apagar o ${col.period}º período${col.ids.length ? " (as disciplinas dele são encaixadas nos outros)" : ""}`}
                       className="-my-1 -mr-1 cursor-pointer rounded-md p-1 text-stone-light hover:bg-chip hover:text-ink"
                     >
                       <X size={13} />

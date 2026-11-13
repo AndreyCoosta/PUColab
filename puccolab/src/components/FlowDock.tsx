@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowUpRight, Check, Trash2, X } from "lucide-react";
 import { usePlan } from "@/store/usePlan";
-import { dependentsOf, dropTargets, explain, move, removeExtra, setDone, unpin, type Curriculum, type FlowNode, type PlanState, type Schedule } from "@/lib/plan";
+import { dependentsOf, explain, removeExtra, setDone, unpin, type Curriculum, type FlowNode, type PlanState, type Schedule } from "@/lib/plan";
 import Checkbox from "@/components/Checkbox";
 
 type Props = {
@@ -19,15 +19,12 @@ type Props = {
 };
 
 /**
- * Painel da disciplina selecionada, preso ao rodapé da página: marcar como cursada, escolher
- * o período (os que não respeitam os pré-requisitos ficam riscados e dizem o motivo) e ver o
- * que ela exige e o que libera. É também o jeito de mover disciplinas no celular e pelo teclado.
+ * Painel da disciplina selecionada, preso ao rodapé da página: marcar como cursada e ver o
+ * que ela exige e o que libera. Mudar de período é arrastando o cartão no quadro.
  */
 export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpen, onClose, onSelect }: Props) {
   const change = usePlan((st) => st.change);
   const ref = useRef<HTMLElement>(null);
-  // Motivo do último período recusado em que a pessoa tocou.
-  const [refused, setRefused] = useState<string | null>(null);
 
   useEffect(() => {
     if (focusOnOpen) ref.current?.focus();
@@ -39,8 +36,6 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
 
   const done = s.done.has(id);
   const at = s.at[id];
-  const targets = dropTargets(curriculum, plan, id);
-  const periods = Object.keys(targets).map(Number);
   const why = node.extra ? "Disciplina de fora do currículo do curso, adicionada por você." : explain(curriculum, plan, s, id);
   // Só disciplina com código da PUC tem página de materiais no site.
   const hasPage = !node.group && /^[A-Z]{3}\d{4}$/.test(node.code);
@@ -57,13 +52,6 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
         : at > plan.until
           ? `fica para o ${at}º período, que ainda não foi criado`
           : `planejada para o ${at}º período`;
-
-  function choose(period: number) {
-    const reason = targets[period];
-    if (reason) return setRefused(reason);
-    setRefused(null);
-    change((cur, p) => move(cur, p, id, period));
-  }
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-60 flex justify-center px-3 pb-3 min-[761px]:left-[var(--sidebar-w)] min-[761px]:px-8 min-[761px]:pb-5">
@@ -102,46 +90,17 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
         <div className="mt-3 grid gap-x-7 gap-y-3.5 border-t border-rule pt-3 sm:grid-cols-2">
           <div>
             <Checkbox label="Já cursei" checked={done} onChange={(v) => change((cur, p) => setDone(cur, p, id, v))} />
-            <p id="flow-dock-periods" className="mb-1.5 mt-3 text-[.76rem] font-medium text-stone">
-              {done ? "Ou planejar para o período" : "Cursar no período"}
-            </p>
-            <div role="group" aria-labelledby="flow-dock-periods" className="flex flex-wrap gap-1.5">
-              {periods.map((p) => {
-                const reason = targets[p];
-                const here = !done && at === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => choose(p)}
-                    aria-pressed={here}
-                    aria-disabled={!!reason}
-                    aria-label={`${p}º período${reason ? `: ${reason}` : ""}`}
-                    title={reason ?? undefined}
-                    className={`h-8 min-w-9 rounded-lg px-2 text-[.82rem] font-medium tabular-nums ${
-                      here ? "bg-blue text-white" : reason ? "cursor-not-allowed text-stone-light line-through" : "bg-chip hover:brightness-110"
-                    }`}
-                  >
-                    {p}º
-                  </button>
-                );
-              })}
-              {plan.pins[id] != null && !done && (
-                <button
-                  type="button"
-                  onClick={() => change((_, p) => unpin(p, id))}
-                  title="Tira a escolha manual: a disciplina volta a ser encaixada sozinha"
-                  className="h-8 rounded-lg border border-rule px-2.5 text-[.8rem] font-medium text-stone hover:border-stone-light hover:text-ink"
-                >
-                  Automático
-                </button>
-              )}
-            </div>
-            {refused && (
-              <p role="status" className="mt-2 text-[.78rem] text-red-deep">
-                {refused}
-              </p>
+            {plan.pins[id] != null && !done && (
+              <button
+                type="button"
+                onClick={() => change((_, p) => unpin(p, id))}
+                title="Tira a escolha manual: a disciplina volta a ser encaixada sozinha"
+                className="mt-3 block h-8 rounded-lg border border-rule px-2.5 text-[.8rem] font-medium text-stone hover:border-stone-light hover:text-ink"
+              >
+                Voltar ao período automático
+              </button>
             )}
+            {!done && <p className="mt-3 text-[.78rem] text-stone">Para mudar de período, arraste a disciplina no quadro (no celular, segure o dedo nela).</p>}
           </div>
 
           <div className="grid content-start gap-2.5">
