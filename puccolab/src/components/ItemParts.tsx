@@ -113,8 +113,8 @@ export function SubjectTag({ code, name }: { code: string; name: string }) {
  */
 export function ProfessorBadge() {
   return (
-    <span className="group/prof relative inline-flex shrink-0 items-center rounded-md bg-blue-mist px-1 py-[2px] text-blue-deep">
-      <GraduationCap size={14} aria-hidden strokeWidth={2.2} />
+    <span className="group/prof relative inline-flex shrink-0 items-center text-blue">
+      <GraduationCap size={16} aria-hidden strokeWidth={2.2} />
       <span className="sr-only">Professor</span>
       <span
         aria-hidden
