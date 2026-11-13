@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ChevronDown, LogOut, ShieldCheck, User } from "lucide-react";
+import { ChevronDown, LogOut, User } from "lucide-react";
 import type { Profile } from "@/lib/types";
 import { isActive } from "@/lib/account";
 import { useStore } from "@/store/useStore";
@@ -21,7 +20,7 @@ export function Avatar({ size = 32 }: { size?: number }) {
   );
 }
 
-/** Botão de perfil no topo: avatar + nome, com menu (nome, situação da conta e Sair). */
+/** Botão de perfil no topo: avatar + nome, com menu (nome, aviso de punição com "i" para os detalhes, e Sair). */
 export default function ProfileMenu({ user, onLogout }: { user: Profile; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -82,16 +81,6 @@ export default function ProfileMenu({ user, onLogout }: { user: Profile; onLogou
             </div>
           )}
           <div className="border-t border-rule p-1.5">
-            {restricted && (
-              <Link
-                href="/conta"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[.9rem] hover:bg-paper"
-              >
-                <ShieldCheck size={15} className="text-stone" /> Situação da conta
-              </Link>
-            )}
             <button
               type="button"
               role="menuitem"
