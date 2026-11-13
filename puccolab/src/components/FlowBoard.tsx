@@ -350,7 +350,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
           <defs>
             {(Object.keys(TONES) as Tone[]).map((tone) => (
               <marker key={tone} id={`flow-arrow-${tone}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
-                <path d="M0.5,0.8 L7.5,4 L0.5,7.2 z" fill={TONES[tone].stroke} />
+                <path d="M1.6,1.9 L6.2,4 L1.6,6.1 z" fill={TONES[tone].stroke} stroke={TONES[tone].stroke} strokeWidth="1.6" strokeLinejoin="round" />
               </marker>
             ))}
           </defs>

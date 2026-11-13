@@ -378,14 +378,14 @@ function Legend() {
       <li className={item}>
         <svg aria-hidden width="26" height="10" viewBox="0 0 26 10">
           <path d="M1,5 H21" stroke="var(--color-stone-light)" strokeWidth="1.5" fill="none" />
-          <path d="M19,1.5 L25,5 L19,8.5 z" fill="var(--color-stone-light)" />
+          <path d="M20,2.6 L24,5 L20,7.4 z" fill="var(--color-stone-light)" stroke="var(--color-stone-light)" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
         Pré-requisito
       </li>
       <li className={item}>
         <svg aria-hidden width="26" height="10" viewBox="0 0 26 10">
           <path d="M1,5 H21" stroke="var(--color-stone-light)" strokeWidth="1.5" strokeDasharray="4 3" fill="none" />
-          <path d="M19,1.5 L25,5 L19,8.5 z" fill="var(--color-stone-light)" />
+          <path d="M20,2.6 L24,5 L20,7.4 z" fill="var(--color-stone-light)" stroke="var(--color-stone-light)" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
         Co-requisito (antes ou junto)
       </li>
