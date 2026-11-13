@@ -7,6 +7,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, rankComments, timeAgo } from "@/lib/utils";
 import { reasonLabel } from "@/lib/reports";
+import { blockedMessage } from "@/lib/account";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
@@ -14,6 +15,8 @@ import { CommentVotes, ProfessorTag } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
   const user = useStore((s) => s.user);
+  const commentBlocked = useStore((s) => blockedMessage(s.account, "comment"));
+  const reportBlocked = useStore((s) => blockedMessage(s.account, "report"));
   const addComment = useStore((s) => s.addComment);
   const deleteComment = useStore((s) => s.deleteComment);
   const showToast = useUI((s) => s.showToast);
@@ -89,7 +92,11 @@ export default function CommentsSection({ item }: { item: Item }) {
       <h2 className="mb-3 text-[1.02rem] font-semibold">
         {n} {n === 1 ? "comentário" : "comentários"}
       </h2>
-      {user ? (
+      {user && commentBlocked ? (
+        <p className="mb-[18px] rounded-xl border border-gold/50 bg-gold-mist p-3.5 text-[.85rem] text-ink">
+          {commentBlocked}
+        </p>
+      ) : user ? (
       <form onSubmit={submit} className="mb-[18px] rounded-xl border border-rule bg-surface p-3.5">
         <textarea
           value={body}
@@ -143,7 +150,7 @@ export default function CommentsSection({ item }: { item: Item }) {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => (user ? setToReport(c.id) : showToast("Entre na sua conta para denunciar."))}
+                      onClick={() => (!user ? showToast("Entre na sua conta para denunciar.") : reportBlocked ? showToast(reportBlocked) : setToReport(c.id))}
                       aria-label="Denunciar comentário"
                       title="Denunciar comentário"
                       aria-haspopup="dialog"

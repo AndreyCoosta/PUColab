@@ -153,6 +153,11 @@ export function notificationCategory(n: Pick<AppNotification, "type" | "isTest">
   return "normal";
 }
 
+/** Aviso da moderação sobre a conta (e não sobre uma publicação). */
+export function isAccountNotice(n: Pick<AppNotification, "type" | "title">) {
+  return n.type === "moderation" && /^(Sua conta|Seu banimento|Sua suspensão)/.test(n.title ?? "");
+}
+
 /** Para onde a notificação leva ao clicar (mensagem da plataforma não leva a lugar nenhum). */
 export function notificationHref(n: AppNotification): string | null {
   switch (n.type) {
@@ -164,6 +169,8 @@ export function notificationHref(n: AppNotification): string | null {
     case "blocked":
       return n.itemId ? `/admin?aba=conteudo&item=${n.itemId}` : "/admin?aba=conteudo";
   }
+  // Aviso sobre a própria conta (suspensão, banimento, retirada): abre a situação da conta.
+  if (isAccountNotice(n)) return "/conta";
   if (!n.itemId || !n.itemKind) return null;
   const post = `/${n.itemKind}/${n.itemId}`;
   // Comentário: rola até ele na página do post.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, EyeOff, FileText, Flag, FlaskConical, Hourglass, LayoutDashboard, MessageSquare, RefreshCw, ScrollText, Send, ShieldAlert, ShieldCheck, UserCheck, Users } from "lucide-react";
+import { Ban, Clock, EyeOff, FileText, Flag, FlaskConical, Hourglass, LayoutDashboard, MessageSquare, RefreshCw, ScrollText, Send, ShieldAlert, ShieldCheck, UserCheck, Users } from "lucide-react";
 import { adminApi, type Overview } from "@/lib/admin";
 import CaseQueue from "@/components/admin/CaseQueue";
 import ModerationHistory from "@/components/admin/ModerationHistory";
@@ -124,6 +124,8 @@ function OverviewTab({
     { label: "Suspensos pela moderação", value: overview.suspended, Icon: Ban, tone: "red", tab: "conteudo" },
     { label: "Removidos pela moderação", value: overview.removed, Icon: EyeOff, tab: "conteudo", hint: "Escondidos, não apagados" },
     { label: "Em análise no antivírus", value: overview.scanning, Icon: Hourglass, tone: "gold", tab: "conteudo" },
+    { label: "Contas suspensas", value: overview.users_suspended, Icon: Clock, tone: "gold", hint: "Só podem votar até o prazo" },
+    { label: "Contas banidas", value: overview.users_banned, Icon: Ban, hint: "Só veem e baixam" },
     { label: "Usuários", value: overview.users, Icon: Users, hint: `${overview.admins} ${overview.admins === 1 ? "admin" : "admins"}` },
     { label: "Fóruns", value: overview.posts, Icon: MessageSquare },
     { label: "Materiais", value: overview.materials, Icon: FileText },

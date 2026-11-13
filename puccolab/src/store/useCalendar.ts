@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
+import { useStore } from "@/store/useStore";
 import type { CalendarEvent, CalendarKind, EventColor, Recurrence } from "@/lib/types";
 
 type Row = {
@@ -94,6 +95,9 @@ export const useCalendar = create<State>()((set, get) => ({
   },
 
   add: async (e, notify = false) => {
+    // Conta suspensa ou banida não cria eventos (o banco também barra, 0020).
+    const denied = useStore.getState().blocked("publish");
+    if (denied) return { ok: false, error: denied };
     const { data, error } = await createClient().from("calendar_events").insert({ ...toRow(e), notify }).select(COLS).single();
     if (error || !data) return { ok: false, error: rlsError(error?.message) };
     set({ events: [...get().events, toEvent(data as Row)].sort(byStart), focusDay: new Date(e.startsAt) });

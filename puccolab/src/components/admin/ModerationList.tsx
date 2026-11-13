@@ -2,19 +2,25 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
+import { ExternalLink, Gavel, RotateCcw, Trash2 } from "lucide-react";
 import { adminApi, type ModerationItem } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
 import { timeAgo } from "@/lib/utils";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import AccountSanctionFields, { choiceEndsAt, choiceValid, initialChoice, type SanctionChoice } from "@/components/admin/AccountSanctionFields";
+import UserContextPanel, { RestrictionTag } from "@/components/admin/UserContextPanel";
 
-/** Conteúdo fora do ar: bloqueado ou em análise no antivírus, e suspenso pela moderação. */
+/**
+ * Conteúdo fora do ar: bloqueado ou em análise no antivírus, suspenso e removido pela moderação.
+ * "Punir autor…" suspende ou bane a conta de quem publicou (ex.: material malicioso).
+ */
 export default function ModerationList({ onChanged, focus }: { onChanged: () => void; focus?: string }) {
   const [rows, setRows] = useState<ModerationItem[] | null>(null);
   const [error, setError] = useState("");
   const [toDelete, setToDelete] = useState<ModerationItem | null>(null);
+  const [toPunish, setToPunish] = useState<ModerationItem | null>(null);
   const [busy, setBusy] = useState(false);
   const showToast = useUI((s) => s.showToast);
   const reloadItems = useStore((s) => s.load);
@@ -94,7 +100,12 @@ export default function ModerationList({ onChanged, focus }: { onChanged: () => 
         {(r) => (
           <>
             <p className="mt-1 text-[.84rem] text-red-deep">{r.scan_reason ?? "Bloqueado na verificação."}</p>
-            <div className="mt-2.5 flex gap-2">
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {r.author_id && (
+                <button type="button" onClick={() => setToPunish(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
+                  <Gavel size={14} /> Punir autor…
+                </button>
+              )}
               <button type="button" onClick={() => setToDelete(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
                 <Trash2 size={14} /> Apagar registro
               </button>
@@ -117,6 +128,11 @@ export default function ModerationList({ onChanged, focus }: { onChanged: () => 
               <button type="button" onClick={() => unsuspend(r.id)} className="btn btn-ghost">
                 <RotateCcw size={14} /> Reativar
               </button>
+              {r.author_id && (
+                <button type="button" onClick={() => setToPunish(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
+                  <Gavel size={14} /> Punir autor…
+                </button>
+              )}
               <button type="button" onClick={() => setToDelete(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
                 <Trash2 size={14} /> Apagar
               </button>
@@ -140,6 +156,11 @@ export default function ModerationList({ onChanged, focus }: { onChanged: () => 
               <button type="button" onClick={() => restore(r.id)} className="btn btn-ghost">
                 <RotateCcw size={14} /> Restaurar
               </button>
+              {r.author_id && (
+                <button type="button" onClick={() => setToPunish(r)} className="btn btn-ghost text-red-deep hover:bg-red-mist">
+                  <Gavel size={14} /> Punir autor…
+                </button>
+              )}
             </div>
           </>
         )}
@@ -148,6 +169,18 @@ export default function ModerationList({ onChanged, focus }: { onChanged: () => 
       <Section title="Em análise no antivírus" empty="Nada sendo analisado agora." rows={scanning} tone="gold">
         {() => <p className="mt-1 text-[.84rem] text-stone">Aguardando o resultado do VirusTotal; só o autor vê por enquanto.</p>}
       </Section>
+
+      {toPunish && (
+        <PunishUserDialog
+          key={toPunish.id}
+          row={toPunish}
+          onCancel={() => setToPunish(null)}
+          onDone={async (message) => {
+            setToPunish(null);
+            await refresh(message);
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -200,16 +233,65 @@ function Section({
                 <span className="rounded bg-chip px-2 py-[3px] text-stone">{r.kind === "material" ? "Material" : "Publicação"}</span>
                 <span className="rounded bg-chip px-2 py-[3px] font-mono text-stone">{r.subject_code}</span>
                 {r.is_test && <span className="rounded bg-gold-mist px-2 py-[3px] text-gold-deep">Teste</span>}
+                <RestrictionTag restriction={r.author_restriction} />
               </div>
               <p className="mt-1.5 font-semibold leading-snug">{r.title}</p>
               <p className="text-[.78rem] text-stone-light">
                 {r.author_name ?? "—"} · publicado {timeAgo(r.created_at)}
               </p>
               {children(r)}
+              {r.author_id && (
+                <div className="-mx-4 -mb-4 mt-3">
+                  <UserContextPanel key={`${r.author_id}-${r.author_restriction}`} userId={r.author_id} name={r.author_name} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** Suspender ou banir a conta de quem publicou um conteúdo fora do ar (ex.: material malicioso). */
+function PunishUserDialog({ row, onCancel, onDone }: { row: ModerationItem; onCancel: () => void; onDone: (message: string) => void }) {
+  const showToast = useUI((s) => s.showToast);
+  // Arquivo infectado costuma ser sem querer: o padrão é a suspensão curta, não o banimento.
+  const [choice, setChoice] = useState<SanctionChoice>(initialChoice("suspension"));
+  const [note, setNote] = useState(row.scan_status === "blocked" ? "Envio de arquivo bloqueado pelo antivírus (material malicioso)." : "");
+  const [busy, setBusy] = useState(false);
+
+  async function confirm() {
+    if (choice.kind === "none") return;
+    setBusy(true);
+    const res = await adminApi.sanctionUser(row.author_id!, { kind: choice.kind, endsAt: choiceEndsAt(choice), note, itemId: row.id });
+    setBusy(false);
+    if (!res.ok) return showToast(res.error);
+    onDone(choice.kind === "ban" ? "Conta banida. A pessoa foi avisada." : "Conta suspensa. A pessoa foi avisada.");
+  }
+
+  return (
+    <ConfirmDialog
+      open
+      title="Punir quem publicou"
+      message={
+        <>
+          <p>
+            Por “{row.title}”. A pessoa recebe um aviso com a justificativa. A punição fica no histórico e pode ser retirada depois.
+          </p>
+          <AccountSanctionFields value={choice} onChange={setChoice} authorName={row.author_name} restriction={row.author_restriction} allowNone={false} />
+          <label className="mt-1 flex flex-col gap-1 text-[.82rem] font-medium text-stone">
+            Justificativa (obrigatória, vai para a pessoa)
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} className="field resize-y" />
+          </label>
+        </>
+      }
+      confirmLabel={choice.kind === "ban" ? "Banir a conta" : "Suspender a conta"}
+      busyLabel="Aguarde…"
+      busy={busy}
+      confirmDisabled={note.trim().length < 5 || !choiceValid(choice)}
+      onConfirm={confirm}
+      onCancel={onCancel}
+    />
   );
 }

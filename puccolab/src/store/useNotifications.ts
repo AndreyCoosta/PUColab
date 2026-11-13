@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { useStore } from "@/store/useStore";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   type AppNotification,
@@ -111,7 +112,11 @@ export const useNotifications = create<State>()((set, get) => ({
       .channel(`notifications:${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, () => {
         clearTimeout(reloadTimer);
-        reloadTimer = setTimeout(() => void get().load(), 300);
+        reloadTimer = setTimeout(() => {
+          void get().load();
+          // Um aviso de suspensão/banimento (ou de retirada) muda o que a conta pode fazer.
+          void useStore.getState().refreshAccount();
+        }, 300);
       })
       .subscribe();
   },

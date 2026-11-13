@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import type { SanctionKind } from "@/lib/account";
 
 /**
  * Chamadas do painel de admin. Todas vão para funções do banco (migração 0018) que conferem
@@ -22,6 +23,8 @@ export type Overview = {
   suspended: number;
   removed: number;
   test_items: number;
+  users_suspended: number;
+  users_banned: number;
 };
 
 /** Situação de uma denúncia (cada uma segue o veredito do motivo dela no caso). */
@@ -58,6 +61,8 @@ export type ModerationCase = {
   body: string | null;
   author_id: string | null;
   author_name: string | null;
+  /** Punição valendo na conta do autor. */
+  author_restriction: SanctionKind | null;
   status: CaseStatus;
   outcome: "absolved" | "punished" | null;
   assigned_to: string | null;
@@ -81,8 +86,47 @@ export type ReportDetail = {
   details: string | null;
   status: ReportStatus;
   created_at: string;
+  reporter_id: string | null;
   reporter: { display_name: string | null } | null;
 };
+
+/** Taxa de acerto de um denunciante (confirmadas = resolved, improcedentes = dismissed). */
+export type ReporterStats = { user_id: string; confirmed: number; dismissed: number; pending: number };
+
+/** Uma punição de conta, como aparece no contexto do autor. */
+export type Sanction = {
+  id: string;
+  kind: SanctionKind;
+  reasons: string[];
+  note: string;
+  starts_at: string;
+  ends_at: string | null;
+  target_title: string | null;
+  lifted_at: string | null;
+  lift_note: string | null;
+  created_by_name: string | null;
+  active: boolean;
+};
+
+/** Contexto do autor para quem modera: o que já foi moderado dele e as punições. */
+export type UserContext = {
+  user_id: string;
+  display_name: string | null;
+  is_admin: boolean;
+  joined_at: string;
+  items: number;
+  comments: number;
+  items_suspended: number;
+  items_removed: number;
+  comments_removed: number;
+  items_blocked: number;
+  reports_confirmed_against: number;
+  restriction: SanctionKind | null;
+  sanctions: Sanction[];
+};
+
+/** Punição de conta escolhida no painel. */
+export type SanctionInput = { kind: SanctionKind; endsAt: string | null; note: string; reasons?: string[]; caseId?: string; itemId?: string };
 
 /** Uma ação no histórico de moderação. */
 export type LogEntry = {
@@ -94,6 +138,7 @@ export type LogEntry = {
   target_title: string | null;
   reasons: string[] | null;
   note: string | null;
+  ends_at: string | null;
   created_at: string;
   admin: { display_name: string | null } | null;
   target_user: { display_name: string | null } | null;
@@ -108,6 +153,9 @@ export const LOG_ACTION_LABEL: Record<string, string> = {
   unsuspend: "reativou",
   restore: "restaurou",
   delete: "apagou de vez",
+  suspend_user: "suspendeu a conta de",
+  ban_user: "baniu a conta de",
+  lift_sanction: "retirou a punição de",
 };
 
 export type ModerationItem = {
@@ -116,6 +164,8 @@ export type ModerationItem = {
   title: string;
   subject_code: string;
   author_name: string | null;
+  author_id: string | null;
+  author_restriction: SanctionKind | null;
   scan_status: "pending" | "clean" | "blocked";
   scan_reason: string | null;
   suspended_at: string | null;
@@ -156,6 +206,19 @@ export const adminApi = {
   moderationItems: () => rpc<ModerationItem[]>("admin_moderation_items"),
   suspend: (itemId: string, reason: string) => rpc<null>("admin_suspend_item", { p_item: itemId, p_reason: reason }),
   unsuspend: (itemId: string) => rpc<null>("admin_unsuspend_item", { p_item: itemId }),
+  sanctionUser: (userId: string, s: SanctionInput) =>
+    rpc<string>("admin_sanction_user", {
+      p_user: userId,
+      p_kind: s.kind,
+      p_ends_at: s.kind === "suspension" ? s.endsAt : null,
+      p_note: s.note,
+      p_reasons: s.reasons ?? [],
+      p_case: s.caseId ?? null,
+      p_item: s.itemId ?? null,
+    }),
+  liftSanction: (sanctionId: string, note: string) => rpc<null>("admin_lift_sanction", { p_sanction: sanctionId, p_note: note }),
+  userContext: (userId: string) => rpc<UserContext | null>("admin_user_context", { p_user: userId }),
+  reporterStats: (userIds: string[]) => rpc<ReporterStats[]>("admin_reporter_stats", { p_users: userIds }),
   searchUsers: (query: string) => rpc<UserHit[]>("admin_search_users", { p_query: query }),
   broadcastPreview: (audience: Audience, values: string[]) =>
     rpc<number>("admin_broadcast_preview", { p_audience: audience, p_values: values }),
@@ -166,7 +229,7 @@ export const adminApi = {
   async caseReports(caseId: string): Promise<Res<ReportDetail[]>> {
     const { data, error } = await createClient()
       .from("reports")
-      .select("id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+      .select("id, reason, details, status, created_at, reporter_id, reporter:profiles!reports_reporter_id_fkey(display_name)")
       .eq("case_id", caseId)
       .order("created_at", { ascending: false });
     if (error) return { ok: false, error: "Não foi possível carregar as denúncias." };
@@ -178,7 +241,7 @@ export const adminApi = {
     const { data, error } = await createClient()
       .from("moderation_log")
       .select(
-        "id, action, target_type, item_id, comment_id, target_title, reasons, note, created_at, admin:profiles!moderation_log_admin_id_fkey(display_name), target_user:profiles!moderation_log_target_user_id_fkey(display_name)",
+        "id, action, target_type, item_id, comment_id, target_title, reasons, note, ends_at, created_at, admin:profiles!moderation_log_admin_id_fkey(display_name), target_user:profiles!moderation_log_target_user_id_fkey(display_name)",
       )
       .order("created_at", { ascending: false })
       .limit(limit);

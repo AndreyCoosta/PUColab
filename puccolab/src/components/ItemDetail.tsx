@@ -14,6 +14,7 @@ import ItemCard from "@/components/ItemCard";
 import { EmptyState, ModerationBadges, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 import { adminApi } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
+import { blockedMessage } from "@/lib/account";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -84,6 +85,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const addDownload = useStore((s) => s.addDownload);
   const saved = useStore((s) => s.savedIds.includes(id));
   const userId = useStore((s) => s.user?.id);
+  const reportBlocked = useStore((s) => blockedMessage(s.account, "report"));
   const deleteItem = useStore((s) => s.deleteItem);
   const { showToast } = useUI();
   const router = useRouter();
@@ -278,7 +280,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           {!isAuthor && (
             <button
               type="button"
-              onClick={() => (userId ? setReportOpen(true) : showToast("Entre na sua conta para denunciar."))}
+              onClick={() => (!userId ? showToast("Entre na sua conta para denunciar.") : reportBlocked ? showToast(reportBlocked) : setReportOpen(true))}
               disabled={alreadyReported}
               aria-haspopup="dialog"
               title={alreadyReported ? "Você já denunciou esta publicação" : undefined}

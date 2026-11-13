@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fileRejection, fileType, MATERIALS_BUCKET } from "@/lib/files";
 import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
 import type { ReportReason, ReportTarget } from "@/lib/reports";
+import { blockedMessage, type AccountAction, type AccountStatus } from "@/lib/account";
 
 type CommentRow = {
   id: string;
@@ -143,9 +144,15 @@ type State = {
   mySubjects: string[];
   /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
   reported: { items: string[]; comments: string[] };
+  /** Punição valendo na conta (suspensão ou banimento), ou null. */
+  account: AccountStatus | null;
   loadError: string | null;
   load: () => Promise<void>;
   setUser: (user: Profile | null) => Promise<void>;
+  /** Relê a situação da conta (depois de um aviso da moderação, ou quando a suspensão acaba). */
+  refreshAccount: () => Promise<void>;
+  /** Mensagem se a conta não pode fazer isso agora, ou null. */
+  blocked: (action: AccountAction) => string | null;
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
@@ -170,6 +177,7 @@ export const useStore = create<State>()((set, get) => ({
   user: null,
   mySubjects: [],
   reported: { items: [], comments: [] },
+  account: null,
   loadError: null,
 
   load: async () => {
@@ -191,21 +199,23 @@ export const useStore = create<State>()((set, get) => ({
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], reported: { items: [], comments: [] } });
+      set({ user: null, account: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine, reports] = await Promise.all([
+    const [votes, commentVotes, saved, mine, reports, account] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
       supabase.from("user_subjects").select("subject_code").order("created_at"),
       // Só as do próprio usuário (um admin enxerga todas pelo RLS).
       supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
+      supabase.rpc("my_account_status"),
     ]);
     const myReports = reports.data ?? [];
     set({
       user,
+      account: (account.data as AccountStatus | null) ?? null,
       reported: {
         items: myReports.filter((r) => r.target_type === "item" && r.item_id).map((r) => r.item_id as string),
         comments: myReports.filter((r) => r.target_type === "comment" && r.comment_id).map((r) => r.comment_id as string),
@@ -217,9 +227,19 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
+  refreshAccount: async () => {
+    if (!get().user) return;
+    const { data, error } = await createClient().rpc("my_account_status");
+    if (!error) set({ account: (data as AccountStatus | null) ?? null });
+  },
+
+  blocked: (action) => blockedMessage(get().account, action),
+
   vote: async (id, dir) => {
     const { user, myVotes } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("vote");
+    if (denied) return { ok: false, error: denied };
     const current = myVotes[id] ?? 0;
     const next = current === dir ? 0 : dir;
     const applyDelta = (delta: number, value: number) =>
@@ -243,6 +263,8 @@ export const useStore = create<State>()((set, get) => ({
   voteComment: async (itemId, commentId, dir) => {
     const { user, myCommentVotes } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("vote");
+    if (denied) return { ok: false, error: denied };
     const current = myCommentVotes[commentId] ?? 0;
     const next = current === dir ? 0 : dir;
     const applyDelta = (delta: number, value: number) =>
@@ -289,6 +311,8 @@ export const useStore = create<State>()((set, get) => ({
   addItem: async ({ kind, subjectCode, title, text, category, file, isTest = false }) => {
     const { user } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("publish");
+    if (denied) return { ok: false, error: denied };
     const supabase = createClient();
 
     if (kind === "material" && !file) return { ok: false, error: "Anexe o arquivo do material." };
@@ -333,6 +357,8 @@ export const useStore = create<State>()((set, get) => ({
 
   addComment: async (id, body) => {
     if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("comment");
+    if (denied) return { ok: false, error: denied };
     const { data, error } = await createClient()
       .from("comments")
       .insert({ item_id: id, body })
@@ -401,6 +427,8 @@ export const useStore = create<State>()((set, get) => ({
 
   report: async (target, reason, details) => {
     if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("report");
+    if (denied) return { ok: false, error: denied };
     const { error } = await createClient()
       .from("reports")
       .insert({
@@ -426,6 +454,8 @@ export const useStore = create<State>()((set, get) => ({
 
   ensureSubject: async (code, name) => {
     if (!get().user) return { ok: false, error: NEED_LOGIN };
+    const denied = get().blocked("publish");
+    if (denied) return { ok: false, error: denied };
     if (get().subjects.some((s) => s.code === code)) return { ok: true };
     const { error } = await createClient().from("subjects").insert({ code, name });
     // 23505 = já existe (alguém criou enquanto o formulário estava aberto): segue normalmente.

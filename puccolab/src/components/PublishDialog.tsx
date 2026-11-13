@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronLeft, X } from "lucide-react";
 import { useStore } from "@/store/useStore";
+import { blockedMessage } from "@/lib/account";
 import { useUI, type PublishStep } from "@/store/useUI";
 import PublishForm from "@/components/PublishForm";
 
@@ -32,6 +33,7 @@ const OPTIONS: { kind: PublishKind; title: string; text: string; examples: strin
 export default function PublishDialog() {
   const { publish, publishBusy, publishDirty, openPublish, closePublish } = useUI();
   const user = useStore((s) => s.user);
+  const blocked = useStore((s) => blockedMessage(s.account, "publish"));
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -154,6 +156,8 @@ export default function PublishDialog() {
               Entrar ou criar conta
             </Link>
           </div>
+        ) : blocked ? (
+          <p className="rounded-xl bg-gold-mist px-4 py-3 text-[.92rem] text-ink">{blocked}</p>
         ) : option ? (
           // key: formulário limpo ao trocar de tipo
           <PublishForm key={option.kind} kind={option.kind} />

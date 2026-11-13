@@ -10,8 +10,12 @@ import {
   type CaseFilter,
   type ModerationCase,
   type ReportDetail,
+  type ReporterStats,
   type Verdict,
 } from "@/lib/admin";
+import { REPORTER_BADGE_LABEL, reporterBadge, type ReporterBadge } from "@/lib/account";
+import AccountSanctionFields, { choiceEndsAt, choiceValid, initialChoice, type SanctionChoice } from "@/components/admin/AccountSanctionFields";
+import UserContextPanel, { RestrictionTag } from "@/components/admin/UserContextPanel";
 import { reasonLabel } from "@/lib/reports";
 import { timeAgo } from "@/lib/utils";
 import { useStore } from "@/store/useStore";
@@ -34,6 +38,13 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 };
 
 type Decision = { c: ModerationCase; mode: "absolve" | "punish" };
+
+const BADGE_STYLE: Record<ReporterBadge, string> = {
+  trusted: "bg-green-mist text-green-deep",
+  neutral: "bg-chip text-stone",
+  unreliable: "bg-red-mist text-red-deep",
+  new: "bg-chip text-stone-light",
+};
 
 /**
  * Casos de moderação: cada conteúdo denunciado, com as denúncias por motivo.
@@ -143,6 +154,7 @@ export default function CaseQueue({ onChanged, focus }: { onChanged: () => void;
               onDecide={(mode) => setDecision({ c, mode })}
               onSuspend={() => run(() => adminApi.suspend(c.item_id!, "Em análise pela moderação"), "Publicação suspensa durante a análise.")}
               onUnsuspend={() => run(() => adminApi.unsuspend(c.item_id!), "Publicação reativada.")}
+              onContextChanged={() => setVersion((v) => v + 1)}
               onRestore={() =>
                 run(
                   () => adminApi.restore(c.target_type, (c.target_type === "item" ? c.item_id : c.comment_id)!, "Restaurado pela moderação."),
@@ -160,11 +172,30 @@ export default function CaseQueue({ onChanged, focus }: { onChanged: () => void;
           decision={decision}
           busy={busy}
           onCancel={() => setDecision(null)}
-          onConfirm={async (reasons, note) => {
+          onConfirm={async (reasons, note, account) => {
             const { c, mode } = decision;
             const ok = await run(
-              () => (mode === "absolve" ? adminApi.absolve(c.id, reasons, note) : adminApi.punish(c.id, reasons, note)),
-              mode === "absolve" ? "Motivos absolvidos." : "Punição aplicada: o conteúdo foi escondido e o autor avisado.",
+              async () => {
+                if (mode === "absolve") return adminApi.absolve(c.id, reasons, note);
+                const res = await adminApi.punish(c.id, reasons, note);
+                if (!res.ok || account.kind === "none" || !c.author_id) return res;
+                // O conteúdo já foi escondido; a conta é punida em seguida, ligada ao caso.
+                const s = await adminApi.sanctionUser(c.author_id, {
+                  kind: account.kind,
+                  endsAt: choiceEndsAt(account),
+                  note,
+                  reasons,
+                  caseId: c.id,
+                });
+                return s.ok ? { ok: true as const } : { ok: false as const, error: `O conteúdo foi escondido, mas a conta não foi punida: ${s.error}` };
+              },
+              mode === "absolve"
+                ? "Motivos absolvidos."
+                : account.kind === "ban"
+                  ? "Punição aplicada: conteúdo escondido e conta banida."
+                  : account.kind === "suspension"
+                    ? "Punição aplicada: conteúdo escondido e conta suspensa."
+                    : "Punição aplicada: o conteúdo foi escondido e o autor avisado.",
             );
             if (ok) setDecision(null);
           }}
@@ -205,6 +236,7 @@ function CaseCard({
   onSuspend,
   onUnsuspend,
   onRestore,
+  onContextChanged,
 }: {
   c: ModerationCase;
   me: string | undefined;
@@ -216,9 +248,11 @@ function CaseCard({
   onSuspend: () => void;
   onUnsuspend: () => void;
   onRestore: () => void;
+  onContextChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<ReportDetail[] | null>(null);
+  const [stats, setStats] = useState<Record<string, ReporterStats>>({});
   const closed = c.status === "closed";
   const mine = c.assigned_to !== null && c.assigned_to === me;
   const someoneElse = c.assigned_to !== null && !mine;
@@ -234,7 +268,14 @@ function CaseCard({
     setOpen(next);
     if (next && !details) {
       const res = await adminApi.caseReports(c.id);
-      setDetails(res.ok ? res.data : []);
+      const list = res.ok ? res.data : [];
+      setDetails(list);
+      // Taxa de acerto de cada denunciante (só admins veem).
+      const ids = [...new Set(list.map((d) => d.reporter_id).filter((x): x is string => !!x))];
+      if (ids.length) {
+        const st = await adminApi.reporterStats(ids);
+        if (st.ok) setStats(Object.fromEntries(st.data.map((s) => [s.user_id, s])));
+      }
     }
   }
 
@@ -258,6 +299,7 @@ function CaseCard({
           {c.item_suspended && <span className="rounded bg-red-mist px-2 py-[3px] text-red-deep">Suspensa</span>}
           {c.target_removed && <span className="rounded bg-red-mist px-2 py-[3px] text-red-deep">Removido</span>}
           {!c.target_exists && <span className="rounded bg-chip px-2 py-[3px] text-stone-light">Já apagado</span>}
+          <RestrictionTag restriction={c.author_restriction} />
           <span className={`ml-auto rounded px-2 py-[3px] ${status.cls}`}>{status.text}</span>
         </div>
 
@@ -342,6 +384,7 @@ function CaseCard({
         </div>
       </div>
 
+      {c.author_id && <UserContextPanel key={`${c.author_id}-${c.author_restriction}`} userId={c.author_id} name={c.author_name} onChanged={onContextChanged} />}
       <button
         type="button"
         onClick={toggle}
@@ -365,6 +408,7 @@ function CaseCard({
                     por {d.reporter?.display_name ?? "conta apagada"} · {timeAgo(d.created_at)}
                   </span>
                 </div>
+                {d.reporter_id && stats[d.reporter_id] && <ReporterLine s={stats[d.reporter_id]} />}
                 {d.details && <p className="mt-1 whitespace-pre-wrap text-stone">{d.details}</p>}
               </li>
             ))
@@ -372,6 +416,23 @@ function CaseCard({
         </ul>
       )}
     </article>
+  );
+}
+
+/** Taxa de acerto do denunciante: "8 de 10 denúncias confirmadas" + selo. */
+function ReporterLine({ s }: { s: ReporterStats }) {
+  const decided = s.confirmed + s.dismissed;
+  const badge = reporterBadge(s.confirmed, s.dismissed);
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-2 text-[.76rem] text-stone">
+      <span>
+        {decided === 0
+          ? "Nenhuma denúncia decidida ainda"
+          : `${s.confirmed} de ${decided} ${decided === 1 ? "denúncia confirmada" : "denúncias confirmadas"}`}
+        {s.pending > 0 ? ` · ${s.pending} em aberto` : ""}
+      </span>
+      <span className={`rounded px-1.5 py-px font-semibold ${BADGE_STYLE[badge]}`}>{REPORTER_BADGE_LABEL[badge]}</span>
+    </p>
   );
 }
 
@@ -385,12 +446,13 @@ function DecisionDialog({
   decision: Decision;
   busy: boolean;
   onCancel: () => void;
-  onConfirm: (reasons: string[], note: string) => void;
+  onConfirm: (reasons: string[], note: string, account: SanctionChoice) => void;
 }) {
   const { c, mode } = decision;
   const pending = c.reasons.filter((r) => r.verdict === "pending");
   const [chosen, setChosen] = useState<string[]>(pending.length === 1 ? [pending[0].reason] : []);
   const [note, setNote] = useState("");
+  const [account, setAccount] = useState<SanctionChoice>(initialChoice());
   const punish = mode === "punish";
   const noteOk = !punish || note.trim().length >= 5;
   const toggle = (r: string) => setChosen((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
@@ -435,13 +497,16 @@ function DecisionDialog({
             {punish ? "Justificativa (obrigatória, vai para o autor)" : "Observação (opcional, fica no histórico)"}
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} className="field resize-y" />
           </label>
+          {punish && c.author_id && (
+            <AccountSanctionFields value={account} onChange={setAccount} authorName={c.author_name} restriction={c.author_restriction} />
+          )}
         </>
       }
-      confirmLabel={punish ? "Aplicar punição" : "Absolver"}
+      confirmLabel={punish ? (account.kind === "ban" ? "Punir e banir" : account.kind === "suspension" ? "Punir e suspender" : "Aplicar punição") : "Absolver"}
       busyLabel="Aguarde…"
       busy={busy}
-      confirmDisabled={chosen.length === 0 || !noteOk}
-      onConfirm={() => onConfirm(chosen, note)}
+      confirmDisabled={chosen.length === 0 || !noteOk || (punish && !choiceValid(account))}
+      onConfirm={() => onConfirm(chosen, note, account)}
       onCancel={onCancel}
     />
   );

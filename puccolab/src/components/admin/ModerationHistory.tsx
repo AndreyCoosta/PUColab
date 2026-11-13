@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { adminApi, LOG_ACTION_LABEL, type LogEntry } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
 import { timeAgo } from "@/lib/utils";
+import { formatDateTime } from "@/lib/account";
+
+/** Ações sobre a conta (e não sobre um conteúdo). */
+const ACCOUNT_ACTIONS = new Set(["suspend_user", "ban_user", "lift_sanction"]);
 
 const ACTION_TONE: Record<string, string> = {
   punish: "bg-red-mist text-red-deep",
@@ -12,6 +16,9 @@ const ACTION_TONE: Record<string, string> = {
   absolve: "bg-green-mist text-green-deep",
   restore: "bg-green-mist text-green-deep",
   unsuspend: "bg-green-mist text-green-deep",
+  suspend_user: "bg-gold-mist text-gold-deep",
+  ban_user: "bg-red-mist text-red-deep",
+  lift_sanction: "bg-green-mist text-green-deep",
 };
 
 /** Histórico de moderação: quem fez o quê, em qual conteúdo, com quais motivos e justificativa. */
@@ -44,18 +51,27 @@ export default function ModerationHistory() {
   return (
     <ol className="divide-y divide-rule rounded-xl border border-rule bg-surface">
       {rows.map((r) => {
+        const account = ACCOUNT_ACTIONS.has(r.action);
         const target = r.target_type === "comment" ? `um comentário em “${r.target_title ?? "publicação"}”` : `“${r.target_title ?? "publicação"}”`;
         return (
           <li key={r.id} className="px-4 py-3 text-[.86rem]">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={`rounded px-1.5 py-px text-[.7rem] font-semibold ${ACTION_TONE[r.action] ?? "bg-chip text-stone"}`}>
-                {r.action === "assign" || r.action === "release" ? "Análise" : (LOG_ACTION_LABEL[r.action] ?? r.action).split(" ")[0]}
+                {account ? "Conta" : r.action === "assign" || r.action === "release" ? "Análise" : (LOG_ACTION_LABEL[r.action] ?? r.action).split(" ")[0]}
               </span>
+              {account ? (
+                <span>
+                  <strong>{r.admin?.display_name ?? "Admin"}</strong> {LOG_ACTION_LABEL[r.action]} <strong>{r.target_user?.display_name ?? "conta apagada"}</strong>
+                  {r.action === "suspend_user" && r.ends_at ? ` até ${formatDateTime(r.ends_at)}` : ""}
+                  {r.target_title ? <span className="text-stone"> · por “{r.target_title}”</span> : null}
+                </span>
+              ) : (
               <span>
                 <strong>{r.admin?.display_name ?? "Admin"}</strong> {LOG_ACTION_LABEL[r.action] ?? r.action}{" "}
                 {target}
                 {r.target_user?.display_name ? <span className="text-stone"> (de {r.target_user.display_name})</span> : null}
               </span>
+              )}
               <span className="ml-auto text-[.76rem] text-stone-light">{timeAgo(r.created_at)}</span>
             </div>
             {r.reasons && r.reasons.length > 0 && (
