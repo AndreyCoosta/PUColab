@@ -7,13 +7,14 @@ import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
 import type { ReportReason, ReportTarget } from "@/lib/reports";
 import type { CompletedSubject } from "@/lib/completed";
 
+type AuthorRow = { display_name: string | null; role: string | null; honor_points: number | null };
 type CommentRow = {
   id: string;
   author_id: string;
   body: string;
   created_at: string;
   score: number;
-  profiles: { display_name: string | null; role: string | null } | null;
+  profiles: AuthorRow | null;
 };
 type ItemRow = {
   id: string;
@@ -33,15 +34,15 @@ type ItemRow = {
   scan_status: ScanStatus;
   scan_reason: string | null;
   subjects: { name: string } | null;
-  profiles: { display_name: string | null; role: string | null } | null;
+  profiles: AuthorRow | null;
   comments: CommentRow[];
 };
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
-const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role)";
+const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role, honor_points)";
 const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name, role), comments(${COMMENT_COLS})`;
+  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name, role, honor_points), comments(${COMMENT_COLS})`;
 
 function toComment(c: CommentRow): Comment {
   return {
@@ -49,6 +50,7 @@ function toComment(c: CommentRow): Comment {
     authorId: c.author_id,
     author: c.profiles?.display_name ?? "Anônimo",
     authorIsProfessor: c.profiles?.role === "professor",
+    authorPoints: c.profiles?.honor_points ?? null,
     body: c.body,
     date: c.created_at,
     score: c.score,
@@ -64,6 +66,7 @@ function toItem(r: ItemRow): Item {
     title: r.title,
     author: r.profiles?.display_name ?? "Anônimo",
     authorIsProfessor: r.profiles?.role === "professor",
+    authorPoints: r.profiles?.honor_points ?? null,
     date: r.created_at,
     score: r.score,
     comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
@@ -92,6 +95,43 @@ export type NewItem = {
   category: string;
   file?: File | null;
 };
+
+/**
+ * Soma `delta` aos pontos de honra de um autor em todas as publicações e comentários carregados,
+ * para o número mudar na hora (o banco recalcula de verdade, regras na 0020).
+ */
+function bumpPoints(items: Item[], authorId: string, delta: number): Item[] {
+  if (!delta) return items;
+  const bump = (p: number | null) => (p === null ? p : Math.max(0, p + delta));
+  return items.map((i) => ({
+    ...i,
+    authorPoints: i.authorId === authorId ? bump(i.authorPoints) : i.authorPoints,
+    comments: i.comments.map((c) => (c.authorId === authorId ? { ...c, authorPoints: bump(c.authorPoints) } : c)),
+  }));
+}
+
+/**
+ * Depois de publicar ou comentar: os pontos do autor sobem `delta` em tudo que é dele, inclusive no
+ * que acabou de chegar. O que volta do insert traz os pontos de antes (o PostgREST lê o perfil antes
+ * do gatilho que recalcula), então a base é o menor valor carregado.
+ */
+function withOwnPoints(items: Item[], authorId: string, delta: number): Item[] {
+  const known = items.flatMap((i) => [
+    ...(i.authorId === authorId ? [i.authorPoints] : []),
+    ...i.comments.filter((c) => c.authorId === authorId).map((c) => c.authorPoints),
+  ]).filter((p): p is number => p !== null);
+  if (!known.length) return items;
+  const next = Math.min(...known) + delta;
+  const fix = (p: number | null) => (p === null ? p : Math.max(0, next));
+  return items.map((i) => ({
+    ...i,
+    authorPoints: i.authorId === authorId ? fix(i.authorPoints) : i.authorPoints,
+    comments: i.comments.map((c) => (c.authorId === authorId ? { ...c, authorPoints: fix(c.authorPoints) } : c)),
+  }));
+}
+
+/** Pontos de cada ação (os mesmos de public.honor_rules(), 0020). */
+export const HONOR_RULES = { publication: 5, comment: 1, publicationVote: 2, commentVote: 1, confirmedReport: -20 };
 
 /** Resultado das ações: `error` é uma mensagem pronta pra mostrar ao usuário. */
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -232,11 +272,14 @@ export const useStore = create<State>()((set, get) => ({
     if (!user) return { ok: false, error: NEED_LOGIN };
     const current = myVotes[id] ?? 0;
     const next = current === dir ? 0 : dir;
+    const author = get().items.find((i) => i.id === id)?.authorId;
     const applyDelta = (delta: number, value: number) =>
-      set((s) => ({
-        myVotes: { ...s.myVotes, [id]: value },
-        items: s.items.map((i) => (i.id === id ? { ...i, score: i.score + delta } : i)),
-      }));
+      set((s) => {
+        const items = s.items.map((i) => (i.id === id ? { ...i, score: i.score + delta } : i));
+        // Voto no próprio post não dá ponto.
+        const points = author && author !== user.id ? delta * HONOR_RULES.publicationVote : 0;
+        return { myVotes: { ...s.myVotes, [id]: value }, items: author ? bumpPoints(items, author, points) : items };
+      });
 
     applyDelta(next - current, next); // otimista; o score real é recalculado por trigger no banco
     const votes = createClient().from("votes");
@@ -255,15 +298,20 @@ export const useStore = create<State>()((set, get) => ({
     if (!user) return { ok: false, error: NEED_LOGIN };
     const current = myCommentVotes[commentId] ?? 0;
     const next = current === dir ? 0 : dir;
+    const author = get().items.find((i) => i.id === itemId)?.comments.find((c) => c.id === commentId)?.authorId;
     const applyDelta = (delta: number, value: number) =>
-      set((s) => ({
-        myCommentVotes: { ...s.myCommentVotes, [commentId]: value },
-        items: s.items.map((i) =>
+      set((s) => {
+        const items = s.items.map((i) =>
           i.id === itemId
             ? { ...i, comments: i.comments.map((c) => (c.id === commentId ? { ...c, score: c.score + delta } : c)) }
             : i,
-        ),
-      }));
+        );
+        const points = author && author !== user.id ? delta * HONOR_RULES.commentVote : 0;
+        return {
+          myCommentVotes: { ...s.myCommentVotes, [commentId]: value },
+          items: author ? bumpPoints(items, author, points) : items,
+        };
+      });
 
     applyDelta(next - current, next); // otimista; o score real é recalculado por trigger no banco (0008)
     const votes = createClient().from("comment_votes");
@@ -334,7 +382,8 @@ export const useStore = create<State>()((set, get) => ({
       return { ok: false, error: "Não foi possível publicar. Confira os campos e tente de novo." };
     }
     const item = toItem(data as unknown as ItemRow);
-    set((s) => ({ items: [item, ...s.items] }));
+    // Post conta pontos na hora; material, só quando o antivírus aprova (checkScan).
+    set((s) => ({ items: kind === "post" ? withOwnPoints([item, ...s.items], user.id, HONOR_RULES.publication) : [item, ...s.items] }));
     // Começa a verificação já; a página do material continua acompanhando até sair o resultado.
     if (item.kind === "material") void get().checkScan(item.id);
     return { ok: true, id: item.id };
@@ -350,7 +399,11 @@ export const useStore = create<State>()((set, get) => ({
     if (error) return { ok: false, error: "Não foi possível publicar o comentário." };
     const comment = toComment(data as unknown as CommentRow);
     set((s) => ({
-      items: s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment] } : i)),
+      items: withOwnPoints(
+        s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment] } : i)),
+        comment.authorId,
+        HONOR_RULES.comment,
+      ),
     }));
     return { ok: true };
   },
@@ -367,11 +420,14 @@ export const useStore = create<State>()((set, get) => ({
       const res = await fetch(`/api/scan/${id}`, { method: "POST" });
       if (!res.ok) return;
       const { status, reason } = (await res.json()) as { status: ScanStatus; reason: string | null };
-      set((s) => ({
-        items: s.items.map((i) =>
+      set((s) => {
+        const before = s.items.find((i) => i.id === id);
+        const items = s.items.map((i) =>
           i.id === id && i.kind === "material" ? { ...i, scanStatus: status, scanReason: reason } : i,
-        ),
-      }));
+        );
+        const approved = before?.kind === "material" && before.scanStatus !== "clean" && status === "clean";
+        return { items: approved ? withOwnPoints(items, before.authorId, HONOR_RULES.publication) : items };
+      });
     } catch {
       // Sem rede: a página tenta de novo no próximo ciclo.
     }

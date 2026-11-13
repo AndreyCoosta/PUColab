@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exactSubject, filterAndSort, groupByDept, matchSubjects, rankComments, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
+import { exactSubject, filterAndSort, formatPoints, groupByDept, matchSubjects, rankComments, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
 import type { Comment, Item } from "@/lib/types";
 
 const NOW = new Date("2026-10-29T12:00:00Z");
@@ -14,6 +14,7 @@ function post(id: string, over: Partial<Item> = {}): Item {
     title: `Post ${id}`,
     author: "Ana",
     authorIsProfessor: false,
+    authorPoints: 0,
     date: NOW.toISOString(),
     score: 0,
     comments: [],
@@ -165,7 +166,7 @@ describe("filterAndSort", () => {
 });
 
 describe("rankComments", () => {
-  const c = (id: string, score: number, date: string): Comment => ({ id, authorId: "u", author: "Ana", authorIsProfessor: false, body: "", date, score });
+  const c = (id: string, score: number, date: string): Comment => ({ id, authorId: "u", author: "Ana", authorIsProfessor: false, authorPoints: 0, body: "", date, score });
 
   it("põe os mais votados primeiro e, no empate, o mais antigo", () => {
     const list = [
@@ -176,5 +177,15 @@ describe("rankComments", () => {
     ];
     expect(rankComments(list).map((x) => x.id)).toEqual(["top3", "velho0", "novo0", "menos1"]);
     expect(list[0].id).toBe("novo0"); // não altera a lista original
+  });
+});
+
+describe("formatPoints", () => {
+  it("encurta a partir de mil, sem arredondar para cima", () => {
+    expect(formatPoints(0)).toBe("0");
+    expect(formatPoints(999)).toBe("999");
+    expect(formatPoints(1000)).toBe("1 mil");
+    expect(formatPoints(1299)).toBe("1,2 mil");
+    expect(formatPoints(15800)).toBe("15 mil");
   });
 });

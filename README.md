@@ -20,6 +20,7 @@ Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta 
 - **Apagar publicações e comentários** — o autor apaga o próprio material, fórum ou comentário, com janela de confirmação.
 - **Notificações** (sino no topo, com o número de não lidas e atualização em tempo real) — comentários no seu post, upvotes no seu post e nos seus comentários (uma notificação só por post ou comentário, que volta para o topo e atualiza o total a cada novo upvote) e mensagens da plataforma.
 - **Denúncias** — qualquer post, material ou comentário de outra pessoa pode ser denunciado, com o motivo (spam, assédio, discurso de ódio, violência, conteúdo sexual, suicídio/automutilação, informação falsa, plágio, fraude acadêmica, dados pessoais ou outro) e detalhes opcionais. Uma denúncia por pessoa por conteúdo; a denúncia guarda uma cópia do conteúdo para a moderação, e o total de denúncias de cada conteúdo só é visível para admins (que recebem uma notificação).
+- **Pontos de honra** — cada pessoa tem pontos, mostrados ao lado do nome nos posts, materiais e comentários, que dão credibilidade ao que ela publica: +5 por publicação (material só depois de aprovado no antivírus), +1 por comentário, +2 por upvote recebido numa publicação e +1 num comentário (downvote desconta; o próprio voto não conta), −20 por denúncia confirmada por um admin, nunca abaixo de zero. O banco recalcula sozinho a cada voto, publicação, comentário ou denúncia, e ninguém edita os próprios pontos. O menu do perfil mostra de onde vêm os seus. As regras ficam em `public.honor_rules()` (0020) e em `HONOR_RULES` (`src/store/useStore.ts`).
 - **Favoritos** — salvar itens para acessar depois.
 - **Busca** por título, código ou nome da disciplina.
 - **Navegação por departamento e disciplina**, com listagem lateral (departamentos começam fechados) e página "Todas as matérias" com filtro por código, nome e departamento — pensada para o catálogo inteiro da PUC.
@@ -58,10 +59,8 @@ Além do que já está no protótipo, o design do produto prevê um conjunto mai
 - Comentários passam por verificação automática de uma IA (com botão de denúncia como reforço).
 - Arquivos e PDFs enviados passam por antivírus antes da publicação.
 - Conteúdo ofensivo (discurso de ódio, racismo, homofobia etc.) pode ser encaminhado à PUC para tratamento institucional.
-**Reputação — "Medalha de Honra"**
-- Usuários que contribuem constantemente com a comunidade ganham uma medalha, marcando-os como confiáveis.
-- Quem tem a medalha **pula a etapa de revisão/moderação** ao publicar.
-- A medalha aparece ao lado de postagens e comentários do usuário, para destaque.
+**Reputação**
+- Os **pontos de honra** já estão implementados (veja Funcionalidades). Falta a moderação antes da publicação, em que quem tem muitos pontos poderia pular a revisão.
 **Organização por trajetória acadêmica**
 - **Busca de disciplinas** que o usuário ainda não cursa/não tem, permitindo conhecer ou ajudar em outras matérias.
 > As seções acima refletem o conceito de produto do FigJam e ainda **não estão implementadas** no protótipo HTML deste repositório — servem como roteiro para próximas iterações.
@@ -113,7 +112,7 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_disciplinas_cursadas.sql` e `0019_todas_disciplinas.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_disciplinas_cursadas.sql`, `0019_todas_disciplinas.sql` e `0020_pontos_de_honra.sql`.
 
 **Catálogo de disciplinas**: a `0019` traz as ~1.950 disciplinas citadas nas periodizações dos cursos de graduação ([site da PUC-Rio](https://www.puc-rio.br/ensinopesq/ccg/cursos.html)) e o currículo atual de 39 cursos, com o período de cada disciplina (usado no cadastro para sugerir "Minhas disciplinas" e as "Já cursadas"). Para atualizar quando a PUC mudar os currículos (dentro de `puccolab/`):
 
