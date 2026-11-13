@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { fold, groupByDept } from "@/lib/utils";
 import ItemsView from "@/components/ItemsView";
+import WindowedList from "@/components/WindowedList";
+import type { Subject } from "@/lib/types";
 import { EmptyState } from "@/components/ItemParts";
 
 export function FeedView() {
@@ -19,8 +21,11 @@ export function FeedView() {
   );
 }
 
-/** Cartões por vez em "Todas as matérias": o catálogo da PUC tem milhares. */
-const DIRECTORY_PAGE = 60;
+/**
+ * Cartões por página em "Todas as matérias": o catálogo da PUC tem milhares. Só as páginas perto da
+ * tela ficam desenhadas (WindowedList); as outras viram espaço da mesma altura.
+ */
+const DIRECTORY_PAGE = 48;
 
 export function SubjectsDirectory() {
   const counts = useStore((s) => s.counts);
@@ -28,7 +33,6 @@ export function SubjectsDirectory() {
   const closeMenu = useUI((s) => s.closeMenu);
   const [query, setQuery] = useState("");
   const [dept, setDept] = useState("");
-  const [limit, setLimit] = useState(DIRECTORY_PAGE);
 
   const total = (code: string) => (counts[code] ? counts[code].materials + counts[code].posts : 0);
   const { order } = useMemo(() => groupByDept(subjects), [subjects]);
@@ -45,6 +49,16 @@ export function SubjectsDirectory() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [subjects, dept, q, qCode, counts],
   );
+  const byCode = useMemo(() => new Map(list.map((x) => [x.code, x])), [list]);
+  // As disciplinas já estão na memória: cada "página" é um pedaço da lista filtrada.
+  const loadPage = useCallback(
+    async (i: number) => ({
+      ok: true as const,
+      keys: list.slice(i * DIRECTORY_PAGE, (i + 1) * DIRECTORY_PAGE).map((x) => x.code),
+      done: (i + 1) * DIRECTORY_PAGE >= list.length,
+    }),
+    [list],
+  );
 
   return (
     <>
@@ -60,7 +74,6 @@ export function SubjectsDirectory() {
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setLimit(DIRECTORY_PAGE);
           }}
           placeholder="Filtrar por código ou nome"
           aria-label="Filtrar matérias"
@@ -70,7 +83,6 @@ export function SubjectsDirectory() {
           value={dept}
           onChange={(e) => {
             setDept(e.target.value);
-            setLimit(DIRECTORY_PAGE);
           }}
           aria-label="Departamento"
           className="field flex-[0_1_auto]"
@@ -83,38 +95,35 @@ export function SubjectsDirectory() {
           ))}
         </select>
       </div>
-      {list.length === 0 ? (
-        <div className="mt-4">
-          <EmptyState title="Nenhuma matéria encontrada." />
-        </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
-          {list.slice(0, limit).map((s) => {
-            const count = total(s.code);
-            return (
-              <Link
-                key={s.code}
-                href={`/materias/${s.code}`}
-                onClick={closeMenu}
-                className="flex flex-col gap-[3px] rounded-xl border border-rule bg-surface p-3.5 text-left hover:shadow-card"
-              >
-                <span className="eyebrow">{s.dept}</span>
-                <span className="mt-0.5 font-mono text-[1.05rem] font-semibold text-blue-deep">{s.code}</span>
-                <span className="text-[.86rem]">{s.name}</span>
-                <span className="mt-1 text-[.76rem] text-stone-light">
-                  {count} {count === 1 ? "publicação" : "publicações"}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-      {list.length > limit && (
-        <button type="button" onClick={() => setLimit(limit + DIRECTORY_PAGE)} className="btn btn-secondary mx-auto mt-4 flex">
-          Mostrar mais ({list.length - limit} restantes)
-        </button>
-      )}
+      <div className="mt-4">
+        {/* key: filtro novo, lista nova (recomeça do topo) */}
+        <WindowedList
+          key={`${q}|${dept}|${list.length}`}
+          loadPage={loadPage}
+          pageClassName="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3"
+          placeholder={null}
+          empty={<EmptyState title="Nenhuma matéria encontrada." />}
+          renderPage={(codes) => codes.map((code) => <SubjectCard key={code} s={byCode.get(code)!} count={total(code)} onClick={closeMenu} />)}
+        />
+      </div>
     </>
+  );
+}
+
+function SubjectCard({ s, count, onClick }: { s: Subject; count: number; onClick: () => void }) {
+  return (
+    <Link
+      href={`/materias/${s.code}`}
+      onClick={onClick}
+      className="flex flex-col gap-[3px] rounded-xl border border-rule bg-surface p-3.5 text-left hover:shadow-card"
+    >
+      <span className="eyebrow">{s.dept}</span>
+      <span className="mt-0.5 font-mono text-[1.05rem] font-semibold text-blue-deep">{s.code}</span>
+      <span className="text-[.86rem]">{s.name}</span>
+      <span className="mt-1 text-[.76rem] text-stone-light">
+        {count} {count === 1 ? "publicação" : "publicações"}
+      </span>
+    </Link>
   );
 }
 
