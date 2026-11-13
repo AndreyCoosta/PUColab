@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Pin, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import {
   dropTargets,
   edges as allEdges,
@@ -59,13 +59,12 @@ function statusText(node: FlowNode, plan: PlanState, s: Schedule) {
 }
 
 /** O conteúdo do cartão; o mesmo no quadro e no cartão que acompanha o mouse ao arrastar. */
-function CardFace({ node, done, pinned, tag }: { node: FlowNode; done: boolean; pinned: boolean; tag: ReturnType<typeof tagOf> }) {
+function CardFace({ node, done, tag }: { node: FlowNode; done: boolean; tag: ReturnType<typeof tagOf> }) {
   return (
     <>
       <span className="flex items-center justify-between gap-1.5">
         <span className="shrink-0 font-mono text-[.68rem] font-medium tracking-[.01em] text-stone">{node.code}</span>
         <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[.66rem] text-stone-light">
-          {pinned && <Pin size={11} aria-hidden />}
           {node.credits > 0 && <span>{node.credits} cr</span>}
           {done && <Check size={12} strokeWidth={3} className="text-green-deep" aria-hidden />}
         </span>
@@ -560,7 +559,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                           drag?.id === id ? "opacity-30" : ""
                         }`}
                       >
-                        <CardFace node={node} done={done} pinned={plan.pins[id] != null && !done} tag={tag} />
+                        <CardFace node={node} done={done} tag={tag} />
                       </button>
                     </li>
                   );
@@ -584,7 +583,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
           className="pointer-events-none fixed left-0 top-0 z-[250] rounded-[10px] border border-blue bg-surface px-2.5 py-2 text-ink shadow-card"
           style={{ width: drag.width }}
         >
-          <CardFace node={dragNode} done={false} pinned={false} tag={null} />
+          <CardFace node={dragNode} done={false} tag={null} />
         </div>
       )}
     </div>
