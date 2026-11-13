@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { Check, LoaderCircle, Plus, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, LoaderCircle, Plus, RotateCcw, Save, TriangleAlert, Undo2 } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
-import { usePlan, type SaveStatus } from "@/store/usePlan";
+import { hasUnsaved, usePlan, type SaveStatus } from "@/store/usePlan";
+import UnsavedDialog from "@/components/UnsavedDialog";
 import { PERIOD_OPTIONS } from "@/lib/courses";
 import {
   MAX_EXTRAS,
@@ -52,7 +54,66 @@ const EDGE_MODES: [EdgeMode, string][] = [
 export default function Flowchart() {
   const user = useStore((s) => s.user);
   const mySubjects = useStore((s) => s.mySubjects);
-  const { status, courses, course, curriculum: official, plan, history, save, change, undo, reset, retry } = usePlan();
+  const { status, courses, course, curriculum: official, plan, history, save, change, undo, reset, saveNow, discard } = usePlan();
+  const router = useRouter();
+  const dirty = hasUnsaved({ save });
+
+  // ----- Salvar à mão, e aviso antes de perder o que não foi salvo -----
+  // `leave`: o que fazer depois que a pessoa escolher salvar ou descartar (trocar de curso, ir a um link).
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+  const [leaveSaving, setLeaveSaving] = useState(false);
+  const [leaveFailed, setLeaveFailed] = useState(false);
+  /** Roda `action` já, ou depois do aviso se houver mudança não salva. */
+  const guard = useCallback((action: () => void) => {
+    if (!hasUnsaved(usePlan.getState())) return action();
+    setLeaveFailed(false);
+    setLeave(() => action);
+  }, []);
+  async function saveAndLeave() {
+    setLeaveSaving(true);
+    const ok = await saveNow();
+    setLeaveSaving(false);
+    if (!ok) return setLeaveFailed(true);
+    const go = leave;
+    setLeave(null);
+    go?.();
+  }
+  function discardAndLeave() {
+    discard();
+    const go = leave;
+    setLeave(null);
+    go?.();
+  }
+
+  // Links do site (menu, topo, cartões...): com algo não salvo, o clique espera o aviso.
+  const guardRef = useRef(guard);
+  useEffect(() => {
+    guardRef.current = guard;
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      guardRef.current(() => router.push(url.pathname + url.search + url.hash));
+    };
+    // Fechar a guia ou recarregar: o navegador mostra o aviso dele (não deixa o site pôr botões).
+    const onUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [dirty, router]);
   const allSubjects = useAllSubjects();
   const [adding, setAdding] = useState(false);
   // O currículo oficial mais as disciplinas de fora que o aluno acrescentou ao plano.
@@ -96,10 +157,15 @@ export default function Flowchart() {
         e.preventDefault();
         undo();
       }
+      // Ctrl+S salva o fluxograma (em vez de salvar a página do navegador).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (hasUnsaved(usePlan.getState())) void saveNow();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selectedId, undo]);
+  }, [selectedId, undo, saveNow]);
 
   /** Fecha o painel e devolve o foco ao cartão (para quem navega pelo teclado). */
   function close(id: string) {
@@ -170,10 +236,12 @@ export default function Flowchart() {
             align="left"
             options={courses.map((c): [string, string] => [c, c])}
             value={course}
-            onChange={(c) => {
-              setSelected(null);
-              void usePlan.getState().open(usePlan.getState().viewer, c);
-            }}
+            onChange={(c) =>
+              guard(() => {
+                setSelected(null);
+                void usePlan.getState().open(usePlan.getState().viewer, c);
+              })
+            }
           />
         )}
         <ChoiceMenu
@@ -192,7 +260,16 @@ export default function Flowchart() {
         />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <SaveNote status={save} onRetry={retry} />
+          <SaveNote status={save} local={!user} />
+          <button
+            type="button"
+            onClick={() => void saveNow()}
+            disabled={!dirty || save === "saving"}
+            title="Salvar o fluxograma (Ctrl+S)"
+            className="btn btn-primary disabled:cursor-default disabled:opacity-45"
+          >
+            <Save size={15} /> Salvar
+          </button>
           <button type="button" onClick={undo} disabled={history.length === 0} title="Desfazer a última mudança (Ctrl+Z)" className="btn btn-ghost disabled:cursor-default disabled:opacity-45">
             <Undo2 size={15} /> Desfazer
           </button>
@@ -347,6 +424,15 @@ export default function Flowchart() {
           />
         </>
       )}
+
+      <UnsavedDialog
+        open={leave !== null}
+        busy={leaveSaving}
+        failed={leaveFailed}
+        onSave={() => void saveAndLeave()}
+        onDiscard={discardAndLeave}
+        onCancel={() => setLeave(null)}
+      />
     </>
   );
 }
@@ -396,7 +482,8 @@ function ProgressBar({ done, current, planned }: { done: number; current: number
   );
 }
 
-function SaveNote({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+/** Situação do salvamento, ao lado do botão Salvar. */
+function SaveNote({ status, local }: { status: SaveStatus; local: boolean }) {
   const base = "flex items-center gap-1.5 text-[.8rem] text-stone";
   if (status === "saving") {
     return (
@@ -405,29 +492,33 @@ function SaveNote({ status, onRetry }: { status: SaveStatus; onRetry: () => void
       </span>
     );
   }
-  if (status === "saved") {
+  if (status === "dirty") {
     return (
-      <span role="status" className={base}>
-        <Check size={14} className="text-green-deep" aria-hidden /> Salvo na sua conta
+      <span role="status" className={`${base} font-medium text-gold-deep`}>
+        <span aria-hidden className="size-2 rounded-full bg-gold" /> Alterações não salvas
       </span>
     );
   }
   if (status === "error") {
     return (
       <span role="alert" className={`${base} text-red-deep`}>
-        Não foi possível salvar.
-        <button type="button" onClick={onRetry} className="font-medium underline">
-          Tentar de novo
-        </button>
+        Não foi possível salvar. Tente de novo.
+      </span>
+    );
+  }
+  if (local) {
+    return (
+      <span role="status" className={base}>
+        Salvo neste navegador.
+        <Link href="/login?next=/fluxograma" className="font-medium text-blue-deep underline">
+          Entre para guardar na conta
+        </Link>
       </span>
     );
   }
   return (
-    <span className={base}>
-      Salvo neste navegador.
-      <Link href="/login?next=/fluxograma" className="font-medium text-blue-deep underline">
-        Entre para guardar na conta
-      </Link>
+    <span role="status" className={base}>
+      <Check size={14} className="text-green-deep" aria-hidden /> Salvo na sua conta
     </span>
   );
 }

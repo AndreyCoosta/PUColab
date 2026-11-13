@@ -26,8 +26,12 @@ export type PlanViewer = {
   enrolled: string[];
 };
 
-/** local: só neste navegador (sem conta). saving/saved/error: envio para a conta. */
-export type SaveStatus = "local" | "saving" | "saved" | "error";
+/**
+ * O fluxograma salva só quando a pessoa pede (botão Salvar). saved: igual ao que está guardado;
+ * dirty: tem mudança não salva; saving: enviando; error: o envio falhou (continua não salvo).
+ * Onde fica guardado: na conta, para quem entrou; neste navegador, para visitante.
+ */
+export type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
 type PlanRow = { current_period: number; until_period: number; max_credits: number | null; done: unknown; pins: unknown; extras?: unknown };
 
@@ -39,14 +43,20 @@ type State = {
   course: string | null;
   curriculum: Curriculum | null;
   plan: PlanState | null;
+  /** O plano como está guardado (na conta ou no navegador): base para saber o que falta salvar. */
+  saved: PlanState | null;
   /** Planos anteriores, do mais antigo ao mais recente, para desfazer. */
   history: PlanState[];
   save: SaveStatus;
   viewer: PlanViewer;
   /** Carrega o currículo e o plano; `course` troca o curso em exibição. */
   open: (viewer: PlanViewer, course?: string) => Promise<void>;
-  /** Aplica uma mudança ao plano, guarda a versão anterior e salva. */
+  /** Aplica uma mudança ao plano e guarda a versão anterior (para desfazer). Não salva. */
   change: (fn: (cur: Curriculum, plan: PlanState) => PlanState) => void;
+  /** Salva o plano atual (na conta ou no navegador). Devolve se deu certo. */
+  saveNow: () => Promise<boolean>;
+  /** Descarta o que não foi salvo: volta ao plano guardado. */
+  discard: () => void;
   undo: () => void;
   /** Volta ao plano padrão do período atual (sem marcações nem escolhas). */
   reset: () => void;
@@ -54,9 +64,13 @@ type State = {
   retry: () => void;
 };
 
+/** Há mudança no fluxograma que ainda não foi salva? */
+export const hasUnsaved = (s: { save: SaveStatus }) => s.save === "dirty" || s.save === "error";
+
 // ---------- Cópia no navegador ----------
-// Sem conta, é onde o plano fica. Com conta, guarda o que ainda não chegou ao banco
-// (synced: false) para não perder nada se a pessoa fechar a aba ou ficar sem conexão.
+// Sem conta, é onde o plano fica (gravado ao salvar). Com conta, guarda uma cópia do que foi
+// salvo. Versões antigas do site deixavam aqui mudanças que não chegaram ao banco (synced: false):
+// elas voltam como "não salvas", para a pessoa decidir.
 type Cached = { plan: unknown; synced: boolean };
 const cacheKey = (userId: string | null, course: string) => `puccolab-plano:${userId ?? "visitante"}:${course}`;
 
@@ -79,9 +93,7 @@ function writeCache(key: string, value: Cached | null) {
 }
 
 const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled: [] };
-const SAVE_DELAY = 700;
 let openCount = 0;
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** O banco já tem a coluna course_plans.extras (o plano lido veio com ela, ou um envio com ela deu certo). */
 let extrasKnown = false;
 
@@ -90,10 +102,10 @@ let extrasKnown = false;
  * O plano de quem tem conta fica em course_plans; o de visitante, só no navegador.
  */
 export const usePlan = create<State>()((set, get) => {
-  /** Envia o plano atual para a conta (logo depois da última mudança). */
-  async function push() {
+  /** Envia o plano atual para a conta. Devolve se deu certo. */
+  async function push(): Promise<boolean> {
     const { plan, course, viewer } = get();
-    if (!plan || !course || !viewer.userId) return;
+    if (!plan || !course || !viewer.userId) return false;
     // A coluna extras veio na 0022. Enquanto o plano não tem disciplina de fora, ela não é
     // enviada: assim o resto continua salvando num banco que ainda não rodou a migração.
     const sendExtras = extrasKnown || Object.keys(plan.extras).length > 0;
@@ -112,27 +124,25 @@ export const usePlan = create<State>()((set, get) => {
         },
         { onConflict: "user_id,course" },
       );
-    // Mudou de novo (ou de conta) enquanto enviava: o envio seguinte cuida disso.
     const now = get();
-    if (now.plan !== plan || now.course !== course || now.viewer.userId !== viewer.userId) return;
-    if (error) return set({ save: "error" });
+    // Trocou de curso ou de conta enquanto enviava: o resultado não vale para a tela atual.
+    if (now.course !== course || now.viewer.userId !== viewer.userId) return !error;
+    if (error) {
+      set({ save: "error" });
+      return false;
+    }
     if (sendExtras) extrasKnown = true;
     writeCache(cacheKey(viewer.userId, course), { plan, synced: true });
-    set({ save: "saved" });
+    writeCache(cacheKey(null, course), null); // o plano de visitante, se havia, já foi para a conta
+    // Mudou de novo enquanto enviava: o que foi salvo é a base, e o resto continua não salvo.
+    set({ saved: plan, save: now.plan && !samePlan(now.plan, plan) ? "dirty" : "saved" });
+    return true;
   }
 
-  function schedulePush() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(push, SAVE_DELAY);
-  }
-
-  /** Guarda o plano novo no navegador e, com conta, agenda o envio. */
+  /** Troca o plano na tela (sem salvar). */
   function store(plan: PlanState, history: PlanState[]) {
-    const { course, viewer } = get();
-    if (!course) return;
-    writeCache(cacheKey(viewer.userId, course), { plan, synced: !viewer.userId });
-    set({ plan, history, save: viewer.userId ? "saving" : "local" });
-    if (viewer.userId) schedulePush();
+    const { saved } = get();
+    set({ plan, history, save: saved && samePlan(plan, saved) ? "saved" : "dirty" });
   }
 
   return {
@@ -141,13 +151,13 @@ export const usePlan = create<State>()((set, get) => {
     course: null,
     curriculum: null,
     plan: null,
+    saved: null,
     history: [],
-    save: "local",
+    save: "saved",
     viewer: NOBODY,
 
     open: async (viewer, course) => {
       const ticket = ++openCount;
-      clearTimeout(saveTimer);
       set({ status: "loading", viewer });
       const supabase = createClient();
 
@@ -160,7 +170,7 @@ export const usePlan = create<State>()((set, get) => {
       const wanted = course ?? viewer.course;
       // Curso sem currículo cadastrado também abre: a grade vem vazia e o aluno põe as disciplinas dele.
       const chosen = wanted ?? courses[0] ?? null;
-      if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, history: [], save: "local" });
+      if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, saved: null, history: [], save: "saved" });
 
       const [subjects, groups, prereqs, saved] = await Promise.all([
         supabase.from("course_subjects").select("subject_code, period, credits, min_credits, subjects(name)").eq("course", chosen),
@@ -188,33 +198,29 @@ export const usePlan = create<State>()((set, get) => {
       const own = viewer.course === chosen;
       const fresh = () => defaultPlan(curriculum, own ? viewer.period : null, own ? viewer.enrolled : []);
 
+      // `base`: o que está guardado; `plan`: o que aparece. Diferentes = há o que salvar.
+      let base: PlanState;
       let plan: PlanState;
-      let unsent = false;
       if (!viewer.userId) {
-        plan = fromLocal ?? fresh();
-      } else if (fromLocal && !local!.synced) {
-        // Mudanças que não chegaram ao banco na última visita: valem elas, e são enviadas agora.
-        plan = fromLocal;
-        unsent = true;
-      } else if (fromAccount) {
-        plan = fromAccount;
+        base = plan = fromLocal ?? fresh();
       } else {
-        // Primeira vez com conta: aproveita o plano montado antes de entrar, se houver.
-        const visitorKey = cacheKey(null, chosen);
-        const visitor = readCache(visitorKey);
-        const fromVisitor = visitor ? sanitizePlan(curriculum, visitor.plan) : null;
-        if (fromVisitor) {
-          plan = fromVisitor;
-          unsent = true;
-          writeCache(visitorKey, null);
-          writeCache(key, { plan, synced: false });
-        } else {
-          plan = fresh();
+        base = fromAccount ?? fresh();
+        plan = base;
+        if (fromLocal && !local!.synced) {
+          // Mudanças de uma versão antiga do site que não chegaram ao banco: voltam como não salvas.
+          plan = fromLocal;
+        } else if (!fromAccount) {
+          // Primeira vez com conta: traz o plano montado antes de entrar, se houver (falta salvar).
+          const visitor = readCache(cacheKey(null, chosen));
+          const fromVisitor = visitor ? sanitizePlan(curriculum, visitor.plan) : null;
+          if (fromVisitor) plan = fromVisitor;
         }
       }
 
       // Sempre há uma carga máxima (planos antigos podem ter sido salvos "sem limite").
-      plan = { ...plan, maxCredits: Math.min(plan.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) };
+      const capped = (p: PlanState): PlanState => ({ ...p, maxCredits: Math.min(p.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) });
+      base = capped(base);
+      plan = capped(plan);
 
       set({
         status: "ready",
@@ -222,10 +228,10 @@ export const usePlan = create<State>()((set, get) => {
         course: chosen,
         curriculum,
         plan,
+        saved: base,
         history: [],
-        save: !viewer.userId ? "local" : unsent ? "saving" : "saved",
+        save: samePlan(plan, base) ? "saved" : "dirty",
       });
-      if (unsent) schedulePush();
     },
 
     change: (fn) => {
@@ -248,10 +254,27 @@ export const usePlan = create<State>()((set, get) => {
       get().change((cur, plan) => defaultPlan(cur, plan.current, viewer.course === course && viewer.period === plan.current ? viewer.enrolled : []));
     },
 
-    retry: () => {
-      if (get().save !== "error") return;
+    saveNow: async () => {
+      const { plan, course, viewer, save } = get();
+      if (!plan || !course) return false;
+      if (save === "saving") return false;
+      if (!viewer.userId) {
+        writeCache(cacheKey(null, course), { plan, synced: true });
+        set({ saved: plan, save: "saved" });
+        return true;
+      }
       set({ save: "saving" });
-      void push();
+      return push();
+    },
+
+    discard: () => {
+      const { saved } = get();
+      if (!saved) return;
+      set({ plan: saved, history: [], save: "saved" });
+    },
+
+    retry: () => {
+      if (get().save === "error") void get().saveNow();
     },
   };
 });
