@@ -20,12 +20,18 @@ import {
 } from "@/lib/plan";
 import ChoiceMenu from "@/components/ChoiceMenu";
 import Checkbox from "@/components/Checkbox";
-import FlowBoard from "@/components/FlowBoard";
+import FlowBoard, { type EdgeMode } from "@/components/FlowBoard";
 import FlowDock from "@/components/FlowDock";
 import { EmptyState } from "@/components/ItemParts";
 
 const HIDE_PAST_KEY = "puccolab-fluxograma-ocultar-cursados";
-const HIDE_EDGES_KEY = "puccolab-fluxograma-ocultar-setas";
+const EDGE_MODE_KEY = "puccolab-fluxograma-setas";
+const EDGE_MODES: [EdgeMode, string][] = [
+  ["all", "Todas"],
+  ["direct", "O que tranca direto"],
+  ["chain", "Tudo o que tranca"],
+  ["none", "Nenhuma"],
+];
 /** Opções de carga máxima por período, em créditos ("none" = sem limite). */
 const LOADS = [DEFAULT_MAX_CREDITS, 28, 24, 20, 16, 12];
 
@@ -50,7 +56,14 @@ export default function Flowchart() {
 
   const [selected, setSelected] = useState<{ id: string; viaKeyboard: boolean } | null>(null);
   const [hidePast, setHidePast] = useState(() => remembered(HIDE_PAST_KEY));
-  const [hideEdges, setHideEdges] = useState(() => remembered(HIDE_EDGES_KEY));
+  const [edgeMode, setEdgeMode] = useState<EdgeMode>(() => {
+    try {
+      const saved = typeof window !== "undefined" ? localStorage.getItem(EDGE_MODE_KEY) : null;
+      return EDGE_MODES.some(([m]) => m === saved) ? (saved as EdgeMode) : "all";
+    } catch {
+      return "all";
+    }
+  });
 
   const schedule = useMemo(() => (curriculum && plan ? buildSchedule(curriculum, plan) : null), [curriculum, plan]);
   const cols = useMemo(() => (curriculum && plan && schedule ? buildColumns(curriculum, plan, schedule, hidePast) : []), [curriculum, plan, schedule, hidePast]);
@@ -218,8 +231,21 @@ export default function Flowchart() {
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2 text-[.85rem] text-stone">
-        <Checkbox label="Mostrar setas" checked={!hideEdges} onChange={(show) => toggle(HIDE_EDGES_KEY, setHideEdges, show)} />
+      <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-[.85rem] text-stone">
+        <ChoiceMenu
+          label="Setas"
+          align="left"
+          options={EDGE_MODES}
+          value={edgeMode}
+          onChange={(mode) => {
+            setEdgeMode(mode);
+            try {
+              localStorage.setItem(EDGE_MODE_KEY, mode);
+            } catch {
+              // armazenamento bloqueado: vale só para esta visita
+            }
+          }}
+        />
         {plan.current > 1 && <Checkbox label="Mostrar períodos já cursados" checked={!hidePast} onChange={(show) => toggle(HIDE_PAST_KEY, setHidePast, show)} />}
       </div>
 
@@ -231,7 +257,7 @@ export default function Flowchart() {
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
         onMove={(id, period) => change((cur, p) => move(cur, p, id, period))}
-        showEdges={!hideEdges}
+        edgeMode={edgeMode}
       />
 
       <Legend />

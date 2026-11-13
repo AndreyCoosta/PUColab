@@ -66,7 +66,7 @@ export default function ChoiceMenu<T extends string>({
           role="menu"
           onKeyDown={onMenuKey}
           // lista longa (ex.: períodos) rola dentro do menu
-          className={`absolute top-[calc(100%+6px)] z-70 max-h-[min(60vh,340px)] w-44 overflow-y-auto rounded-lg border border-rule bg-surface p-1 shadow-card ${
+          className={`absolute top-[calc(100%+6px)] z-70 max-h-[min(60vh,340px)] min-w-44 overflow-y-auto whitespace-nowrap rounded-lg border border-rule bg-surface p-1 shadow-card ${
             align === "left" ? "left-0" : "right-0"
           }`}
         >

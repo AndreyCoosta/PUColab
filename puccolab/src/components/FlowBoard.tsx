@@ -83,6 +83,8 @@ function columnTitle(col: Column, plan: PlanState) {
 type Drag = { id: string; width: number; over: number | null; targets: Record<number, string | null> };
 type Press = { id: string; x: number; y: number; grabX: number; grabY: number; width: number };
 
+export type EdgeMode = "all" | "direct" | "chain" | "none";
+
 type Props = {
   curriculum: Curriculum;
   plan: PlanState;
@@ -92,8 +94,11 @@ type Props = {
   /** viaKeyboard: a seleção veio do teclado (o painel da disciplina recebe o foco). */
   onSelect: (id: string | null, viaKeyboard?: boolean) => void;
   onMove: (id: string, period: number) => void;
-  /** Desenha as setas dos pré-requisitos (o destaque dos cartões continua sem elas). */
-  showEdges: boolean;
+  /**
+   * Quais setas aparecem: todas; só as da disciplina em foco para o que ela tranca
+   * diretamente ("direct") ou para tudo o que ela tranca em cadeia ("chain"); ou nenhuma.
+   */
+  edgeMode: EdgeMode;
 };
 
 /**
@@ -102,7 +107,7 @@ type Props = {
  * o que ela exige, em azul, e o que ela libera, em roxo. Com o mouse, o cartão pode ser
  * arrastado para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
  */
-export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, showEdges }: Props) {
+export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, edgeMode }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -175,7 +180,14 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
 
   // ---------- Destaque da cadeia ----------
   const active = drag?.id ?? hovered ?? selected;
-  const chain = useMemo(() => (active && byId.has(active) ? related(curriculum, active) : null), [active, byId, curriculum]);
+  const chain = useMemo(() => {
+    if (!active || !byId.has(active)) return null;
+    const all = related(curriculum, active);
+    // Nos filtros "o que ela tranca", o destaque acompanha as setas: só para frente.
+    if (edgeMode === "chain") return { before: new Set<string>(), after: all.after };
+    if (edgeMode === "direct") return { before: new Set<string>(), after: new Set(curriculum.nodes.filter((n) => n.pre.includes(active) || n.co.includes(active)).map((n) => n.id)) };
+    return all;
+  }, [active, byId, curriculum, edgeMode]);
   const roleOf = (id: string): "self" | "before" | "after" | "other" | null => {
     if (!chain || !active) return null;
     if (id === active) return "self";
@@ -183,7 +195,14 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     return chain.after.has(id) ? "after" : "other";
   };
 
-  const lines = useMemo(() => (showEdges ? drawEdges(edgeList, rects) : []), [showEdges, edgeList, rects]);
+  const lines = useMemo(() => {
+    if (edgeMode === "all") return drawEdges(edgeList, rects);
+    if (edgeMode === "none" || !chain || !active) return [];
+    if (edgeMode === "chain") return drawEdges(edgeList.filter((e) => (e.from === active || chain.after.has(e.from)) && chain.after.has(e.to)), rects);
+    // direto: uma seta da disciplina para cada uma que a exige (mesmo as que a lista geral omite por serem redundantes)
+    const direct = curriculum.nodes.filter((n) => chain.after.has(n.id)).map((n): Edge => ({ from: active, to: n.id, kind: n.pre.includes(active) ? "pre" : "co" }));
+    return drawEdges(direct, rects);
+  }, [edgeMode, edgeList, rects, chain, active, curriculum]);
   const toneOf = (e: Edge): Tone => {
     if (!chain || !active) return "idle";
     const inBefore = (id: string) => id === active || chain.before.has(id);
