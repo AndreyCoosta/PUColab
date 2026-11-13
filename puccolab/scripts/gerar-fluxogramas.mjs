@@ -84,6 +84,12 @@ export function pickAlternative(alts, inCurriculum, self, periodOf = () => 0) {
   return fits[0] ?? null;
 }
 
+/** Nome do bloco sem o texto do link do site ("(Clique no código ...)"), no limite de 120 caracteres. */
+export function groupName(name) {
+  const clean = tidyName(name.replace(/\s*\(clique[^)]*\)?/i, "").trim());
+  return clean.length <= 120 ? clean : `${clean.slice(0, 119).trimEnd()}…`;
+}
+
 /** Monta o fluxograma de um curso a partir das linhas do CSV e das ementas. */
 export function buildCourse(rows, ementas) {
   const subjects = new Map(); // código -> { period, credits }
@@ -93,16 +99,18 @@ export function buildCourse(rows, ementas) {
       const key = `${r.code}@${r.period}`;
       const g = groups.get(key);
       if (g) g.credits += r.credits ?? 0; // o mesmo bloco duas vezes no período: soma
-      else groups.set(key, { code: r.code, name: tidyName(r.name), period: r.period, credits: r.credits ?? 0 });
+      else groups.set(key, { code: r.code, name: groupName(r.name), period: r.period, credits: r.credits ?? 0 });
     } else if (!subjects.has(r.code)) {
       subjects.set(r.code, { period: r.period, credits: r.credits ?? ementas.get(r.code)?.credits ?? null, minCredits: null });
     }
   }
-  const periodsOf = (code) => [
-    ...(subjects.has(code) ? [subjects.get(code).period] : []),
-    ...[...groups.values()].filter((g) => g.code === code).map((g) => g.period),
-  ];
-  const inCurriculum = (code) => periodsOf(code).length > 0;
+  // Períodos em que o código aparece (bloco sem período não conta: não tem como checar a ordem).
+  const periodsOf = (code) =>
+    [
+      ...(subjects.has(code) ? [subjects.get(code).period] : []),
+      ...[...groups.values()].filter((g) => g.code === code).map((g) => g.period),
+    ].filter((p) => p != null);
+  const inCurriculum = (code) => subjects.has(code) || [...groups.values()].some((g) => g.code === code);
 
   const edges = new Map(); // "S<-R" -> { subject, requires, kind }
   const dropped = [];
@@ -120,6 +128,7 @@ export function buildCourse(rows, ementas) {
         const key = `${code}<-${req}`;
         if (edges.has(key)) continue; // pré-requisito ganha de co-requisito
         const rPeriod = Math.max(...periodsOf(req));
+        if (!Number.isFinite(sPeriod) || !Number.isFinite(rPeriod)) continue; // bloco sem período: sem seta
         if (kind === "pre" ? rPeriod >= sPeriod : rPeriod > sPeriod) {
           dropped.push(`${code} (${sPeriod}º) exige ${req} (${rPeriod}º) como ${kind === "pre" ? "pré" : "co"}-requisito`);
           continue;
@@ -163,7 +172,8 @@ function main() {
       .filter((f) => /^[A-Z]{3}[0-9]{4}\.html$/.test(f))
       .map((f) => [f.slice(0, 7), parseEmenta(readFileSync(join(dir, f), "utf8"))]),
   );
-  const rows = readCsv(csv).filter((r) => r.course && r.period);
+  // Disciplinas do currículo têm período; blocos podem não ter.
+  const rows = readCsv(csv).filter((r) => r.course && (r.period || r.kind === "grupo"));
   const courses = [...new Set(rows.map((r) => r.course))].filter((c) => !CURATED.includes(c)).sort((a, b) => a.localeCompare(b));
 
   const parts = [];
@@ -177,17 +187,19 @@ function main() {
     dropped.forEach((d) => report.push(`    descartado: ${d}`));
 
     const c = sql(course);
-    const credits = [...subjects].map(([code, s]) => `(${sql(code)}, ${num(s.credits)}, ${num(s.minCredits)})`);
+    const codes = [...subjects.keys()].map(sql).join(", ");
     const block = [`-- ---------- ${course} ----------`];
-    block.push(`update public.course_subjects cs set credits = v.credits, min_credits = v.min_credits
-  from (values
-  ${credits.join(",\n  ")}
-  ) as v(code, credits, min_credits)
- where cs.course = ${c} and cs.subject_code = v.code;`);
+    // O currículo inteiro (período, créditos, mínimo de créditos): a 0023 não depende de qual versão
+    // da 0019 rodou antes (a primeira errava o período de alguns cursos).
+    block.push(`delete from public.course_subjects where course = ${c} and subject_code not in (${codes});
+insert into public.course_subjects (course, subject_code, period, credits, min_credits) values
+${[...subjects].map(([code, s]) => `  (${c}, ${sql(code)}, ${s.period}, ${num(s.credits)}, ${num(s.minCredits)})`).join(",\n")}
+on conflict (course, subject_code) do update
+  set period = excluded.period, credits = excluded.credits, min_credits = excluded.min_credits;`);
     block.push(`delete from public.course_groups where course = ${c};`);
     if (groups.length) {
       block.push(`insert into public.course_groups (course, code, name, period, credits) values
-${groups.map((g) => `  (${c}, ${sql(g.code)}, ${sql(g.name)}, ${g.period}, ${g.credits})`).join(",\n")};`);
+${groups.map((g) => `  (${c}, ${sql(g.code)}, ${sql(g.name)}, ${num(g.period)}, ${g.credits})`).join(",\n")};`);
     }
     block.push(`delete from public.course_prerequisites where course = ${c};`);
     if (edges.length) {
@@ -199,7 +211,8 @@ ${edges.map((e) => `  (${c}, ${sql(e.subject)}, ${sql(e.requires)}, ${sql(e.kind
 
   writeFileSync(
     output,
-    `-- 0023: fluxograma de todos os cursos: créditos, blocos de optativas e pré/co-requisitos (as setas).
+    `-- 0023: fluxograma de todos os cursos: currículo com créditos, blocos de optativas e pré/co-requisitos
+-- (as setas).
 -- Rode depois da 0022. Gerado por scripts/gerar-fluxogramas.mjs a partir das periodizações e das
 -- ementas do site da PUC-Rio. Não edite à mão: gere de novo. Pode rodar mais de uma vez.
 -- ${CURATED.join(", ")} fica de fora: os dados dele foram conferidos à mão na 0021.
@@ -207,6 +220,9 @@ ${edges.map((e) => `  (${c}, ${sql(e.subject)}, ${sql(e.requires)}, ${sql(e.kind
 -- Regra dos requisitos (a mesma da 0021): das alternativas que a PUC lista, vale a formada só por
 -- disciplinas do currículo do curso, a que exige menos; nivelamento de Português e Matemática não
 -- entra; requisito que contradiz a periodização oficial é descartado.
+-- Tudo numa transação: se algo falhar, nada fica pela metade.
+
+begin;
 
 ${parts.join("\n\n")}
 
@@ -231,6 +247,8 @@ begin
     raise exception 'course_prerequisites com erro: %', bad;
   end if;
 end $$;
+
+commit;
 `,
   );
   console.log(report.join("\n"));

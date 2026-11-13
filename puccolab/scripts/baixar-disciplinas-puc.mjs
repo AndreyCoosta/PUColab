@@ -98,9 +98,16 @@ export function parsePage(html) {
     let period = null;
     for (const tr of table.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
       const cells = (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(text);
-      const heading = cells.join(" ").match(/^(\d{1,2})\s*º\s*(PER[IÍ]ODO|CICLO)/i);
+      // "3º PERÍODO", "3° PERÍODO" (com grau), "9º PERÍODO ao 10º PERÍODO" (vale o primeiro), "2º CICLO".
+      const line = cells.join(" ");
+      const heading = line.match(/^(\d{1,2})\s*[º°ª]?\s*(PER[IÍ]ODO|CICLO)/i);
       if (heading) {
         period = Number(heading[1]);
+        continue;
+      }
+      // "PERÍODO LETIVO INDETERMINADO", "Período indeterminado", "PERÍODO LETIVO": daqui em diante, sem período.
+      if (cells.length === 1 && /^PER[IÍ]ODO( LETIVO)?( INDETERMINADO)?$/i.test(line)) {
+        period = null;
         continue;
       }
       const code = (cells[0] ?? "").replace(/\s+/g, "").toUpperCase();
@@ -131,8 +138,9 @@ async function main() {
       for (const r of rows) {
         const inPeriod = isCurriculum && r.period && r.period <= 12;
         if (!CODE_RE.test(r.code)) {
-          // Bloco de optativas: só do currículo atual; pode repetir em vários períodos.
-          if (inPeriod) out.push([r.code, r.name, course, r.period, r.credits ?? "", "grupo"]);
+          // Bloco de optativas: só do currículo atual; pode repetir em vários períodos, ou ficar sem
+          // período ("período indeterminado", ex.: Atividades Complementares).
+          if (isCurriculum && (inPeriod || r.period === null)) out.push([r.code, r.name, course, r.period ?? "", r.credits ?? "", "grupo"]);
           continue;
         }
         disciplines++;

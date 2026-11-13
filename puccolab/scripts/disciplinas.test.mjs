@@ -70,18 +70,34 @@ describe("parsePage", () => {
       <tr><td>ELO0900</td><td>Eletivas de Orientação</td><td>4</td></tr>
       <tr><td colspan="3">2º CICLO</td></tr>
       <tr><td>MAT4161</td><td>Cálculo a Uma Variável</td><td>4</td></tr>
+      <tr><td colspan="3">3° PERÍODO</td></tr>
+      <tr><td>FIS4002</td><td>Física II</td><td>4</td></tr>
+      <tr><td colspan="3">9º PERÍODO ao 10º PERÍODO</td></tr>
+      <tr><td>ENG4800</td><td>Projeto</td><td>2</td></tr>
+      <tr><td colspan="3">PERÍODO LETIVO INDETERMINADO</td></tr>
+      <tr><td>ACP0900</td><td>Atividades Complementares</td><td>10</td></tr>
     </table><table><tr><td>sem disciplinas</td></tr></table>`;
     expect(parsePage(html)).toEqual([
       [
         { code: "INF1025", name: "Introdução à Programação", period: 1, credits: 4 },
         { code: "ELO0900", name: "Eletivas de Orientação", period: 1, credits: 4 },
         { code: "MAT4161", name: "Cálculo a Uma Variável", period: 2, credits: 4 },
+        { code: "FIS4002", name: "Física II", period: 3, credits: 4 },
+        { code: "ENG4800", name: "Projeto", period: 9, credits: 2 },
+        { code: "ACP0900", name: "Atividades Complementares", period: null, credits: 10 },
       ],
     ]);
   });
 });
 
-import { buildCourse, parseEmenta, pickAlternative } from "./gerar-fluxogramas.mjs";
+import { buildCourse, groupName, parseEmenta, pickAlternative } from "./gerar-fluxogramas.mjs";
+
+describe("groupName", () => {
+  it("tira o texto do link e respeita o limite", () => {
+    expect(groupName("Grupo de Optativas de Filosofia (Clique no código da disciplina e veja lista completa de optativas)")).toBe("Grupo de Optativas de Filosofia");
+    expect(groupName("x".repeat(130))).toHaveLength(120);
+  });
+});
 
 const ementa = (pre, co = "Nenhum co-requisito encontrado") =>
   `<h2>INF1721 | ANALISE DE ALGORITMOS</h2><p>4 créditos</p><h3>Pré-requisitos</h3>${pre}<h3>Co-requisitos</h3>${co}<p>Última atualização da ementa: 01/01/2024</p>`;

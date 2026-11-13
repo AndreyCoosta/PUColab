@@ -2343,8 +2343,8 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Design', 'FIL1815', 8)
 on conflict (course, subject_code) do update set period = excluded.period;
 
--- Direito: 71 disciplinas
-delete from public.course_subjects where course = 'Direito' and subject_code not in ('ECO1115', 'JUR1003', 'JUR1004', 'JUR1031', 'JUR1165', 'JUR1860', 'SOC1101', 'SOC1606', 'CRE1200', 'JUR1029', 'JUR1034', 'JUR1037', 'JUR1131', 'JUR1430', 'JUR1861', 'JUR1033', 'JUR1039', 'JUR1132', 'JUR1431', 'JUR1530', 'JUR1634', 'JUR1867', 'CRE1241', 'JUR1035', 'JUR1163', 'JUR1360', 'JUR1438', 'JUR1531', 'JUR1635', 'JUR1868', 'JUR1869', 'JUR1261', 'JUR1439', 'JUR1464', 'JUR1532', 'JUR1536', 'JUR1731', 'JUR1834', 'JUR1864', 'JUR1262', 'JUR1331', 'JUR1435', 'JUR1533', 'JUR1732', 'JUR1836', 'JUR1865', 'JUR1233', 'JUR1341', 'JUR1542', 'JUR1564', 'JUR1837', 'JUR1866', 'JUR1991', 'JUR1036', 'JUR1147', 'JUR1265', 'JUR1460', 'JUR1541', 'JUR1636', 'JUR1992', 'CRE1275', 'JUR1915', 'JUR1993', 'JUR1994', 'JUR1240', 'JUR1340', 'JUR1441', 'JUR1540', 'JUR1561', 'JUR1916', 'JUR1995');
+-- Direito: 66 disciplinas
+delete from public.course_subjects where course = 'Direito' and subject_code not in ('ECO1115', 'JUR1003', 'JUR1004', 'JUR1031', 'JUR1165', 'JUR1860', 'SOC1101', 'SOC1606', 'CRE1200', 'JUR1029', 'JUR1034', 'JUR1037', 'JUR1131', 'JUR1430', 'JUR1861', 'JUR1033', 'JUR1039', 'JUR1132', 'JUR1431', 'JUR1530', 'JUR1634', 'JUR1867', 'CRE1241', 'JUR1035', 'JUR1163', 'JUR1360', 'JUR1438', 'JUR1531', 'JUR1635', 'JUR1868', 'JUR1869', 'JUR1261', 'JUR1439', 'JUR1464', 'JUR1532', 'JUR1536', 'JUR1731', 'JUR1834', 'JUR1864', 'JUR1262', 'JUR1331', 'JUR1435', 'JUR1533', 'JUR1732', 'JUR1836', 'JUR1865', 'JUR1233', 'JUR1341', 'JUR1542', 'JUR1564', 'JUR1837', 'JUR1866', 'JUR1991', 'JUR1036', 'JUR1147', 'JUR1265', 'JUR1460', 'JUR1541', 'JUR1636', 'JUR1992', 'CRE1275', 'JUR1915', 'JUR1993', 'JUR1994', 'JUR1916', 'JUR1995');
 insert into public.course_subjects (course, subject_code, period) values
   ('Direito', 'ECO1115', 1),
   ('Direito', 'JUR1003', 1),
@@ -2410,11 +2410,6 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Direito', 'JUR1915', 9),
   ('Direito', 'JUR1993', 9),
   ('Direito', 'JUR1994', 9),
-  ('Direito', 'JUR1240', 10),
-  ('Direito', 'JUR1340', 10),
-  ('Direito', 'JUR1441', 10),
-  ('Direito', 'JUR1540', 10),
-  ('Direito', 'JUR1561', 10),
   ('Direito', 'JUR1916', 10),
   ('Direito', 'JUR1995', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
@@ -2797,7 +2792,7 @@ insert into public.course_subjects (course, subject_code, period) values
 on conflict (course, subject_code) do update set period = excluded.period;
 
 -- Engenharia de Produção: 39 disciplinas
-delete from public.course_subjects where course = 'Engenharia de Produção' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4015', 'ENG4020', 'ENG4021', 'FIS4001', 'MAT4161', 'EMP1330', 'ENG4030', 'FIS4002', 'MAT4162', 'MAT4200', 'ENG4040', 'ENG4501', 'MAT4164', 'CRE1241', 'ENG4007', 'ENG4011', 'ENG4018', 'ENG4504', 'ENG4507', 'ENG4550', 'ENG4560', 'CRE1275', 'ENG4514', 'ENG4570', 'ENG4140', 'ENG4519', 'ENG4141', 'ENG4520', 'ENG4521', 'ENG4523', 'ENG4160');
+delete from public.course_subjects where course = 'Engenharia de Produção' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4015', 'ENG4020', 'ENG4021', 'FIS4001', 'MAT4161', 'EMP1330', 'ENG4030', 'FIS4002', 'MAT4162', 'MAT4200', 'ENG4040', 'ENG4501', 'MAT4164', 'ENG4007', 'ENG4011', 'ENG4504', 'ENG4507', 'ENG4550', 'CRE1241', 'ENG4018', 'ENG4560', 'CRE1275', 'ENG4514', 'ENG4570', 'ENG4140', 'ENG4519', 'ENG4141', 'ENG4520', 'ENG4521', 'ENG4523', 'ENG4160');
 insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia de Produção', 'CRE1200', 1),
   ('Engenharia de Produção', 'CTC4001', 1),
@@ -2820,14 +2815,14 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia de Produção', 'ENG4040', 4),
   ('Engenharia de Produção', 'ENG4501', 4),
   ('Engenharia de Produção', 'MAT4164', 4),
-  ('Engenharia de Produção', 'CRE1241', 5),
   ('Engenharia de Produção', 'ENG4007', 5),
   ('Engenharia de Produção', 'ENG4011', 5),
-  ('Engenharia de Produção', 'ENG4018', 5),
   ('Engenharia de Produção', 'ENG4504', 5),
   ('Engenharia de Produção', 'ENG4507', 5),
   ('Engenharia de Produção', 'ENG4550', 5),
-  ('Engenharia de Produção', 'ENG4560', 5),
+  ('Engenharia de Produção', 'CRE1241', 6),
+  ('Engenharia de Produção', 'ENG4018', 6),
+  ('Engenharia de Produção', 'ENG4560', 6),
   ('Engenharia de Produção', 'CRE1275', 7),
   ('Engenharia de Produção', 'ENG4514', 7),
   ('Engenharia de Produção', 'ENG4570', 7),
@@ -2840,8 +2835,8 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia de Produção', 'ENG4160', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
 
--- Engenharia Elétrica: 50 disciplinas
-delete from public.course_subjects where course = 'Engenharia Elétrica' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4021', 'FIS4001', 'INF1009', 'INF1012', 'INF1037', 'MAT4161', 'MAT4200', 'ENG4007', 'ENG4033', 'ENG4420', 'FIS4002', 'INF1383', 'MAT4162', 'MAT4202', 'ENG4011', 'ENG4040', 'ENG4501', 'ENG4502', 'FIS4003', 'MAT4163', 'MAT4174', 'ENG4051', 'ENG4407', 'ENG4421', 'ENG4422', 'CRE1241', 'ENG4061', 'ENG4405', 'ENG4411', 'ENG4415', 'ENG4444', 'EMP1330', 'ENG4030', 'ENG4412', 'ENG4500', 'CRE1275', 'ENG4142', 'ENG4452', 'ENG4143', 'ENG4155', 'ENG4448', 'ENG4451');
+-- Engenharia Elétrica: 48 disciplinas
+delete from public.course_subjects where course = 'Engenharia Elétrica' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4021', 'FIS4001', 'INF1009', 'INF1012', 'INF1037', 'MAT4161', 'MAT4200', 'ENG4007', 'ENG4033', 'ENG4420', 'FIS4002', 'INF1383', 'MAT4162', 'MAT4202', 'ENG4011', 'ENG4040', 'ENG4501', 'ENG4502', 'FIS4003', 'MAT4163', 'MAT4174', 'ENG4051', 'ENG4407', 'ENG4421', 'ENG4422', 'CRE1241', 'ENG4061', 'ENG4405', 'ENG4411', 'ENG4415', 'ENG4444', 'EMP1330', 'ENG4030', 'ENG4412', 'ENG4500', 'CRE1275', 'ENG4142', 'ENG4452', 'ENG4143', 'ENG4155');
 insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Elétrica', 'CRE1200', 1),
   ('Engenharia Elétrica', 'CTC4001', 1),
@@ -2890,13 +2885,11 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Elétrica', 'ENG4142', 8),
   ('Engenharia Elétrica', 'ENG4452', 8),
   ('Engenharia Elétrica', 'ENG4143', 9),
-  ('Engenharia Elétrica', 'ENG4155', 10),
-  ('Engenharia Elétrica', 'ENG4448', 10),
-  ('Engenharia Elétrica', 'ENG4451', 10)
+  ('Engenharia Elétrica', 'ENG4155', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
 
 -- Engenharia Mecânica: 59 disciplinas
-delete from public.course_subjects where course = 'Engenharia Mecânica' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4004', 'ENG4015', 'ENG4020', 'FIS4001', 'MAT4161', 'MAT4200', 'ENG4700', 'ENG4702', 'ENG4725', 'FIS4002', 'MAT4162', 'QUI4740', 'ENG4040', 'ENG4501', 'ENG4502', 'ENG4701', 'FIS4003', 'MAT4163', 'ENG4016', 'ENG4018', 'ENG4031', 'ENG4703', 'MAT4154', 'MAT4202', 'EMP1330', 'ENG4030', 'ENG4032', 'ENG4500', 'ENG4704', 'ENG4705', 'ENG4714', 'CRE1241', 'ENG4027', 'ENG4709', 'ENG4710', 'ENG4716', 'ENG4718', 'ENG4782', 'CRE1275', 'ENG4144', 'ENG4158', 'ENG4707', 'ENG4712', 'ENG4713', 'ENG4715', 'ENG4717', 'ENG4719', 'ENG4720', 'ENG4721', 'ENG4724', 'ENG4145');
+delete from public.course_subjects where course = 'Engenharia Mecânica' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4004', 'ENG4015', 'ENG4020', 'FIS4001', 'MAT4161', 'MAT4200', 'ENG4700', 'ENG4702', 'ENG4725', 'FIS4002', 'MAT4162', 'QUI4740', 'ENG4040', 'ENG4501', 'ENG4502', 'ENG4701', 'FIS4003', 'MAT4163', 'ENG4016', 'ENG4018', 'ENG4031', 'ENG4703', 'MAT4154', 'MAT4202', 'EMP1330', 'ENG4030', 'ENG4032', 'ENG4500', 'ENG4704', 'ENG4705', 'ENG4714', 'CRE1241', 'ENG4027', 'ENG4709', 'ENG4710', 'ENG4716', 'ENG4718', 'ENG4782', 'ENG4707', 'ENG4713', 'ENG4715', 'ENG4719', 'ENG4721', 'CRE1275', 'ENG4144', 'ENG4158', 'ENG4712', 'ENG4717', 'ENG4720', 'ENG4724', 'ENG4145');
 insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Mecânica', 'CRE1200', 1),
   ('Engenharia Mecânica', 'CTC4001', 1),
@@ -2944,23 +2937,23 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Mecânica', 'ENG4716', 7),
   ('Engenharia Mecânica', 'ENG4718', 7),
   ('Engenharia Mecânica', 'ENG4782', 7),
-  ('Engenharia Mecânica', 'CRE1275', 8),
-  ('Engenharia Mecânica', 'ENG4144', 8),
-  ('Engenharia Mecânica', 'ENG4158', 8),
   ('Engenharia Mecânica', 'ENG4707', 8),
-  ('Engenharia Mecânica', 'ENG4712', 8),
   ('Engenharia Mecânica', 'ENG4713', 8),
   ('Engenharia Mecânica', 'ENG4715', 8),
-  ('Engenharia Mecânica', 'ENG4717', 8),
   ('Engenharia Mecânica', 'ENG4719', 8),
-  ('Engenharia Mecânica', 'ENG4720', 8),
   ('Engenharia Mecânica', 'ENG4721', 8),
-  ('Engenharia Mecânica', 'ENG4724', 8),
+  ('Engenharia Mecânica', 'CRE1275', 9),
+  ('Engenharia Mecânica', 'ENG4144', 9),
+  ('Engenharia Mecânica', 'ENG4158', 9),
+  ('Engenharia Mecânica', 'ENG4712', 9),
+  ('Engenharia Mecânica', 'ENG4717', 9),
+  ('Engenharia Mecânica', 'ENG4720', 9),
+  ('Engenharia Mecânica', 'ENG4724', 9),
   ('Engenharia Mecânica', 'ENG4145', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
 
 -- Engenharia Química: 67 disciplinas
-delete from public.course_subjects where course = 'Engenharia Química' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'CRE1241', 'EMP1320', 'EMP1330', 'ENG4007', 'ENG4015', 'ENG4018', 'ENG4020', 'ENG4028', 'ENG4030', 'ENG4031', 'ENG4032', 'ENG4040', 'ENG4500', 'ENG4501', 'ENG4502', 'ENG4800', 'ENG4803', 'ENG4804', 'ENG4805', 'ENG4806', 'ENG4809', 'ENG4813', 'ENG4814', 'ENG4830', 'ENG4860', 'ENG4870', 'FIS4001', 'FIS4002', 'FIS4003', 'MAT4154', 'MAT4161', 'MAT4162', 'MAT4200', 'QUI1703', 'QUI1712', 'QUI1721', 'QUI1723', 'QUI1768', 'QUI4716', 'QUI4740', 'QUI4750', 'QUI4751', 'QUI4755', 'QUI4769', 'QUI4787', 'QUI4788', 'ENG4714', 'ENG4807', 'ENG4817', 'ENG4880', 'QUI4713', 'CRE1275', 'ENG4146', 'ENG4161', 'ENG4808', 'ENG4818', 'ENG4819', 'ENG4890', 'ENG4147', 'ENG4816');
+delete from public.course_subjects where course = 'Engenharia Química' and subject_code not in ('CRE1200', 'CTC4001', 'CTC4002', 'CTC4003', 'EMP1310', 'ENG4010', 'ENG4025', 'EMP1320', 'ENG4015', 'ENG4020', 'FIS4001', 'MAT4161', 'QUI4740', 'EMP1330', 'ENG4030', 'ENG4500', 'ENG4804', 'FIS4002', 'MAT4162', 'MAT4200', 'QUI1703', 'ENG4040', 'ENG4501', 'ENG4502', 'ENG4800', 'MAT4154', 'QUI1712', 'QUI4750', 'QUI4788', 'ENG4007', 'ENG4028', 'ENG4031', 'ENG4830', 'FIS4003', 'QUI4751', 'QUI4755', 'QUI4787', 'ENG4018', 'ENG4032', 'ENG4803', 'ENG4813', 'ENG4860', 'QUI1721', 'QUI1768', 'QUI4769', 'CRE1241', 'ENG4805', 'ENG4806', 'ENG4809', 'ENG4814', 'ENG4870', 'QUI1723', 'QUI4716', 'ENG4714', 'ENG4807', 'ENG4817', 'ENG4880', 'QUI4713', 'CRE1275', 'ENG4146', 'ENG4161', 'ENG4808', 'ENG4818', 'ENG4819', 'ENG4890', 'ENG4147', 'ENG4816');
 insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Química', 'CRE1200', 1),
   ('Engenharia Química', 'CTC4001', 1),
@@ -2969,52 +2962,52 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Química', 'EMP1310', 1),
   ('Engenharia Química', 'ENG4010', 1),
   ('Engenharia Química', 'ENG4025', 1),
-  ('Engenharia Química', 'CRE1241', 2),
   ('Engenharia Química', 'EMP1320', 2),
-  ('Engenharia Química', 'EMP1330', 2),
-  ('Engenharia Química', 'ENG4007', 2),
   ('Engenharia Química', 'ENG4015', 2),
-  ('Engenharia Química', 'ENG4018', 2),
   ('Engenharia Química', 'ENG4020', 2),
-  ('Engenharia Química', 'ENG4028', 2),
-  ('Engenharia Química', 'ENG4030', 2),
-  ('Engenharia Química', 'ENG4031', 2),
-  ('Engenharia Química', 'ENG4032', 2),
-  ('Engenharia Química', 'ENG4040', 2),
-  ('Engenharia Química', 'ENG4500', 2),
-  ('Engenharia Química', 'ENG4501', 2),
-  ('Engenharia Química', 'ENG4502', 2),
-  ('Engenharia Química', 'ENG4800', 2),
-  ('Engenharia Química', 'ENG4803', 2),
-  ('Engenharia Química', 'ENG4804', 2),
-  ('Engenharia Química', 'ENG4805', 2),
-  ('Engenharia Química', 'ENG4806', 2),
-  ('Engenharia Química', 'ENG4809', 2),
-  ('Engenharia Química', 'ENG4813', 2),
-  ('Engenharia Química', 'ENG4814', 2),
-  ('Engenharia Química', 'ENG4830', 2),
-  ('Engenharia Química', 'ENG4860', 2),
-  ('Engenharia Química', 'ENG4870', 2),
   ('Engenharia Química', 'FIS4001', 2),
-  ('Engenharia Química', 'FIS4002', 2),
-  ('Engenharia Química', 'FIS4003', 2),
-  ('Engenharia Química', 'MAT4154', 2),
   ('Engenharia Química', 'MAT4161', 2),
-  ('Engenharia Química', 'MAT4162', 2),
-  ('Engenharia Química', 'MAT4200', 2),
-  ('Engenharia Química', 'QUI1703', 2),
-  ('Engenharia Química', 'QUI1712', 2),
-  ('Engenharia Química', 'QUI1721', 2),
-  ('Engenharia Química', 'QUI1723', 2),
-  ('Engenharia Química', 'QUI1768', 2),
-  ('Engenharia Química', 'QUI4716', 2),
   ('Engenharia Química', 'QUI4740', 2),
-  ('Engenharia Química', 'QUI4750', 2),
-  ('Engenharia Química', 'QUI4751', 2),
-  ('Engenharia Química', 'QUI4755', 2),
-  ('Engenharia Química', 'QUI4769', 2),
-  ('Engenharia Química', 'QUI4787', 2),
-  ('Engenharia Química', 'QUI4788', 2),
+  ('Engenharia Química', 'EMP1330', 3),
+  ('Engenharia Química', 'ENG4030', 3),
+  ('Engenharia Química', 'ENG4500', 3),
+  ('Engenharia Química', 'ENG4804', 3),
+  ('Engenharia Química', 'FIS4002', 3),
+  ('Engenharia Química', 'MAT4162', 3),
+  ('Engenharia Química', 'MAT4200', 3),
+  ('Engenharia Química', 'QUI1703', 3),
+  ('Engenharia Química', 'ENG4040', 4),
+  ('Engenharia Química', 'ENG4501', 4),
+  ('Engenharia Química', 'ENG4502', 4),
+  ('Engenharia Química', 'ENG4800', 4),
+  ('Engenharia Química', 'MAT4154', 4),
+  ('Engenharia Química', 'QUI1712', 4),
+  ('Engenharia Química', 'QUI4750', 4),
+  ('Engenharia Química', 'QUI4788', 4),
+  ('Engenharia Química', 'ENG4007', 5),
+  ('Engenharia Química', 'ENG4028', 5),
+  ('Engenharia Química', 'ENG4031', 5),
+  ('Engenharia Química', 'ENG4830', 5),
+  ('Engenharia Química', 'FIS4003', 5),
+  ('Engenharia Química', 'QUI4751', 5),
+  ('Engenharia Química', 'QUI4755', 5),
+  ('Engenharia Química', 'QUI4787', 5),
+  ('Engenharia Química', 'ENG4018', 6),
+  ('Engenharia Química', 'ENG4032', 6),
+  ('Engenharia Química', 'ENG4803', 6),
+  ('Engenharia Química', 'ENG4813', 6),
+  ('Engenharia Química', 'ENG4860', 6),
+  ('Engenharia Química', 'QUI1721', 6),
+  ('Engenharia Química', 'QUI1768', 6),
+  ('Engenharia Química', 'QUI4769', 6),
+  ('Engenharia Química', 'CRE1241', 7),
+  ('Engenharia Química', 'ENG4805', 7),
+  ('Engenharia Química', 'ENG4806', 7),
+  ('Engenharia Química', 'ENG4809', 7),
+  ('Engenharia Química', 'ENG4814', 7),
+  ('Engenharia Química', 'ENG4870', 7),
+  ('Engenharia Química', 'QUI1723', 7),
+  ('Engenharia Química', 'QUI4716', 7),
   ('Engenharia Química', 'ENG4714', 8),
   ('Engenharia Química', 'ENG4807', 8),
   ('Engenharia Química', 'ENG4817', 8),
@@ -3031,8 +3024,8 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Engenharia Química', 'ENG4816', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
 
--- Farmácia: 86 disciplinas
-delete from public.course_subjects where course = 'Farmácia' and subject_code not in ('BIO1301', 'CRE1200', 'CTC4001', 'FAR1001', 'FAR1002', 'MAT4010', 'QUI4740', 'SDE1002', 'FAR1003', 'FAR1004', 'FAR1005', 'MAT4011', 'QUI1703', 'QUI1721', 'QUI4750', 'SDE1003', 'BIO1009', 'FAR1006', 'FAR1007', 'FAR1043', 'QUI1723', 'QUI4755', 'SDE1012', 'BIO1170', 'FAR1008', 'FAR1044', 'QUI1768', 'QUI4716', 'QUI4751', 'SDE1005', 'SDE1007', 'CRE1241', 'EMP1200', 'FAR1009', 'FAR1011', 'FAR1012', 'QUI1963', 'SDE1001', 'SDE1006', 'FAR1013', 'FAR1014', 'FAR1015', 'FAR1016', 'FAR1017', 'FAR1018', 'SDE1004', 'SDE1008', 'FAR1019', 'FAR1020', 'FAR1021', 'FAR1022', 'FAR1023', 'CRE1275', 'FAR1024', 'FAR1025', 'FAR1026', 'FAR1027', 'FAR1028', 'FAR1029', 'FAR1030', 'FAR1031', 'FAR1032', 'FAR1033', 'FAR1034', 'FAR1035', 'FAR1036', 'FAR1037', 'ADM1000', 'ADM1625', 'ADM1915', 'EMP1320', 'EMP1505', 'FAR1038', 'FAR1039', 'FAR1040', 'FAR1041', 'FAR1045', 'NUT1102', 'NUT1306', 'QUI2223', 'QUI2230', 'QUI2322', 'QUI2330', 'QUI2331', 'QUI2332', 'QUI4753');
+-- Farmácia: 69 disciplinas
+delete from public.course_subjects where course = 'Farmácia' and subject_code not in ('BIO1301', 'CRE1200', 'CTC4001', 'FAR1001', 'FAR1002', 'MAT4010', 'QUI4740', 'SDE1002', 'FAR1003', 'FAR1004', 'FAR1005', 'MAT4011', 'QUI1703', 'QUI1721', 'QUI4750', 'SDE1003', 'BIO1009', 'FAR1006', 'FAR1007', 'FAR1043', 'QUI1723', 'QUI4755', 'SDE1012', 'BIO1170', 'FAR1008', 'FAR1044', 'QUI1768', 'QUI4716', 'QUI4751', 'SDE1005', 'SDE1007', 'CRE1241', 'EMP1200', 'FAR1009', 'FAR1011', 'FAR1012', 'QUI1963', 'SDE1001', 'SDE1006', 'FAR1013', 'FAR1014', 'FAR1015', 'FAR1016', 'FAR1017', 'FAR1018', 'SDE1004', 'SDE1008', 'FAR1019', 'FAR1020', 'FAR1021', 'FAR1022', 'FAR1023', 'CRE1275', 'FAR1024', 'FAR1025', 'FAR1026', 'FAR1027', 'FAR1028', 'FAR1029', 'FAR1030', 'FAR1031', 'FAR1032', 'FAR1033', 'FAR1034', 'FAR1035', 'FAR1036', 'FAR1037', 'FAR1038', 'FAR1039');
 insert into public.course_subjects (course, subject_code, period) values
   ('Farmácia', 'BIO1301', 1),
   ('Farmácia', 'CRE1200', 1),
@@ -3101,25 +3094,8 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Farmácia', 'FAR1035', 9),
   ('Farmácia', 'FAR1036', 9),
   ('Farmácia', 'FAR1037', 9),
-  ('Farmácia', 'ADM1000', 10),
-  ('Farmácia', 'ADM1625', 10),
-  ('Farmácia', 'ADM1915', 10),
-  ('Farmácia', 'EMP1320', 10),
-  ('Farmácia', 'EMP1505', 10),
   ('Farmácia', 'FAR1038', 10),
-  ('Farmácia', 'FAR1039', 10),
-  ('Farmácia', 'FAR1040', 10),
-  ('Farmácia', 'FAR1041', 10),
-  ('Farmácia', 'FAR1045', 10),
-  ('Farmácia', 'NUT1102', 10),
-  ('Farmácia', 'NUT1306', 10),
-  ('Farmácia', 'QUI2223', 10),
-  ('Farmácia', 'QUI2230', 10),
-  ('Farmácia', 'QUI2322', 10),
-  ('Farmácia', 'QUI2330', 10),
-  ('Farmácia', 'QUI2331', 10),
-  ('Farmácia', 'QUI2332', 10),
-  ('Farmácia', 'QUI4753', 10)
+  ('Farmácia', 'FAR1039', 10)
 on conflict (course, subject_code) do update set period = excluded.period;
 
 -- Filosofia: 25 disciplinas
@@ -3801,8 +3777,8 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Sistemas de Informação', 'INF1951', 8)
 on conflict (course, subject_code) do update set period = excluded.period;
 
--- Sustentabilidade: 57 disciplinas
-delete from public.course_subjects where course = 'Sustentabilidade' and subject_code not in ('BIO1129', 'CRE1200', 'SUS1001', 'SUS1101', 'SUS1102', 'SUS1201', 'GEO1220', 'GEO1639', 'GEO1645', 'QUI1739', 'SUS1104', 'SUS1105', 'SUS1301', 'GEO1222', 'GEO1223', 'GEO1646', 'GEO1651', 'GEO1742', 'SUS1401', 'BIO1106', 'BIO1117', 'CRE1241', 'GEO1124', 'GEO1901', 'SUS1302', 'GEO1640', 'SUS1110', 'SUS1402', 'CRE1275', 'ENG4900', 'SUS1113', 'SUS1202', 'COM1039', 'GEO1227', 'SUS1303', 'BIO1204', 'GEO1224', 'GEO1225', 'GEO1226', 'GEO1413', 'GEO1415', 'GEO1647', 'GEO1744', 'GEO1745', 'GEO1935', 'GEO2716', 'GEO2718', 'GEO2720', 'GEO2723', 'GEO2724', 'GEO2725', 'GEO2726', 'GEO2727', 'SUS1111', 'SUS1112', 'SUS1119', 'SUS1304');
+-- Sustentabilidade: 38 disciplinas
+delete from public.course_subjects where course = 'Sustentabilidade' and subject_code not in ('BIO1129', 'CRE1200', 'SUS1001', 'SUS1101', 'SUS1102', 'SUS1201', 'GEO1220', 'GEO1639', 'GEO1645', 'QUI1739', 'SUS1104', 'SUS1105', 'SUS1301', 'GEO1222', 'GEO1223', 'GEO1646', 'GEO1651', 'GEO1742', 'SUS1401', 'BIO1106', 'BIO1117', 'CRE1241', 'GEO1124', 'GEO1901', 'SUS1302', 'GEO1640', 'SUS1110', 'SUS1402', 'CRE1275', 'ENG4900', 'SUS1113', 'SUS1202', 'COM1039', 'GEO1227', 'SUS1303', 'BIO1204', 'SUS1119', 'SUS1304');
 insert into public.course_subjects (course, subject_code, period) values
   ('Sustentabilidade', 'BIO1129', 1),
   ('Sustentabilidade', 'CRE1200', 1),
@@ -3840,25 +3816,6 @@ insert into public.course_subjects (course, subject_code, period) values
   ('Sustentabilidade', 'GEO1227', 7),
   ('Sustentabilidade', 'SUS1303', 7),
   ('Sustentabilidade', 'BIO1204', 8),
-  ('Sustentabilidade', 'GEO1224', 8),
-  ('Sustentabilidade', 'GEO1225', 8),
-  ('Sustentabilidade', 'GEO1226', 8),
-  ('Sustentabilidade', 'GEO1413', 8),
-  ('Sustentabilidade', 'GEO1415', 8),
-  ('Sustentabilidade', 'GEO1647', 8),
-  ('Sustentabilidade', 'GEO1744', 8),
-  ('Sustentabilidade', 'GEO1745', 8),
-  ('Sustentabilidade', 'GEO1935', 8),
-  ('Sustentabilidade', 'GEO2716', 8),
-  ('Sustentabilidade', 'GEO2718', 8),
-  ('Sustentabilidade', 'GEO2720', 8),
-  ('Sustentabilidade', 'GEO2723', 8),
-  ('Sustentabilidade', 'GEO2724', 8),
-  ('Sustentabilidade', 'GEO2725', 8),
-  ('Sustentabilidade', 'GEO2726', 8),
-  ('Sustentabilidade', 'GEO2727', 8),
-  ('Sustentabilidade', 'SUS1111', 8),
-  ('Sustentabilidade', 'SUS1112', 8),
   ('Sustentabilidade', 'SUS1119', 8),
   ('Sustentabilidade', 'SUS1304', 8)
 on conflict (course, subject_code) do update set period = excluded.period;
