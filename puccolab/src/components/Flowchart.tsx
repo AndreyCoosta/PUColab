@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, LoaderCircle, Pin, Plus, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, LoaderCircle, Plus, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { usePlan, type SaveStatus } from "@/store/usePlan";
 import { PERIOD_OPTIONS } from "@/lib/courses";
@@ -448,9 +448,6 @@ function Legend() {
       </li>
       <li className={item}>
         <span aria-hidden className={`${box} border-dashed border-stone-light bg-surface`} /> Optativa ou eletiva
-      </li>
-      <li className={item}>
-        <Pin size={13} aria-hidden /> Período escolhido por você
       </li>
       <li className={item}>
         <span aria-hidden className="rounded bg-gold-mist px-1.5 py-[1px] text-[.64rem] font-medium text-gold-deep">
