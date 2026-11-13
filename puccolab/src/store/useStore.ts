@@ -35,14 +35,42 @@ type ItemRow = {
   scan_reason: string | null;
   subjects: { name: string } | null;
   profiles: AuthorRow | null;
-  comments: CommentRow[];
+  /** Completo na página da publicação; no feed, só a contagem ([{ count }]). */
+  comments: CommentRow[] | { count: number }[];
 };
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
 const COMMENT_COLS = "id, author_id, body, created_at, score, profiles!comments_author_id_fkey(display_name, role, honor_points)";
-const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name, role, honor_points), comments(${COMMENT_COLS})`;
+const BASE_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
+  created_at, file_path, file_name, scan_status, scan_reason, subjects(name), profiles!items_author_id_fkey(display_name, role, honor_points)`;
+/** Publicação completa, com os comentários (página da publicação). */
+const ITEM_COLS = `${BASE_COLS}, comments(${COMMENT_COLS})`;
+/** Feed: sem os comentários, só quantos são. */
+const LIST_COLS = `${BASE_COLS}, comments(count)`;
+
+/** Publicações por página no feed. */
+export const FEED_PAGE = 15;
+
+/** Filtros e ordem de uma lista do feed (mesmos parâmetros de public.feed_page, 0024). */
+export type FeedParams = {
+  kind?: Item["kind"] | null;
+  subject?: string | null;
+  /** Só estes ids (Salvos). */
+  ids?: string[] | null;
+  query?: string;
+  sort: "hot" | "new" | "top";
+};
+
+/** Junta o que chegou ao que já estava carregado, sem perder comentários já buscados. */
+function mergeItems(current: Item[], incoming: Item[]): Item[] {
+  const byId = new Map(current.map((i) => [i.id, i]));
+  for (const it of incoming) {
+    const old = byId.get(it.id);
+    byId.set(it.id, old?.commentsLoaded && !it.commentsLoaded ? { ...it, comments: old.comments, commentsLoaded: true } : it);
+  }
+  return [...byId.values()];
+}
 
 function toComment(c: CommentRow): Comment {
   return {
@@ -57,6 +85,13 @@ function toComment(c: CommentRow): Comment {
   };
 }
 
+function commentsOf(rows: ItemRow["comments"]): Pick<Item, "comments" | "commentCount" | "commentsLoaded"> {
+  const first = rows[0] as Partial<CommentRow> & { count?: number } | undefined;
+  if (first && "count" in first && first.id === undefined) return { comments: [], commentCount: first.count ?? 0, commentsLoaded: false };
+  const full = [...(rows as CommentRow[])].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment);
+  return { comments: full, commentCount: full.length, commentsLoaded: true };
+}
+
 function toItem(r: ItemRow): Item {
   const base = {
     id: r.id,
@@ -69,7 +104,7 @@ function toItem(r: ItemRow): Item {
     authorPoints: r.profiles?.honor_points ?? null,
     date: r.created_at,
     score: r.score,
-    comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
+    ...commentsOf(r.comments),
   };
   return r.kind === "material"
     ? {
@@ -162,6 +197,13 @@ async function fetchAllSubjects() {
 }
 
 
+/** Ajusta a contagem de publicações de uma disciplina (ao publicar ou apagar). */
+function bumpCount(counts: State["counts"], code: string, kind: Item["kind"], delta: number): State["counts"] {
+  const c = counts[code] ?? { materials: 0, posts: 0 };
+  const key = kind === "material" ? "materials" : "posts";
+  return { ...counts, [code]: { ...c, [key]: Math.max(0, c[key] + delta) } };
+}
+
 /** DELETE numa rota do servidor; a rota devolve { error } com a mensagem pronta. */
 async function apiDelete(url: string, fallback: string): Promise<Result> {
   try {
@@ -188,8 +230,16 @@ type State = {
   completed: CompletedSubject[];
   /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
   reported: { items: string[]; comments: string[] };
+  /** Publicações por disciplina (public.subject_item_counts, 0024), sem baixar as publicações. */
+  counts: Record<string, { materials: number; posts: number }>;
   loadError: string | null;
   load: () => Promise<void>;
+  /** Uma página do feed: guarda as publicações e devolve os ids, em ordem. */
+  fetchPage: (params: FeedParams, offset: number, limit?: number) => Promise<Result<{ ids: string[]; done: boolean }>>;
+  /** Busca uma publicação completa (com comentários). */
+  fetchItem: (id: string) => Promise<Result>;
+  /** Tira da memória publicações que saíram da tela (as abertas e as do usuário ficam). */
+  forgetItems: (ids: string[]) => void;
   setUser: (user: Profile | null) => Promise<void>;
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
@@ -218,23 +268,59 @@ export const useStore = create<State>()((set, get) => ({
   mySubjects: [],
   completed: [],
   reported: { items: [], comments: [] },
+  counts: {},
   loadError: null,
 
+  // Ao abrir o site: só as disciplinas e as contagens. As publicações vêm por página (fetchPage).
   load: async () => {
-    const supabase = createClient();
-    const [subjects, items] = await Promise.all([
-      fetchAllSubjects(),
-      supabase.from("items").select(ITEM_COLS).order("created_at", { ascending: false }),
-    ]);
-    if (subjects.error || items.error) {
+    const [subjects, counts] = await Promise.all([fetchAllSubjects(), createClient().rpc("subject_item_counts")]);
+    if (subjects.error) {
       set({ loadError: "Não foi possível carregar os dados. Tente recarregar a página." });
       return;
     }
+    const rows = (counts.data ?? []) as { subject_code: string; materials: number; posts: number }[];
     set({
       loadError: null,
       subjects: subjects.data,
-      items: (items.data as unknown as ItemRow[]).map(toItem),
+      counts: Object.fromEntries(rows.map((r) => [r.subject_code, { materials: Number(r.materials), posts: Number(r.posts) }])),
+      // a sessão pode ter mudado (entrar/sair): o que estava carregado pode não valer mais
+      items: get().items.filter((i) => i.commentsLoaded),
     });
+  },
+
+  fetchPage: async (params, offset, limit = FEED_PAGE) => {
+    if (params.ids && params.ids.length === 0) return { ok: true, ids: [], done: true };
+    // % e _ são curingas no ilike: o que a pessoa digitou vale como texto.
+    const query = params.query?.trim().replace(/[\\%_]/g, "\\$&") || null;
+    const { data, error } = await createClient()
+      .rpc("feed_page", {
+        p_kind: params.kind ?? null,
+        p_subject: params.subject ?? null,
+        p_ids: params.ids ?? null,
+        p_query: query,
+        p_sort: params.sort,
+        p_offset: offset,
+        p_limit: limit,
+      })
+      .select(LIST_COLS);
+    if (error) return { ok: false, error: "Não foi possível carregar as publicações." };
+    const page = (data as unknown as ItemRow[]).map(toItem);
+    set((s) => ({ items: mergeItems(s.items, page) }));
+    return { ok: true, ids: page.map((i) => i.id), done: page.length < limit };
+  },
+
+  fetchItem: async (id) => {
+    const { data, error } = await createClient().from("items").select(ITEM_COLS).eq("id", id).maybeSingle();
+    if (error) return { ok: false, error: "Não foi possível carregar a publicação." };
+    if (!data) return { ok: false, error: "not-found" };
+    set((s) => ({ items: mergeItems(s.items, [toItem(data as unknown as ItemRow)]) }));
+    return { ok: true };
+  },
+
+  forgetItems: (ids) => {
+    const drop = new Set(ids);
+    const me = get().user?.id;
+    set((s) => ({ items: s.items.filter((i) => !drop.has(i.id) || i.commentsLoaded || i.authorId === me) }));
   },
 
   setUser: async (user) => {
@@ -383,7 +469,10 @@ export const useStore = create<State>()((set, get) => ({
     }
     const item = toItem(data as unknown as ItemRow);
     // Post conta pontos na hora; material, só quando o antivírus aprova (checkScan).
-    set((s) => ({ items: kind === "post" ? withOwnPoints([item, ...s.items], user.id, HONOR_RULES.publication) : [item, ...s.items] }));
+    set((s) => ({
+      items: kind === "post" ? withOwnPoints([item, ...s.items], user.id, HONOR_RULES.publication) : [item, ...s.items],
+      counts: bumpCount(s.counts, item.subjectCode, item.kind, 1),
+    }));
     // Começa a verificação já; a página do material continua acompanhando até sair o resultado.
     if (item.kind === "material") void get().checkScan(item.id);
     return { ok: true, id: item.id };
@@ -400,7 +489,7 @@ export const useStore = create<State>()((set, get) => ({
     const comment = toComment(data as unknown as CommentRow);
     set((s) => ({
       items: withOwnPoints(
-        s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment] } : i)),
+        s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment], commentCount: i.commentCount + 1 } : i)),
         comment.authorId,
         HONOR_RULES.comment,
       ),
@@ -440,8 +529,10 @@ export const useStore = create<State>()((set, get) => ({
     set((s) => {
       const myVotes = { ...s.myVotes };
       delete myVotes[id];
+      const gone = s.items.find((i) => i.id === id);
       return {
         items: s.items.filter((i) => i.id !== id),
+        counts: gone ? bumpCount(s.counts, gone.subjectCode, gone.kind, -1) : s.counts,
         savedIds: s.savedIds.filter((x) => x !== id),
         myVotes,
       };
@@ -458,7 +549,9 @@ export const useStore = create<State>()((set, get) => ({
       delete myCommentVotes[commentId];
       return {
         myCommentVotes,
-        items: s.items.map((i) => (i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId) } : i)),
+        items: s.items.map((i) =>
+          i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId), commentCount: Math.max(0, i.commentCount - 1) } : i,
+        ),
       };
     });
     return { ok: true };

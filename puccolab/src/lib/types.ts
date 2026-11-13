@@ -24,7 +24,12 @@ type Base = {
   authorPoints: number | null;
   date: string;
   score: number;
+  /** Comentários: só vêm ao abrir a publicação (no feed, só a contagem). */
   comments: Comment[];
+  /** Quantos comentários a publicação tem (vale também quando `comments` ainda não veio). */
+  commentCount: number;
+  /** `comments` já foi carregado (página da publicação). */
+  commentsLoaded: boolean;
 };
 export type Material = Base & {
   kind: "material";

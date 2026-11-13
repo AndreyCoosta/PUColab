@@ -9,14 +9,12 @@ import ItemsView from "@/components/ItemsView";
 import { EmptyState } from "@/components/ItemParts";
 
 export function FeedView() {
-  const items = useStore((s) => s.items);
   const searchQuery = useUI((s) => s.searchQuery);
   const searching = searchQuery.trim() !== "";
 
   return (
     <ItemsView
       title={searching ? `Resultados para "${searchQuery}"` : "O que a turma compartilhou"}
-      items={items}
     />
   );
 }
@@ -25,18 +23,14 @@ export function FeedView() {
 const DIRECTORY_PAGE = 60;
 
 export function SubjectsDirectory() {
-  const items = useStore((s) => s.items);
+  const counts = useStore((s) => s.counts);
   const subjects = useAllSubjects();
   const closeMenu = useUI((s) => s.closeMenu);
   const [query, setQuery] = useState("");
   const [dept, setDept] = useState("");
   const [limit, setLimit] = useState(DIRECTORY_PAGE);
 
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    items.forEach((i) => m.set(i.subjectCode, (m.get(i.subjectCode) ?? 0) + 1));
-    return m;
-  }, [items]);
+  const total = (code: string) => (counts[code] ? counts[code].materials + counts[code].posts : 0);
   const { order } = useMemo(() => groupByDept(subjects), [subjects]);
 
   const q = fold(query.trim());
@@ -46,7 +40,9 @@ export function SubjectsDirectory() {
     () =>
       subjects
         .filter((s) => (!dept || s.dept === dept) && (!q || s.code.toLowerCase().includes(qCode) || fold(s.name).includes(q)))
-        .sort((a, b) => (counts.get(b.code) ?? 0) - (counts.get(a.code) ?? 0) || a.code.localeCompare(b.code)),
+        .sort((a, b) => total(b.code) - total(a.code) || a.code.localeCompare(b.code)),
+    // total só lê counts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [subjects, dept, q, qCode, counts],
   );
 
@@ -94,7 +90,7 @@ export function SubjectsDirectory() {
       ) : (
         <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
           {list.slice(0, limit).map((s) => {
-            const count = counts.get(s.code) ?? 0;
+            const count = total(s.code);
             return (
               <Link
                 key={s.code}
@@ -123,12 +119,11 @@ export function SubjectsDirectory() {
 }
 
 export function SubjectView({ code }: { code: string }) {
-  const items = useStore((s) => s.items);
+  const count = useStore((s) => s.counts[code]);
   const subjects = useAllSubjects();
   const subject = subjects.find((s) => s.code === code);
   if (!subject) return <EmptyState title="Matéria não encontrada." />;
 
-  const list = items.filter((i) => i.subjectCode === code);
   return (
     <>
       <div className="mb-1.5 rounded-xl border border-rule bg-surface px-[22px] py-5">
@@ -138,10 +133,10 @@ export function SubjectView({ code }: { code: string }) {
         {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
         <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
         <p className="mt-2 text-[.82rem] text-stone">
-          {list.filter((i) => i.kind === "material").length} materiais · {list.filter((i) => i.kind === "post").length} fóruns
+          {count?.materials ?? 0} materiais · {count?.posts ?? 0} fóruns
         </p>
       </div>
-      <ItemsView items={list} />
+      <ItemsView subject={code} />
     </>
   );
 }

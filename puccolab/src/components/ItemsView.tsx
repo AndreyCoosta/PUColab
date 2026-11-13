@@ -1,11 +1,11 @@
 "use client";
 
+import { useMemo } from "react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
-import { filterAndSort, type FeedFilter, type FeedSort } from "@/lib/utils";
-import type { Item } from "@/lib/types";
+import type { FeedFilter, FeedSort } from "@/lib/utils";
 import ChoiceMenu from "@/components/ChoiceMenu";
-import ItemCard from "@/components/ItemCard";
+import InfiniteFeed from "@/components/InfiniteFeed";
 import { EmptyState } from "@/components/ItemParts";
 
 // "Salvos" fica no menu lateral, não nas abas.
@@ -20,12 +20,25 @@ const SORTS: [FeedSort, string][] = [
   ["top", "Populares"],
 ];
 
-/** Lista com abas (Tudo/Materiais/Fóruns) e menu de ordenação — o renderItemsView do protótipo. */
-export default function ItemsView({ title, subtitle, items }: { title?: string; subtitle?: string; items: Item[] }) {
-  const savedIds = useStore((s) => s.savedIds);
+/**
+ * Lista com abas (Tudo/Materiais/Fóruns) e menu de ordenação. As publicações vêm do banco por
+ * partes, já filtradas e ordenadas (InfiniteFeed); `subject` restringe a uma disciplina.
+ */
+export default function ItemsView({ title, subtitle, subject }: { title?: string; subtitle?: string; subject?: string }) {
   const user = useStore((s) => s.user);
   const { searchQuery, feedFilter, feedSort, setFilter, setSort } = useUI();
-  const list = filterAndSort(items, { query: searchQuery, filter: feedFilter, sort: feedSort, savedIds });
+
+  // Salvos: os ids de quando a aba foi aberta (tirar um dos salvos não faz a lista recomeçar).
+  const params = useMemo(
+    () => ({
+      kind: feedFilter === "materials" ? ("material" as const) : feedFilter === "posts" ? ("post" as const) : null,
+      subject: subject ?? null,
+      ids: feedFilter === "saved" ? (user ? useStore.getState().savedIds : []) : null,
+      query: searchQuery,
+      sort: feedSort,
+    }),
+    [feedFilter, feedSort, searchQuery, subject, user],
+  );
 
   let empty = { title: "Nada por aqui ainda.", sub: "Seja a primeira pessoa a enviar um material ou abrir um fórum nessa matéria." };
   if (searchQuery.trim()) {
@@ -61,15 +74,8 @@ export default function ItemsView({ title, subtitle, items }: { title?: string; 
         </div>
       </div>
 
-      {list.length ? (
-        <div className="flex flex-col gap-3">
-          {list.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState {...empty} />
-      )}
+      {/* key: filtros novos, lista nova (recomeça do topo) */}
+      <InfiniteFeed key={JSON.stringify(params)} params={params} empty={<EmptyState {...empty} />} />
     </>
   );
 }

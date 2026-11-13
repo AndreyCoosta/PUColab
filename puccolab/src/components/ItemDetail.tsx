@@ -78,6 +78,11 @@ function MaterialBody({ item }: { item: Material }) {
 
 export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"] }) {
   const items = useStore((s) => s.items);
+  const fetchItem = useStore((s) => s.fetchItem);
+  const fetchPage = useStore((s) => s.fetchPage);
+  // A publicação vem completa do banco ao abrir (com os comentários); a do feed só tem a contagem.
+  const [status, setStatus] = useState<"loading" | "ok" | "missing" | "error">("loading");
+  const [relatedIds, setRelatedIds] = useState<string[]>([]);
   const toggleSave = useStore((s) => s.toggleSave);
   const addDownload = useStore((s) => s.addDownload);
   const saved = useStore((s) => s.savedIds.includes(id));
@@ -90,12 +95,36 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const alreadyReported = useStore((s) => s.reported.items.includes(id));
   const [reportOpen, setReportOpen] = useState(false);
 
-  const item = items.find((i) => i.id === id && i.kind === kind);
+  const found = items.find((i) => i.id === id && i.kind === kind);
+  const subjectCode = found?.subjectCode;
+  useEffect(() => {
+    let alive = true;
+    fetchItem(id).then((res) => alive && setStatus(res.ok ? "ok" : res.error === "not-found" ? "missing" : "error"));
+    return () => {
+      alive = false;
+    };
+    // userId: entrar/sair muda o que a pessoa pode ver (material em verificação, por exemplo)
+  }, [id, fetchItem, userId]);
+  // Outras publicações da mesma disciplina: as 3 mais quentes, sem esta.
+  useEffect(() => {
+    if (!subjectCode) return;
+    let alive = true;
+    fetchPage({ subject: subjectCode, sort: "hot" }, 0, 4).then((res) => {
+      if (alive && res.ok) setRelatedIds(res.ids.filter((x) => x !== id).slice(0, 3));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [subjectCode, id, fetchPage]);
+
+  const item = found;
   // Recém-apagado: não pisca "não encontrado" enquanto a navegação acontece.
   if (!item && deleting) return null;
+  if (!item && status === "loading") return <p className="py-10 text-center text-[.9rem] text-stone-light">Carregando…</p>;
+  if (!item && status === "error") return <EmptyState title="Não foi possível carregar." sub="Confira a conexão e recarregue a página." />;
   if (!item) return <EmptyState title={kind === "material" ? "Material não encontrado." : "Fórum não encontrado."} />;
 
-  const related = items.filter((i) => i.subjectCode === item.subjectCode && i.id !== id).slice(0, 3);
+  const related = relatedIds.map((rid) => items.find((i) => i.id === rid)).filter((i): i is Item => i !== undefined);
 
   async function share() {
     const url = window.location.origin + itemHref(item!);

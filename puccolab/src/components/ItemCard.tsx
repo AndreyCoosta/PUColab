@@ -52,7 +52,7 @@ export default function ItemCard({ item }: { item: Item }) {
           <span className="opacity-70">·</span>
           <span className="inline-flex items-center gap-[3px]">
             <MessageSquare size={15} className="opacity-80" />
-            {item.comments.length}
+            {item.commentCount}
           </span>
           {isMaterial && (
             <>

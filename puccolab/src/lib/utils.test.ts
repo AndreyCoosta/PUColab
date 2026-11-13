@@ -1,42 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exactSubject, filterAndSort, formatPoints, groupByDept, matchSubjects, rankComments, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
-import type { Comment, Item } from "@/lib/types";
+import { exactSubject, formatPoints, groupByDept, matchSubjects, rankComments, safeNext, slug, tagColor, timeAgo } from "@/lib/utils";
+import type { Comment } from "@/lib/types";
 
 const NOW = new Date("2026-10-29T12:00:00Z");
-
-function post(id: string, over: Partial<Item> = {}): Item {
-  return {
-    id,
-    kind: "post",
-    authorId: "u1",
-    subjectCode: "INF1010",
-    subjectName: "Estrutura de Dados",
-    title: `Post ${id}`,
-    author: "Ana",
-    authorIsProfessor: false,
-    authorPoints: 0,
-    date: NOW.toISOString(),
-    score: 0,
-    comments: [],
-    tag: "Dúvida",
-    body: "",
-    ...over,
-  } as Item;
-}
-
-function material(id: string, over: Partial<Item> = {}): Item {
-  return {
-    ...post(id),
-    kind: "material",
-    docType: "Resumo",
-    description: "",
-    pages: null,
-    downloads: 0,
-    filePath: null,
-    fileName: null,
-    ...over,
-  } as Item;
-}
 
 describe("busca de disciplinas", () => {
   const subjects = [
@@ -135,33 +101,6 @@ describe("groupByDept", () => {
       { code: "INF1010", name: "ED", dept: "Informática" },
     ]);
     expect(order).toEqual(["Informática", "Matemática", "Outras"]);
-  });
-});
-
-describe("filterAndSort", () => {
-  const base = { query: "", filter: "all" as const, sort: "top" as const, savedIds: [] };
-  const list = [
-    material("m1", { score: 5, title: "Resumo de pilhas" }),
-    post("p1", { score: 10, subjectCode: "MAT1153", subjectName: "Cálculo" }),
-    post("p2", { score: 1, date: "2026-10-01T00:00:00Z" }),
-  ];
-
-  it("filtra por tipo e por salvos", () => {
-    expect(filterAndSort(list, { ...base, filter: "materials" }).map((i) => i.id)).toEqual(["m1"]);
-    expect(filterAndSort(list, { ...base, filter: "posts" }).map((i) => i.id)).toEqual(["p1", "p2"]);
-    expect(filterAndSort(list, { ...base, filter: "saved", savedIds: ["p2"] }).map((i) => i.id)).toEqual(["p2"]);
-  });
-
-  it("busca por título, código e nome da matéria, sem diferenciar maiúsculas", () => {
-    expect(filterAndSort(list, { ...base, query: "PILHAS" }).map((i) => i.id)).toEqual(["m1"]);
-    expect(filterAndSort(list, { ...base, query: "mat1153" }).map((i) => i.id)).toEqual(["p1"]);
-    expect(filterAndSort(list, { ...base, query: "cálculo" }).map((i) => i.id)).toEqual(["p1"]);
-  });
-
-  it("ordena por score, por data e não altera a lista original", () => {
-    expect(filterAndSort(list, base).map((i) => i.id)).toEqual(["p1", "m1", "p2"]);
-    expect(filterAndSort(list, { ...base, sort: "new" }).map((i) => i.id).at(-1)).toBe("p2");
-    expect(list.map((i) => i.id)).toEqual(["m1", "p1", "p2"]);
   });
 });
 

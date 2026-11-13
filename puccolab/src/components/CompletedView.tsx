@@ -38,7 +38,7 @@ function PeriodSelect({ value, onChange, label }: { value: number | null; onChan
  */
 export default function CompletedView() {
   const user = useStore((s) => s.user);
-  const items = useStore((s) => s.items);
+  const counts = useStore((s) => s.counts);
   const completed = useStore((s) => s.completed);
   const { markCompleted, unmarkCompleted, setCompletedPeriod } = useStore();
   const subjects = useAllSubjects();
@@ -125,7 +125,7 @@ export default function CompletedView() {
             <ul className="divide-y divide-rule overflow-hidden rounded-xl border border-rule bg-surface">
               {codes.map((code) => {
                 const s = byCode.get(code);
-                const count = items.filter((i) => i.subjectCode === code).length;
+                const count = (counts[code]?.materials ?? 0) + (counts[code]?.posts ?? 0);
                 return (
                   <li key={code} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                     <Link href={`/materias/${code}`} className="group flex min-w-0 flex-1 items-baseline gap-2.5">

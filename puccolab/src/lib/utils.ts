@@ -92,39 +92,6 @@ export function itemHref(item: Item) {
   return `/${item.kind}/${item.id}`;
 }
 
-export function filterAndSort(
-  list: Item[],
-  opts: { query: string; filter: FeedFilter; sort: FeedSort; savedIds: string[] }
-) {
-  let out = list;
-  const q = opts.query.trim().toLowerCase();
-  if (q) {
-    out = out.filter(
-      (i) =>
-        i.title.toLowerCase().includes(q) ||
-        i.subjectCode.toLowerCase().includes(q) ||
-        i.subjectName.toLowerCase().includes(q) ||
-        i.author.toLowerCase().includes(q)
-    );
-  }
-  if (opts.filter === "materials") out = out.filter((i) => i.kind === "material");
-  else if (opts.filter === "posts") out = out.filter((i) => i.kind === "post");
-  else if (opts.filter === "saved") out = out.filter((i) => opts.savedIds.includes(i.id));
-
-  out = [...out];
-  if (opts.sort === "new") {
-    out.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  } else if (opts.sort === "top") {
-    out.sort((a, b) => b.score - a.score);
-  } else {
-    const now = Date.now();
-    const hot = (it: Item) =>
-      it.score / Math.pow((now - new Date(it.date).getTime()) / 3600000 + 2, 1.3);
-    out.sort((a, b) => hot(b) - hot(a));
-  }
-  return out;
-}
-
 /**
  * Classes de cor das etiquetas (tipo de material / categoria do fórum), para identificar
  * o tipo de relance. São 9 tipos para 5 cores, então algumas se repetem entre material e fórum.
