@@ -11,7 +11,7 @@ import CommentsSection from "@/components/CommentsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
-import { EmptyState, HonorPoints, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, HonorPoints, ProfessorBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -196,6 +196,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[.85rem] text-stone">
             <span className="inline-flex items-center gap-1.5">
               {item.kind === "material" ? `Enviado por ${item.author}` : item.author}
+              {item.authorIsProfessor && <ProfessorBadge />}
               <HonorPoints points={item.authorPoints} />
             </span>
             <span>

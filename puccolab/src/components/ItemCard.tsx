@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { HonorPoints, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { HonorPoints, ProfessorBadge, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -45,6 +45,7 @@ export default function ItemCard({ item }: { item: Item }) {
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5">
             {item.author}
+            {item.authorIsProfessor && <ProfessorBadge />}
             <HonorPoints points={item.authorPoints} />
           </span>
           <span className="opacity-70">·</span>

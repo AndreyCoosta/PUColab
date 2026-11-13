@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Award, BadgeCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { Award, BadgeCheck, GraduationCap, ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { formatPoints, tagColor } from "@/lib/utils";
@@ -107,11 +107,21 @@ export function SubjectTag({ code, name }: { code: string; name: string }) {
   );
 }
 
-/** Tag ao lado do nome de quem tem vínculo de professor (nos comentários; no post, o selo basta). */
-export function ProfessorTag() {
+/**
+ * Símbolo ao lado do nome de quem tem vínculo de professor (posts, materiais e comentários), no
+ * lugar dos pontos de honra, que professor não tem (0025). Com o mouse em cima, diz "Professor".
+ */
+export function ProfessorBadge() {
   return (
-    <span className="inline-flex items-center rounded-md bg-blue-mist px-1.5 py-[1px] text-[.7rem] font-semibold uppercase tracking-[.03em] text-blue-deep">
-      Professor
+    <span className="group/prof relative inline-flex shrink-0 items-center rounded-md bg-blue-mist px-1 py-[2px] text-blue-deep">
+      <GraduationCap size={14} aria-hidden strokeWidth={2.2} />
+      <span className="sr-only">Professor</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-70 w-max -translate-x-1/2 translate-y-1 rounded-[10px] bg-[#0b0b10] px-2.5 py-1.5 text-[.78rem] font-semibold text-white opacity-0 shadow-[0_6px_20px_rgb(0_0_0/.35)] transition-[opacity,transform] duration-150 group-hover/prof:translate-y-0 group-hover/prof:opacity-100"
+      >
+        Professor
+      </span>
     </span>
   );
 }
