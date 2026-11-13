@@ -12,7 +12,7 @@ async function loadProfile(userId: string) {
   // is_admin não pode ser lido direto (a 0013 não dá grant de select na coluna): quem diz se a
   // pessoa é admin é a função is_admin(). Pedir a coluna fazia a busca inteira falhar.
   const [{ data }, admin] = await Promise.all([
-    supabase.from("profiles").select("id, display_name, role, course, period").eq("id", userId).single(),
+    supabase.from("profiles").select("id, display_name, role, course, period, departments").eq("id", userId).single(),
     supabase.rpc("is_admin"),
   ]);
   return {
@@ -21,6 +21,7 @@ async function loadProfile(userId: string) {
     role: data?.role ?? null,
     course: data?.course ?? null,
     period: data?.period ?? null,
+    departments: (data?.departments as string[] | null) ?? [],
     isAdmin: admin.data === true,
   };
 }

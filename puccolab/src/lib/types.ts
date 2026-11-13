@@ -56,6 +56,8 @@ export type Profile = {
   /** Curso (aluno e ex-aluno) e período (só aluno), informados no cadastro. */
   course: string | null;
   period: number | null;
+  /** Departamentos do professor (cadastro); vazio para os outros. */
+  departments: string[];
   /** Permissão de admin (0013). */
   isAdmin: boolean;
 };
@@ -68,7 +70,10 @@ export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly" | 
 export type EventColor = "tomate" | "flamingo" | "tangerina" | "banana" | "salvia" | "manjericao" | "pavao" | "mirtilo" | "lavanda" | "uva" | "grafite";
 export type CalendarEvent = {
   id: string;
+  /** Disciplina (prova, monitoria, entrega, outro); null na atividade complementar. */
   subjectCode: string | null;
+  /** Departamento da atividade complementar (kind "aula", 0026); null nos outros tipos. */
+  dept: string | null;
   kind: CalendarKind;
   title: string | null;
   startsAt: string;

@@ -7,6 +7,7 @@ import type { CalendarEvent, CalendarKind, EventColor, Recurrence } from "@/lib/
 type Row = {
   id: string;
   subject_code: string | null;
+  dept: string | null;
   kind: CalendarKind;
   title: string | null;
   starts_at: string;
@@ -21,10 +22,11 @@ type Row = {
   created_by: string;
 };
 const COLS =
-  "id, subject_code, kind, title, starts_at, ends_at, all_day, recurrence, recurrence_until, location, description, meeting_url, color, created_by";
+  "id, subject_code, dept, kind, title, starts_at, ends_at, all_day, recurrence, recurrence_until, location, description, meeting_url, color, created_by";
 const toEvent = (r: Row): CalendarEvent => ({
   id: r.id,
   subjectCode: r.subject_code,
+  dept: r.dept ?? null,
   kind: r.kind,
   title: r.title,
   startsAt: r.starts_at,
@@ -44,6 +46,7 @@ const byStart = (a: CalendarEvent, b: CalendarEvent) => a.startsAt.localeCompare
 export type EventInput = Omit<CalendarEvent, "id" | "createdBy">;
 const toRow = (e: EventInput) => ({
   subject_code: e.subjectCode,
+  dept: e.dept,
   kind: e.kind,
   title: e.title,
   starts_at: e.startsAt,
@@ -65,6 +68,8 @@ export type Editor = { mode: "new"; date: Date } | { mode: "edit"; event: Calend
 
 type State = {
   events: CalendarEvent[];
+  /** Curso → departamento (course_departments, 0026). */
+  courseDept: Record<string, string>;
   loaded: boolean;
   editor: Editor | null;
   /** Dia que o calendário deve mostrar depois de salvar (o painel pede, o calendário segue). */
@@ -84,13 +89,20 @@ type State = {
  */
 export const useCalendar = create<State>()((set, get) => ({
   events: [],
+  courseDept: {},
   loaded: false,
   editor: null,
   focusDay: null,
 
   load: async () => {
-    const { data, error } = await createClient().from("calendar_events").select(COLS).order("starts_at");
-    if (!error) set({ events: (data as Row[]).map(toEvent), loaded: true });
+    const supabase = createClient();
+    const [{ data, error }, depts] = await Promise.all([
+      supabase.from("calendar_events").select(COLS).order("starts_at"),
+      supabase.from("course_departments").select("course, dept"),
+    ]);
+    if (error) return;
+    const map = Object.fromEntries(((depts.data ?? []) as { course: string; dept: string }[]).map((r) => [r.course, r.dept]));
+    set({ events: (data as Row[]).map(toEvent), courseDept: map, loaded: true });
   },
 
   add: async (e, notify = false) => {
