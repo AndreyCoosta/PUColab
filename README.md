@@ -113,15 +113,16 @@ npm run dev
 ```
 
 Antes do primeiro uso, rode as migrações no **SQL Editor** do Supabase, em ordem:
-`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql` e `0018_disciplinas_cursadas.sql`.
+`src/lib/supabase/migrations/0001_init.sql`, `0002_fixes.sql`, `0003_advisors.sql`, `0004_material_arquivo.sql`, `0005_disciplinas_computacao.sql`, `0006_virustotal.sql`, `0007_storage_sem_apagar.sql`, `0008_votos_comentarios.sql`, `0009_perfil_vinculo.sql`, `0010_notificacoes.sql`, `0011_notificacao_upvote_comentario.sql`, `0012_curso_disciplinas.sql`, `0013_denuncias.sql`, `0014_calendario.sql`, `0015_calendario_disciplina.sql`, `0016_calendario_detalhes.sql`, `0017_notificacao_eventos.sql`, `0018_disciplinas_cursadas.sql` e `0019_todas_disciplinas.sql`.
 
-**Catálogo completo de disciplinas**: exporte a lista de disciplinas da PUC (CSV, TSV ou JSON com código e nome; departamento opcional) e gere a migração com
+**Catálogo de disciplinas**: a `0019` traz as ~1.950 disciplinas citadas nas periodizações dos cursos de graduação ([site da PUC-Rio](https://www.puc-rio.br/ensinopesq/ccg/cursos.html)) e o currículo atual de 39 cursos, com o período de cada disciplina (usado no cadastro para sugerir "Minhas disciplinas" e as "Já cursadas"). Para atualizar quando a PUC mudar os currículos (dentro de `puccolab/`):
 
 ```bash
-npm run importar-disciplinas -- disciplinas.csv
+npm run baixar-disciplinas
+npm run importar-disciplinas -- disciplinas-puc.csv
 ```
 
-O script cria `0019_todas_disciplinas.sql` (rode no SQL Editor depois da 0018). O departamento sai da coluna do arquivo ou, sem ela, do prefixo do código (`src/lib/departamentos.json`). Pode rodar de novo quando o catálogo mudar: atualiza nomes e não apaga nada.
+O primeiro baixa as páginas dos cursos (uma por segundo) e grava `disciplinas-puc.csv`; o segundo gera de novo a `0019`. A página de cada curso e qual tabela é o currículo atual ficam em `scripts/baixar-disciplinas-puc.mjs`; o departamento sai do prefixo do código (`src/lib/departamentos.json`). A migração pode rodar de novo: não apaga disciplinas nem muda as que já foram organizadas. O importador também aceita um CSV/JSON qualquer com código e nome. Medicina e Nutrição não publicam os códigos das disciplinas no site e ficam de fora.
 
 Depois abra <http://localhost:3000>.
 

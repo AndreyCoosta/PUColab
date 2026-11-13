@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "importar-disciplinas": "node scripts/importar-disciplinas.mjs"
+    "importar-disciplinas": "node scripts/importar-disciplinas.mjs",
+    "baixar-disciplinas": "node scripts/baixar-disciplinas-puc.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
