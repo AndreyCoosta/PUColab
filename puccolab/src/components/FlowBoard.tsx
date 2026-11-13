@@ -110,6 +110,10 @@ type Props = {
    * diretamente ("direct") ou para tudo o que ela tranca em cadeia ("chain"); ou nenhuma.
    */
   edgeMode: EdgeMode;
+  /** Correção automática desligada: qualquer período à frente aceita a disciplina. */
+  freeMove: boolean;
+  /** Disciplinas fora da regra (sem correção automática), com o motivo. */
+  problems: Record<string, string>;
 };
 
 /**
@@ -118,7 +122,7 @@ type Props = {
  * o que ela exige, em azul, e o que ela libera, em roxo. O cartão pode ser arrastado (no toque, segurando o dedo nele)
  * para outro período; os períodos que não respeitam os pré-requisitos avisam o motivo.
  */
-export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, onAddPeriod, onRemovePeriod, edgeMode }: Props) {
+export default function FlowBoard({ curriculum, plan, schedule: s, columns, selected, onSelect, onMove, onAddPeriod, onRemovePeriod, edgeMode, freeMove, problems }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -339,7 +343,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
     setHovered(null);
     // Além dos períodos à frente, aceita os já cursados: soltar num deles marca a disciplina como cursada.
     const past = Object.fromEntries(Array.from({ length: plan.current - 1 }, (_, i) => [i + 1, null]));
-    setDragState({ id: p.id, width: p.width, over: null, targets: { ...past, ...dropTargets(curriculum, plan, p.id) } });
+    setDragState({ id: p.id, width: p.width, over: null, targets: { ...past, ...(freeMove ? Object.fromEntries(Array.from({ length: plan.until - plan.current + 1 }, (_, i) => [plan.current + i, null])) : dropTargets(curriculum, plan, p.id)) } });
     autoScroll();
   }
 
@@ -526,7 +530,7 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                         data-node={id}
                         aria-pressed={isSelected}
                         aria-label={`${node.group ? node.name : `${node.code}, ${node.name}`}, ${node.credits} créditos, ${statusText(node, plan, s)}`}
-                        title={node.name}
+                        title={problems[id] ? `${node.name} — ${problems[id]}` : node.name}
                         onClick={(e) => onClick(e, id)}
                         // segurar o dedo abriria o menu do navegador no meio do arraste
                         onContextMenu={(e) => (press.current?.touch || dragRef.current) && e.preventDefault()}
@@ -547,8 +551,10 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
                               ? "border-blue/70 bg-blue-mist"
                               : role === "after"
                                 ? "border-purple/70 bg-purple-mist"
-                                : done
-                                  ? "border-rule bg-paper hover:border-stone-light"
+                                : problems[id]
+                                  ? "border-red bg-red-mist"
+                                  : done
+                                    ? "border-rule bg-paper hover:border-stone-light"
                                   : "border-rule bg-surface hover:border-stone-light"
                         } ${done && role !== "self" && !isSelected ? "text-stone" : "text-ink"} ${role === "other" && !isSelected ? "opacity-45" : ""} ${
                           drag?.id === id ? "opacity-30" : ""

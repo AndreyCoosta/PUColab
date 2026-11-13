@@ -184,8 +184,11 @@ function chainLengths(todo: FlowNode[]) {
  * disciplinas que o currículo prevê para ele (é o que o aluno já está cursando). Uma
  * disciplina pendente de períodos anteriores só entra no período atual se sobrar carga, o
  * que acontece quando ela ocupa o lugar de outra que dependia dela.
+ *
+ * Com `manual` (correção automática desligada), o que o aluno fixou fica exatamente onde ele
+ * pôs, mesmo sem os pré-requisitos ou acima da carga: `problems` aponta o que ficou errado.
  */
-export function schedule(cur: Curriculum, st: PlanState): Schedule {
+export function schedule(cur: Curriculum, st: PlanState, manual = false): Schedule {
   const first = st.current;
   const done = new Set(cur.nodes.filter((n) => isDone(n, st)).map((n) => n.id));
   const todo = cur.nodes.filter((n) => !done.has(n.id));
@@ -200,9 +203,19 @@ export function schedule(cur: Curriculum, st: PlanState): Schedule {
   const load: Record<number, number> = {};
   let completed = cur.nodes.reduce((sum, n) => sum + (done.has(n.id) ? n.credits : 0), 0);
   let left = queue.length;
+  const preset: Record<number, number> = {};
+  if (manual) {
+    for (const n of queue) {
+      if (st.pins[n.id] == null && !n.extra) continue;
+      const period = earliest(n);
+      at[n.id] = period;
+      preset[period] = (preset[period] ?? 0) + n.credits;
+      left--;
+    }
+  }
 
   for (let period = first; left > 0; period++) {
-    let used = 0;
+    let used = preset[period] ?? 0;
     const ready = (n: FlowNode) =>
       earliest(n) <= period &&
       completed >= n.minCredits &&
@@ -231,6 +244,7 @@ export function schedule(cur: Curriculum, st: PlanState): Schedule {
     if (used === 0 && period >= lastEarliest) break;
   }
 
+  if (manual) for (const [period, credits] of Object.entries(preset)) load[Number(period)] ??= credits;
   const periods = Object.values(at);
   return {
     at,
@@ -264,7 +278,7 @@ export function setDone(cur: Curriculum, st: PlanState, id: string, value: boole
 }
 
 /** O plano com a disciplina fixada no período (sem conferir se ela pode ir para lá). */
-function withPin(cur: Curriculum, st: PlanState, id: string, period: number): PlanState {
+export function withPin(cur: Curriculum, st: PlanState, id: string, period: number): PlanState {
   const base = setDone(cur, st, id, false);
   return { ...base, pins: { ...base.pins, [id]: period } };
 }
@@ -321,7 +335,12 @@ export function unpin(st: PlanState, id: string): PlanState {
 const label = (n: FlowNode) => (n.group ? n.name : n.code);
 
 /** Por que a disciplina não pode ficar neste período (no plano `st`, já com ela fixada lá). */
-function blockReason(cur: Curriculum, st: PlanState, s: Schedule, node: FlowNode, period: number) {
+function blockReason(cur: Curriculum, s: Schedule, node: FlowNode, period: number) {
+  return brokenRule(cur, s, node, period) ?? "Não pode ser cursada neste período.";
+}
+
+/** A regra que a disciplina descumpre neste período (pré-requisito, co-requisito ou créditos), ou null. */
+function brokenRule(cur: Curriculum, s: Schedule, node: FlowNode, period: number) {
   const byId = new Map(cur.nodes.map((n) => [n.id, n]));
   const where = (id: string) => (s.at[id] != null ? `${s.at[id]}º período` : "sem período");
   for (const p of node.pre) {
@@ -334,7 +353,25 @@ function blockReason(cur: Curriculum, st: PlanState, s: Schedule, node: FlowNode
     const have = creditsBefore(cur, s, period);
     if (have < node.minCredits) return `Exige ${node.minCredits} créditos cursados; até aqui seriam ${have}.`;
   }
-  return "Não pode ser cursada neste período.";
+  return null;
+}
+
+/** Sem correção automática: as disciplinas que ficaram fora da regra, com o motivo. */
+export function problems(cur: Curriculum, s: Schedule): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const n of cur.nodes) {
+    const broken = s.at[n.id] != null ? brokenRule(cur, s, n, s.at[n.id]) : null;
+    if (broken) out[n.id] = broken;
+  }
+  return out;
+}
+
+/** Fixa todas as disciplinas a cursar onde estão agora (é o que desligar a correção automática faz). */
+export function freeze(cur: Curriculum, st: PlanState): PlanState {
+  const s = schedule(cur, st);
+  const pins = { ...st.pins };
+  for (const n of cur.nodes) if (s.at[n.id] != null && !n.extra) pins[n.id] = s.at[n.id];
+  return { ...st, pins };
 }
 
 /** Créditos cursados antes do período: os já feitos mais os planejados para antes dele. */
@@ -353,7 +390,7 @@ export function dropTargets(cur: Curriculum, st: PlanState, id: string): Record<
   for (let period = st.current; period <= Math.max(st.until, st.current); period++) {
     const next = withPin(cur, st, id, period);
     const s = schedule(cur, next);
-    out[period] = s.at[id] === period ? null : blockReason(cur, next, s, node, period);
+    out[period] = s.at[id] === period ? null : blockReason(cur, s, node, period);
   }
   return out;
 }

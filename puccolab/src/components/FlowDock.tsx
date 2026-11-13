@@ -12,6 +12,8 @@ type Props = {
   plan: PlanState;
   schedule: Schedule;
   id: string;
+  /** Regra que a disciplina descumpre onde está (só com a correção automática desligada). */
+  problem?: string;
   /** Aberto pelo teclado: o painel recebe o foco. */
   focusOnOpen: boolean;
   onClose: () => void;
@@ -22,7 +24,7 @@ type Props = {
  * Painel da disciplina selecionada, preso ao rodapé da página: marcar como cursada e ver o
  * que ela exige e o que libera. Mudar de período é arrastando o cartão no quadro.
  */
-export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpen, onClose, onSelect }: Props) {
+export default function FlowDock({ curriculum, plan, schedule: s, id, problem, focusOnOpen, onClose, onSelect }: Props) {
   const change = usePlan((st) => st.change);
   const ref = useRef<HTMLElement>(null);
 
@@ -70,6 +72,11 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, focusOnOpe
               </span>
             </p>
             <h2 className="mt-1.5 text-[1.05rem] font-semibold leading-snug">{node.name}</h2>
+            {problem && (
+              <p role="alert" className="mt-0.5 text-[.8rem] font-medium text-red-deep">
+                {problem}
+              </p>
+            )}
             {(why || node.group) && (
               <p className="mt-0.5 text-[.8rem] text-stone">
                 {node.group && "Você escolhe a disciplina deste grupo na matrícula. "}

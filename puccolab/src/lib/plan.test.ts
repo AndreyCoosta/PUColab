@@ -11,6 +11,9 @@ import {
   explain,
   isDone,
   move,
+  problems,
+  freeze,
+  withPin,
   related,
   removeExtra,
   removePeriod,
@@ -373,6 +376,18 @@ describe("plano inicial e plano salvo", () => {
     expect(columns(cur, cut, s).at(-1)!.kind).toBe("beyond"); // sobra disciplina além do 7º
     expect(removePeriod(st, 3)).toBe(st); // o atual não se apaga
     expect(removePeriod(st, 9)).toBe(st);
+  });
+
+  it("sem correção automática, a disciplina fica onde o aluno pôs e o erro é apontado", () => {
+    const frozen = freeze(cur, defaultPlan(cur, 3));
+    expect(schedule(cur, frozen, true).at).toEqual(schedule(cur, defaultPlan(cur, 3)).at);
+    expect(problems(cur, schedule(cur, frozen, true))).toEqual({});
+    const st = withPin(cur, frozen, "INF1316", 6); // Sistemas Operacionais para o 6º: Redes fica no 5º
+    const s = schedule(cur, st, true);
+    expect([s.at.INF1316, s.at.INF1643, s.at.INF1416]).toEqual([6, 5, 6]);
+    expect(problems(cur, s)).toEqual({ INF1643: "Precisa de INF1316 antes (6º período)." });
+    expect(s.load[6]).toBe(30);
+    expect(schedule(cur, st).at.INF1643).toBe(7); // com a correção ligada, volta a ser empurrada
   });
 
   it("limita até onde projetar", () => {

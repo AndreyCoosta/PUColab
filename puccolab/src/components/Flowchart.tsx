@@ -17,6 +17,10 @@ import {
   schedule as buildSchedule,
   setCurrent,
   setDone,
+  setMaxCredits,
+  freeze,
+  problems as findProblems,
+  withPin,
   setUntil,
   summarize,
   type Totals,
@@ -30,6 +34,9 @@ import { EmptyState } from "@/components/ItemParts";
 
 const HIDE_PAST_KEY = "puccolab-fluxograma-ocultar-cursados";
 const EDGE_MODE_KEY = "puccolab-fluxograma-setas";
+const MANUAL_KEY = "puccolab-fluxograma-sem-correcao";
+/** Opções de carga máxima por período, em créditos (30 é o limite da PUC-Rio). */
+const LOADS = [30, 28, 24, 20, 16, 12];
 const EDGE_MODES: [EdgeMode, string][] = [
   ["all", "Todas"],
   ["direct", "O que tranca direto"],
@@ -71,7 +78,10 @@ export default function Flowchart() {
     }
   });
 
-  const schedule = useMemo(() => (curriculum && plan ? buildSchedule(curriculum, plan) : null), [curriculum, plan]);
+  // Correção automática desligada: nada se move sozinho; o que ficar fora da regra é só apontado.
+  const [manual, setManual] = useState(() => remembered(MANUAL_KEY));
+  const schedule = useMemo(() => (curriculum && plan ? buildSchedule(curriculum, plan, manual) : null), [curriculum, plan, manual]);
+  const problems = useMemo(() => (manual && curriculum && schedule ? findProblems(curriculum, schedule) : {}), [manual, curriculum, schedule]);
   const cols = useMemo(() => (curriculum && plan && schedule ? buildColumns(curriculum, plan, schedule, hidePast) : []), [curriculum, plan, schedule, hidePast]);
   const selectedId = selected && curriculum?.nodes.some((n) => n.id === selected.id) ? selected.id : null;
 
@@ -171,6 +181,13 @@ export default function Flowchart() {
           value={String(plan.current)}
           onChange={(v) => change((cur, p) => setCurrent(cur, p, Number(v)))}
         />
+        <ChoiceMenu
+          label="Carga máxima"
+          align="left"
+          options={LOADS.map((n): [string, string] => [String(n), `${n} créditos`])}
+          value={String(plan.maxCredits ?? 30)}
+          onChange={(v) => change((_, p) => setMaxCredits(p, Number(v)))}
+        />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <SaveNote status={save} onRetry={retry} />
@@ -248,6 +265,15 @@ export default function Flowchart() {
             }
           }}
         />
+        <Checkbox
+          label="Corrigir automaticamente"
+          checked={!manual}
+          onChange={(auto) => {
+            // Ao desligar, tudo fica fixado onde está; ao religar, o plano volta a se ajeitar sozinho.
+            if (!auto) change((cur, p) => freeze(cur, p));
+            toggle(MANUAL_KEY, setManual, auto);
+          }}
+        />
         {plan.current > 1 && <Checkbox label="Mostrar períodos já cursados" checked={!hidePast} onChange={(show) => toggle(HIDE_PAST_KEY, setHidePast, show)} />}
       </div>
 
@@ -266,7 +292,9 @@ export default function Flowchart() {
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
         // soltar num período já cursado marca como cursada; nos outros, move
-        onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true) : move(cur, p, id, period)))}
+        onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true) : manual && !cur.nodes.find((n) => n.id === id)?.extra ? withPin(cur, p, id, period) : move(cur, p, id, period)))}
+        freeMove={manual}
+        problems={problems}
         onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => setUntil(p, p.until + 1)) : undefined}
         onRemovePeriod={(period) => change((_, p) => removePeriod(p, period))}
         edgeMode={edgeMode}
@@ -300,6 +328,7 @@ export default function Flowchart() {
           {/* espaço para rolar a página até os cartões que ficariam atrás do painel */}
           <div aria-hidden className="h-[250px]" />
           <FlowDock
+            problem={problems[selectedId]}
             key={selectedId}
             curriculum={curriculum}
             plan={plan}

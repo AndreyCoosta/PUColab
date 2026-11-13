@@ -213,8 +213,8 @@ export const usePlan = create<State>()((set, get) => {
         }
       }
 
-      // A carga máxima é a da PUC-Rio para todo mundo (planos antigos podem ter outra salva).
-      plan = { ...plan, maxCredits: DEFAULT_MAX_CREDITS };
+      // Sempre há uma carga máxima (planos antigos podem ter sido salvos "sem limite").
+      plan = { ...plan, maxCredits: Math.min(plan.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) };
 
       set({
         status: "ready",
