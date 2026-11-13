@@ -8,6 +8,9 @@ import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
 import { X } from "lucide-react";
 import SubjectPicker from "@/components/SubjectPicker";
+import RefPicker from "@/components/RefPicker";
+import { refToken } from "@/lib/refs";
+import type { Item } from "@/lib/types";
 
 const OTHER = "__other__";
 const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
@@ -27,6 +30,24 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const [newName, setNewName] = useState("");
   const [category, setCategory] = useState(isUpload ? DOC_TYPES[0] : FORUM_TAGS[0]);
   const [text, setText] = useState("");
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  /** Põe a referência no lugar do cursor (ou no fim) e volta o foco para o texto. */
+  function insertRef(item: Item) {
+    const el = textRef.current;
+    const token = refToken(item);
+    // a posição do cursor continua guardada no campo mesmo depois de clicar na busca
+    const at = el ? el.selectionStart : text.length;
+    const end = el?.selectionEnd ?? at;
+    const before = text.slice(0, at);
+    const pad = before && !/\s$/.test(before) ? " " : "";
+    const next = before + pad + token + " " + text.slice(end);
+    setText(next);
+    requestAnimationFrame(() => {
+      const pos = (before + pad + token + " ").length;
+      el?.focus();
+      el?.setSelectionRange(pos, pos);
+    });
+  }
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -182,9 +203,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
         </select>
       </label>
 
-      <label className={label}>
+      <label className={`${label} !mb-1.5`}>
         {isUpload ? "Descrição" : "Sua pergunta ou aviso"}
         <textarea
+          ref={textRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           required
@@ -193,6 +215,10 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
           className="field"
         />
       </label>
+      {/* Referência a outra publicação: entra no texto onde está o cursor (lib/refs.ts). */}
+      <div className="mb-[13px]">
+        <RefPicker onPick={insertRef} />
+      </div>
 
       {isUpload && (
         <label className={label}>

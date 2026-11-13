@@ -7,13 +7,15 @@ import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
 import { HonorPoints, ProfessorBadge, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { plainRefs } from "@/lib/refs";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
   const saved = useStore((s) => s.savedIds.includes(item.id));
   const showToast = useUI((s) => s.showToast);
   const isMaterial = item.kind === "material";
-  const text = isMaterial ? item.description : item.body;
+  // no resumo, referências a outras publicações aparecem só com o título
+  const text = plainRefs(isMaterial ? item.description : item.body);
   const snippet = text.length > 140 ? text.slice(0, 140) + "…" : text;
 
   return (

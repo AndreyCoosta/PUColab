@@ -8,6 +8,7 @@ import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
+import RefText from "@/components/RefText";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
@@ -64,7 +65,9 @@ function ScanNotice({ item }: { item: Material }) {
 function MaterialBody({ item }: { item: Material }) {
   return (
     <div className="mb-[18px] rounded-xl border border-rule bg-surface px-[22px] py-5">
-      <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.description}</p>
+      <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">
+        <RefText text={item.description} />
+      </p>
       {item.fileName ? (
         <p className="mt-4 flex items-center gap-2 border-t border-rule pt-3 text-[.85rem] text-stone">
           <FileText size={15} className="shrink-0" /> {item.fileName}
@@ -219,7 +222,9 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         </>
       ) : (
         <div className="mb-[18px] rounded-xl border border-rule bg-surface px-[22px] py-5">
-          <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.body}</p>
+          <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">
+            <RefText text={item.body} />
+          </p>
         </div>
       )}
 
