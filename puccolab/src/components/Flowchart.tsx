@@ -54,7 +54,7 @@ const EDGE_MODES: [EdgeMode, string][] = [
 export default function Flowchart() {
   const user = useStore((s) => s.user);
   const mySubjects = useStore((s) => s.mySubjects);
-  const { status, courses, course, curriculum: official, plan, history, save, change, undo, reset, saveNow, discard } = usePlan();
+  const { status, courses, course, curriculum: official, plan, history, save, change, undo, reset, saveNow, discard, keepDraft } = usePlan();
   const router = useRouter();
   const dirty = hasUnsaved({ save });
 
@@ -69,7 +69,15 @@ export default function Flowchart() {
     setLeaveFailed(false);
     setLeave(() => action);
   }, []);
+  // Salvar exige conta: o visitante vai entrar, e o que montou volta depois do login, para salvar.
+  const visitor = !user;
+  const loginToSave = useCallback(() => {
+    keepDraft();
+    setLeave(null);
+    router.push("/login?next=%2Ffluxograma");
+  }, [keepDraft, router]);
   async function saveAndLeave() {
+    if (visitor) return loginToSave();
     setLeaveSaving(true);
     const ok = await saveNow();
     setLeaveSaving(false);
@@ -157,15 +165,17 @@ export default function Flowchart() {
         e.preventDefault();
         undo();
       }
-      // Ctrl+S salva o fluxograma (em vez de salvar a página do navegador).
+      // Ctrl+S salva o fluxograma (em vez de salvar a página do navegador); visitante vai entrar.
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (hasUnsaved(usePlan.getState())) void saveNow();
+        if (!hasUnsaved(usePlan.getState())) return;
+        if (usePlan.getState().viewer.userId) void saveNow();
+        else loginToSave();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selectedId, undo, saveNow]);
+  }, [selectedId, undo, saveNow, loginToSave]);
 
   /** Fecha o painel e devolve o foco ao cartão (para quem navega pelo teclado). */
   function close(id: string) {
@@ -260,15 +270,15 @@ export default function Flowchart() {
         />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <SaveNote status={save} local={!user} />
+          <SaveNote status={save} visitor={visitor} />
           <button
             type="button"
-            onClick={() => void saveNow()}
+            onClick={() => (visitor ? loginToSave() : void saveNow())}
             disabled={!dirty || save === "saving"}
-            title="Salvar o fluxograma (Ctrl+S)"
+            title={visitor ? "Para salvar, entre na sua conta (Ctrl+S)" : "Salvar o fluxograma (Ctrl+S)"}
             className="btn btn-primary disabled:cursor-default disabled:opacity-45"
           >
-            <Save size={15} /> Salvar
+            <Save size={15} /> {visitor ? "Entrar para salvar" : "Salvar"}
           </button>
           <button type="button" onClick={undo} disabled={history.length === 0} title="Desfazer a última mudança (Ctrl+Z)" className="btn btn-ghost disabled:cursor-default disabled:opacity-45">
             <Undo2 size={15} /> Desfazer
@@ -430,6 +440,12 @@ export default function Flowchart() {
         busy={leaveSaving}
         failed={leaveFailed}
         onSave={() => void saveAndLeave()}
+        saveLabel={visitor ? "Entrar e salvar" : "Salvar"}
+        message={
+          visitor
+            ? "Você fez mudanças que ainda não foram salvas. Para salvar, entre na sua conta: o que você montou continua aqui depois do login."
+            : undefined
+        }
         onDiscard={discardAndLeave}
         onCancel={() => setLeave(null)}
       />
@@ -482,8 +498,8 @@ function ProgressBar({ done, current, planned }: { done: number; current: number
   );
 }
 
-/** Situação do salvamento, ao lado do botão Salvar. */
-function SaveNote({ status, local }: { status: SaveStatus; local: boolean }) {
+/** Situação do salvamento, ao lado do botão Salvar. Salvar exige conta. */
+function SaveNote({ status, visitor }: { status: SaveStatus; visitor: boolean }) {
   const base = "flex items-center gap-1.5 text-[.8rem] text-stone";
   if (status === "saving") {
     return (
@@ -506,13 +522,13 @@ function SaveNote({ status, local }: { status: SaveStatus; local: boolean }) {
       </span>
     );
   }
-  if (local) {
+  if (visitor) {
     return (
       <span role="status" className={base}>
-        Salvo neste navegador.
-        <Link href="/login?next=/fluxograma" className="font-medium text-blue-deep underline">
-          Entre para guardar na conta
-        </Link>
+        <Link href="/login?next=%2Ffluxograma" className="font-medium text-blue-deep underline">
+          Entre na sua conta
+        </Link>{" "}
+        para salvar o seu fluxograma.
       </span>
     );
   }

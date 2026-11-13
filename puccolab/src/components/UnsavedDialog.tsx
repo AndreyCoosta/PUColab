@@ -10,6 +10,10 @@ type Props = {
   /** O último salvamento falhou. */
   failed?: boolean;
   onSave: () => void;
+  /** Texto do botão de salvar (visitante: "Entrar e salvar"). */
+  saveLabel?: string;
+  /** Texto do aviso. */
+  message?: string;
   onDiscard: () => void;
   onCancel: () => void;
 };
@@ -18,7 +22,7 @@ type Props = {
  * Aviso de fluxograma não salvo, ao trocar de curso ou de página: salvar, descartar ou continuar
  * editando. O foco começa em "Salvar"; Esc e clique fora continuam editando.
  */
-export default function UnsavedDialog({ open, busy = false, failed = false, onSave, onDiscard, onCancel }: Props) {
+export default function UnsavedDialog({ open, busy = false, failed = false, onSave, saveLabel = "Salvar", message, onDiscard, onCancel }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
 
@@ -87,7 +91,7 @@ export default function UnsavedDialog({ open, busy = false, failed = false, onSa
               Seu fluxograma não foi salvo
             </h2>
             <p id="unsaved-message" className="mt-1.5 text-[.9rem] leading-relaxed text-stone">
-              Você fez mudanças que ainda não foram salvas. Quer salvar antes de sair?
+              {message ?? "Você fez mudanças que ainda não foram salvas. Quer salvar antes de sair?"}
             </p>
             {failed && (
               <p role="alert" className="mt-2 text-[.85rem] text-red-deep">
@@ -105,7 +109,7 @@ export default function UnsavedDialog({ open, busy = false, failed = false, onSa
             Descartar
           </button>
           <button ref={saveRef} type="button" onClick={onSave} disabled={busy} className="btn btn-primary justify-center disabled:opacity-70">
-            {busy ? "Salvando…" : "Salvar"}
+            {busy ? "Salvando…" : saveLabel}
           </button>
         </div>
       </div>

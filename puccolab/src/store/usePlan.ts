@@ -29,7 +29,7 @@ export type PlanViewer = {
 /**
  * O fluxograma salva só quando a pessoa pede (botão Salvar). saved: igual ao que está guardado;
  * dirty: tem mudança não salva; saving: enviando; error: o envio falhou (continua não salvo).
- * Onde fica guardado: na conta, para quem entrou; neste navegador, para visitante.
+ * Salvar exige conta: visitante monta o fluxograma, mas para salvar precisa entrar.
  */
 export type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
@@ -57,6 +57,8 @@ type State = {
   saveNow: () => Promise<boolean>;
   /** Descarta o que não foi salvo: volta ao plano guardado. */
   discard: () => void;
+  /** Visitante indo entrar para salvar: guarda o plano no navegador, para voltar depois do login. */
+  keepDraft: () => void;
   undo: () => void;
   /** Volta ao plano padrão do período atual (sem marcações nem escolhas). */
   reset: () => void;
@@ -68,7 +70,8 @@ type State = {
 export const hasUnsaved = (s: { save: SaveStatus }) => s.save === "dirty" || s.save === "error";
 
 // ---------- Cópia no navegador ----------
-// Sem conta, é onde o plano fica (gravado ao salvar). Com conta, guarda uma cópia do que foi
+// Salvar exige conta. Sem conta, aqui fica só o rascunho de quem foi entrar para salvar
+// (keepDraft): depois do login ele volta como "não salvo". Com conta, guarda uma cópia do que foi
 // salvo. Versões antigas do site deixavam aqui mudanças que não chegaram ao banco (synced: false):
 // elas voltam como "não salvas", para a pessoa decidir.
 type Cached = { plan: unknown; synced: boolean };
@@ -202,18 +205,20 @@ export const usePlan = create<State>()((set, get) => {
       let base: PlanState;
       let plan: PlanState;
       if (!viewer.userId) {
-        base = plan = fromLocal ?? fresh();
+        // Visitante não salva: o que ele montou antes de ir entrar (keepDraft) volta como não salvo.
+        base = fresh();
+        plan = fromLocal ?? base;
       } else {
         base = fromAccount ?? fresh();
         plan = base;
-        if (fromLocal && !local!.synced) {
+        const visitor = readCache(cacheKey(null, chosen));
+        const fromVisitor = visitor ? sanitizePlan(curriculum, visitor.plan) : null;
+        if (fromVisitor) {
+          // Montou antes de entrar e foi entrar para salvar: o rascunho vale (falta salvar na conta).
+          plan = fromVisitor;
+        } else if (fromLocal && !local!.synced) {
           // Mudanças de uma versão antiga do site que não chegaram ao banco: voltam como não salvas.
           plan = fromLocal;
-        } else if (!fromAccount) {
-          // Primeira vez com conta: traz o plano montado antes de entrar, se houver (falta salvar).
-          const visitor = readCache(cacheKey(null, chosen));
-          const fromVisitor = visitor ? sanitizePlan(curriculum, visitor.plan) : null;
-          if (fromVisitor) plan = fromVisitor;
         }
       }
 
@@ -258,18 +263,21 @@ export const usePlan = create<State>()((set, get) => {
       const { plan, course, viewer, save } = get();
       if (!plan || !course) return false;
       if (save === "saving") return false;
-      if (!viewer.userId) {
-        writeCache(cacheKey(null, course), { plan, synced: true });
-        set({ saved: plan, save: "saved" });
-        return true;
-      }
+      // Salvar exige conta: visitante usa keepDraft e vai entrar.
+      if (!viewer.userId) return false;
       set({ save: "saving" });
       return push();
     },
 
+    keepDraft: () => {
+      const { plan, course, viewer } = get();
+      if (plan && course && !viewer.userId) writeCache(cacheKey(null, course), { plan, synced: false });
+    },
+
     discard: () => {
-      const { saved } = get();
+      const { saved, course, viewer } = get();
       if (!saved) return;
+      if (course && !viewer.userId) writeCache(cacheKey(null, course), null);
       set({ plan: saved, history: [], save: "saved" });
     },
 
