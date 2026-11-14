@@ -210,6 +210,20 @@ button {
   }
 }
 
+/* Fluxograma: as setas somem enquanto os cartões deslizam para o lugar novo e voltam em seguida. */
+.flow-edges {
+  animation: flowEdges 0.4s ease-out both;
+}
+@keyframes flowEdges {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 /* Etiqueta dos ícones do menu minimizado: escondida até o hover/foco (regras abaixo). */
 .rail-tip {
   position: absolute;
@@ -257,6 +271,8 @@ html:not([data-sidebar="collapsed"]) .rail-tip {
     padding: 0.5rem;
     /* as etiquetas dos ícones saem para fora do menu: sem isto ficariam cortadas */
     overflow: visible;
+    /* e passam por cima do conteúdo da página (menus e cartões posicionados) */
+    z-index: 75;
   }
   /* minimizado: botões maiores, com ícone maior */
   html[data-sidebar="collapsed"] .rail-link {

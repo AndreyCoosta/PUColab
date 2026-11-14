@@ -11,7 +11,7 @@ import { blockedMessage } from "@/lib/account";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
-import { CommentVotes, ProfessorTag } from "@/components/ItemParts";
+import { CommentVotes, HonorPoints, ProfessorTag } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
   const user = useStore((s) => s.user);
@@ -128,6 +128,7 @@ export default function CommentsSection({ item }: { item: Item }) {
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
                   <strong className="text-ink">{c.author}</strong>
                   {c.authorIsProfessor && <ProfessorTag />}
+                  <HonorPoints points={c.authorPoints} />
                   <span>· {timeAgo(c.date)}</span>
                 </span>
                 {(user?.id === c.authorId || user?.isAdmin) && (

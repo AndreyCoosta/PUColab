@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { Award, BadgeCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
-import { tagColor } from "@/lib/utils";
+import { formatPoints, tagColor } from "@/lib/utils";
 import type { Item, ScanStatus } from "@/lib/types";
 
 type VoteSize = "sm" | "md" | "lg";
@@ -130,6 +130,29 @@ export function VerifiedBadge({ size = 18 }: { size?: number }) {
         className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-70 -translate-x-1 -translate-y-1/2 whitespace-nowrap rounded-[10px] bg-[#0b0b10] px-2.5 py-1.5 text-[.82rem] font-semibold text-white opacity-0 shadow-[0_6px_20px_rgb(0_0_0/.35)] transition-[opacity,transform] duration-150 group-hover/selo:translate-x-0 group-hover/selo:opacity-100"
       >
         Enviado por um professor
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Pontos de honra ao lado do nome do autor: sobem quando a pessoa posta, comenta e recebe upvote
+ * (regras na 0020). Com o mouse em cima, explica o que é.
+ */
+export function HonorPoints({ points }: { points: number | null }) {
+  if (points === null) return null;
+  const label = `${points} ${points === 1 ? "ponto" : "pontos"} de honra`;
+  return (
+    <span className="group/pontos relative inline-flex shrink-0 items-center gap-[3px] rounded-md bg-gold-mist px-1.5 py-[1px] text-[.72rem] font-semibold tabular-nums text-gold-deep">
+      <Award size={12} aria-hidden strokeWidth={2.4} />
+      <span aria-hidden>{formatPoints(points)}</span>
+      <span className="sr-only">{label}</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-70 w-max max-w-[220px] -translate-x-1/2 translate-y-1 rounded-[10px] bg-[#0b0b10] px-2.5 py-1.5 text-center text-[.78rem] font-medium leading-snug text-white opacity-0 shadow-[0_6px_20px_rgb(0_0_0/.35)] transition-[opacity,transform] duration-150 group-hover/pontos:translate-y-0 group-hover/pontos:opacity-100"
+      >
+        {label}
+        <span className="block font-normal text-white/70">Sobem com posts, comentários e upvotes da turma</span>
       </span>
     </span>
   );

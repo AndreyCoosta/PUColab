@@ -4,6 +4,8 @@ export type Comment = {
   author: string;
   /** Autor com vínculo de professor (profiles.role). */
   authorIsProfessor: boolean;
+  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  authorPoints: number | null;
   body: string;
   date: string;
   score: number;
@@ -23,6 +25,8 @@ type Base = {
   author: string;
   /** Autor com vínculo de professor: tag no nome e selo de verificado no post. */
   authorIsProfessor: boolean;
+  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  authorPoints: number | null;
   date: string;
   score: number;
   comments: Comment[];
@@ -55,6 +59,9 @@ export type Profile = {
   displayName: string;
   /** Vínculo com a PUC (aluno, ex_aluno, professor) ou null. */
   role: string | null;
+  /** Curso (aluno e ex-aluno) e período (só aluno), informados no cadastro. */
+  course: string | null;
+  period: number | null;
   /** Permissão de admin (0013). */
   isAdmin: boolean;
 };

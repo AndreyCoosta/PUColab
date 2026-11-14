@@ -11,7 +11,7 @@ import CommentsSection from "@/components/CommentsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
-import { EmptyState, ModerationBadges, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, HonorPoints, ModerationBadges, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 import { adminApi } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
 import { blockedMessage } from "@/lib/account";
@@ -207,7 +207,10 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
             )}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[.85rem] text-stone">
-            <span>{item.kind === "material" ? `Enviado por ${item.author}` : item.author}</span>
+            <span className="inline-flex items-center gap-1.5">
+              {item.kind === "material" ? `Enviado por ${item.author}` : item.author}
+              <HonorPoints points={item.authorPoints} />
+            </span>
             <span>
               ·{" "}
               {(item.kind === "material"

@@ -2,7 +2,7 @@ import type { CalendarKind, Item } from "@/lib/types";
 import { kindInfo } from "@/lib/calendar";
 import { reasonLabel } from "@/lib/reports";
 
-/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011, 0013, 0017 e 0018). */
+/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011, 0013, 0017 e 0024). */
 export type NotificationType =
   | "platform"
   | "comment"

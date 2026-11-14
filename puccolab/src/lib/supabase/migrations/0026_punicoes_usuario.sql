@@ -1,4 +1,4 @@
--- 0020: punições de conta (etapa 2 da moderação) e contexto para os admins.
+-- 0026: punições de conta (etapa 2 da moderação) e contexto para os admins.
 --
 -- Suspensão (com prazo): a pessoa só pode VOTAR — não publica, não comenta, não denuncia.
 -- Banimento (sem prazo): a pessoa continua entrando, mas só VÊ e BAIXA (não vota também).

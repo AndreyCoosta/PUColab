@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item } from "@/lib/types";
-import { ModerationBadges, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { HonorPoints, ModerationBadges, ScanBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 
 export default function ItemCard({ item }: { item: Item }) {
   const toggleSave = useStore((s) => s.toggleSave);
@@ -44,7 +44,10 @@ export default function ItemCard({ item }: { item: Item }) {
         {/* Informações quebram entre si se faltar espaço; o botão de salvar fica sempre na mesma linha. */}
         <div className="mt-2 flex items-center gap-2 text-[.84rem] text-stone-light">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span>{item.author}</span>
+          <span className="inline-flex items-center gap-1.5">
+            {item.author}
+            <HonorPoints points={item.authorPoints} />
+          </span>
           <span className="opacity-70">·</span>
           <span>{timeAgo(item.date)}</span>
           <span className="opacity-70">·</span>

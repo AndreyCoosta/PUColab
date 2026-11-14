@@ -95,7 +95,7 @@ export const useCalendar = create<State>()((set, get) => ({
   },
 
   add: async (e, notify = false) => {
-    // Conta suspensa ou banida não cria eventos (o banco também barra, 0020).
+    // Conta suspensa ou banida não cria eventos (o banco também barra, 0026).
     const denied = useStore.getState().blocked("publish");
     if (denied) return { ok: false, error: denied };
     const { data, error } = await createClient().from("calendar_events").insert({ ...toRow(e), notify }).select(COLS).single();

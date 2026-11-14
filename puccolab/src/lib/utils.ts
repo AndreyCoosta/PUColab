@@ -13,7 +13,7 @@ export function slug(s: string) {
 }
 
 /** Texto para comparação: sem acentos, minúsculo e sem espaços nas pontas. */
-function fold(s: string) {
+export function fold(s: string) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
@@ -153,4 +153,11 @@ export function tagColor(label: string) {
  */
 export function rankComments(list: Comment[]) {
   return [...list].sort((a, b) => b.score - a.score || a.date.localeCompare(b.date));
+}
+
+/** Pontos de honra curtos: 980, "1,2 mil", "15 mil". */
+export function formatPoints(n: number) {
+  if (n < 1000) return String(n);
+  const mil = n / 1000;
+  return `${mil < 10 ? (Math.floor(mil * 10) / 10).toString().replace(".", ",") : Math.floor(mil)} mil`;
 }

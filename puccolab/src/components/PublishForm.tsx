@@ -6,7 +6,8 @@ import { fileRejection, FILE_TYPES } from "@/lib/files";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
-import { groupByDept } from "@/lib/utils";
+import { X } from "lucide-react";
+import SubjectPicker from "@/components/SubjectPicker";
 
 const OTHER = "__other__";
 const CODE_RE = /^[A-Z]{3}[0-9]{4}$/;
@@ -43,7 +44,7 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
   const dirty = Boolean(title.trim() || text.trim() || file || newCode.trim() || newName.trim());
   useEffect(() => setPublishDirty(dirty), [dirty, setPublishDirty]);
 
-  const { depts, order } = groupByDept(subjects);
+  const chosen = subjects.find((x) => x.code === subject);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -54,9 +55,8 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       code = newCode.trim().toUpperCase();
       name = newName.trim();
     } else {
-      const s = subjects.find((x) => x.code === subject);
-      code = s?.code ?? "";
-      name = s?.name ?? "";
+      code = chosen?.code ?? "";
+      name = chosen?.name ?? "";
     }
     if (!title.trim() || !text.trim() || !code || !name) {
       setError("Preencha título, matéria e texto.");
@@ -135,24 +135,32 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
         />
       </label>
 
-      <label className={label}>
-        Matéria
-        <select value={subject} onChange={(e) => setSubject(e.target.value)} required className="field">
-          <option value="" disabled>
-            Selecione a matéria
-          </option>
-          {order.map((d) => (
-            <optgroup key={d} label={d}>
-              {depts[d].map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.code} — {s.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-          <option value={OTHER}>+ Outra matéria</option>
-        </select>
-      </label>
+      {/* Busca em vez de <select>: com o catálogo inteiro da PUC são milhares de matérias. */}
+      <div className={label}>
+        <span>Matéria</span>
+        {chosen || subject === OTHER ? (
+          <span className="flex items-center gap-2 rounded-[10px] bg-blue-mist px-3 py-[9px] text-[.92rem] font-normal text-blue-deep">
+            {chosen ? (
+              <>
+                <span className="font-mono text-[.8rem] font-semibold">{chosen.code}</span>
+                <span className="min-w-0 truncate">{chosen.name}</span>
+              </>
+            ) : (
+              <span>Outra matéria</span>
+            )}
+            <button type="button" onClick={() => setSubject("")} aria-label="Trocar matéria" className="ml-auto shrink-0 rounded p-0.5 hover:bg-surface">
+              <X size={14} />
+            </button>
+          </span>
+        ) : (
+          <div className="flex flex-col gap-1.5 font-normal">
+            <SubjectPicker onPick={(s) => setSubject(s.code)} aria-label="Matéria" />
+            <button type="button" onClick={() => setSubject(OTHER)} className="self-start text-[.8rem] font-medium text-blue-deep hover:underline">
+              + Não achei: cadastrar outra matéria
+            </button>
+          </div>
+        )}
+      </div>
 
       {subject === OTHER && (
         <div className="-mt-1 mb-[13px] flex flex-col rounded-lg bg-paper p-3 [&>label]:mb-2.5 [&>label:last-child]:mb-0">

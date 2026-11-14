@@ -1,4 +1,4 @@
--- 0018: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0017.
+-- 0024: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0023 (era a 0018 na branch de moderação; não depende da 0018–0023).
 -- (Criada como 0014 e depois 0017; renumerada porque a main já usa 0014–0017 para o calendário.
 --  As regras de tipo de notificação abaixo já incluem os tipos do calendário, event e event_reminder.)
 --
