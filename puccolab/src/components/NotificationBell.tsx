@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, Flag, Megaphone, MessageSquare, FilePlus2 } from "lucide-react";
 import { showCalendarDay } from "@/store/useCalendar";
 import { useNotifications } from "@/store/useNotifications";
 import { notificationHref, notificationText, type AppNotification } from "@/lib/notifications";
@@ -17,6 +17,7 @@ const ICONS = {
   comment_upvote: { Icon: ChevronUp, color: "bg-green-mist text-green-deep", label: "Upvotes" },
   event: { Icon: CalendarDays, color: "bg-blue-mist text-blue-deep", label: "Calendário" },
   event_reminder: { Icon: AlarmClock, color: "bg-gold-mist text-gold-deep", label: "Lembrete" },
+  new_post: { Icon: FilePlus2, color: "bg-blue-mist text-blue-deep", label: "Nova publicação" },
 } as const;
 
 function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {

@@ -2,7 +2,10 @@
 
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
+import { useStore } from "@/store/useStore";
 import {
+  applyCompleted,
+  completedChanges,
   DEFAULT_MAX_CREDITS,
   buildCurriculum,
   defaultPlan,
@@ -24,6 +27,8 @@ export type PlanViewer = {
   period: number | null;
   /** "Minhas disciplinas" do aluno. */
   enrolled: string[];
+  /** "Matérias já cursadas" do aluno (códigos): o fluxograma do curso dele marca exatamente estas. */
+  completed: string[];
 };
 
 /**
@@ -95,8 +100,11 @@ function writeCache(key: string, value: Cached | null) {
   }
 }
 
-const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled: [] };
+const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled: [], completed: [] };
 let openCount = 0;
+
+/** O fluxograma está ligado às "Matérias já cursadas": aluno com conta, vendo o próprio curso. */
+const linked = (viewer: PlanViewer, course: string) => !!viewer.userId && viewer.period !== null && viewer.course === course;
 /** O banco já tem a coluna course_plans.extras (o plano lido veio com ela, ou um envio com ela deu certo). */
 let extrasKnown = false;
 
@@ -140,6 +148,24 @@ export const usePlan = create<State>()((set, get) => {
     // Mudou de novo enquanto enviava: o que foi salvo é a base, e o resto continua não salvo.
     set({ saved: plan, save: now.plan && !samePlan(now.plan, plan) ? "dirty" : "saved" });
     return true;
+  }
+
+  /**
+   * Depois de salvar o fluxograma do próprio curso: o "Estou no" vira o período do perfil e as
+   * disciplinas marcadas e desmarcadas como cursadas vão para "Matérias já cursadas".
+   */
+  async function afterSave() {
+    const { plan, course, curriculum, viewer } = get();
+    if (!plan || !course || !curriculum || !linked(viewer, course)) return;
+    const store = useStore.getState();
+    await store.setMyPeriod(plan.current);
+    const known = new Set(store.subjects.map((x) => x.code));
+    const { add, remove } = completedChanges(curriculum, plan, new Set(store.completed.map((c) => c.code)));
+    // disciplina de fora com código inventado não está no catálogo: fica só no fluxograma
+    await store.syncCompleted(
+      add.filter((a) => known.has(a.code)),
+      remove.filter((code) => known.has(code)),
+    );
   }
 
   /** Troca o plano na tela (sem salvar). */
@@ -226,6 +252,12 @@ export const usePlan = create<State>()((set, get) => {
       const capped = (p: PlanState): PlanState => ({ ...p, maxCredits: Math.min(p.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) });
       base = capped(base);
       plan = capped(plan);
+      // O fluxograma do próprio curso mostra como cursado o que está em "Matérias já cursadas".
+      if (linked(viewer, chosen)) {
+        const done = new Set(viewer.completed);
+        base = applyCompleted(curriculum, base, done);
+        plan = applyCompleted(curriculum, plan, done);
+      }
 
       set({
         status: "ready",
@@ -266,7 +298,9 @@ export const usePlan = create<State>()((set, get) => {
       // Salvar exige conta: visitante usa keepDraft e vai entrar.
       if (!viewer.userId) return false;
       set({ save: "saving" });
-      return push();
+      const ok = await push();
+      if (ok) await afterSave();
+      return ok;
     },
 
     keepDraft: () => {

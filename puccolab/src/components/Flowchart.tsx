@@ -133,9 +133,14 @@ export default function Flowchart() {
   const userCourse = user?.course ?? null;
   const userPeriod = isStudent ? (user?.period ?? null) : null;
   const enrolled = isStudent ? mySubjects.join(",") : "";
+  // "Matérias já cursadas": o fluxograma do curso do aluno marca exatamente estas (e, ao salvar,
+  // o que ele marcar ou desmarcar aqui vai para lá).
+  const completedCodes = useStore((s) => s.completed);
+  const completed = isStudent ? completedCodes.map((c) => c.code).sort().join(",") : "";
   useEffect(() => {
-    void usePlan.getState().open({ userId, course: userCourse, period: userPeriod, enrolled: enrolled ? enrolled.split(",") : [] });
-  }, [userId, userCourse, userPeriod, enrolled]);
+    const list = (v: string) => (v ? v.split(",") : []);
+    void usePlan.getState().open({ userId, course: userCourse, period: userPeriod, enrolled: list(enrolled), completed: list(completed) });
+  }, [userId, userCourse, userPeriod, enrolled, completed]);
 
   const [selected, setSelected] = useState<{ id: string; viaKeyboard: boolean } | null>(null);
   const [hidePast, setHidePast] = useState(() => remembered(HIDE_PAST_KEY));

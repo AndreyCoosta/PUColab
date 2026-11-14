@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  applyCompleted,
+  completedChanges,
   buildCurriculum,
   columns,
   creditsBefore,
@@ -572,5 +574,25 @@ describe("currículos pequenos, para os casos de borda", () => {
     expect(schedule(loop, defaultPlan(loop)).stuck.sort()).toEqual(["AAA0001", "AAA0002"]);
     expect(edges(loop)).toHaveLength(2);
     expect(related(loop, "AAA0001").before).toEqual(new Set(["AAA0002"]));
+  });
+});
+
+describe("ligação com as matérias já cursadas", () => {
+  it("o plano marca como cursado exatamente o que está nas cursadas", () => {
+    const st = applyCompleted(cur, plan({ current: 3 }), new Set(["CTC4002", "INF1010"]));
+    const s = schedule(cur, st);
+    expect(s.done.has("CTC4002")).toBe(true); // 1º período, na lista
+    expect(s.done.has("INF1009")).toBe(false); // 1º período, fora da lista: não cursou
+    expect(s.done.has("INF1010")).toBe(true); // 3º período, mas já está na lista
+    expect(completedChanges(cur, st, new Set(["CTC4002", "INF1010"]))).toEqual({ add: [], remove: [] });
+  });
+  it("ao salvar, o que foi marcado entra (com o período) e o que foi desmarcado sai", () => {
+    const codes = new Set(["CTC4002", "INF1009"]);
+    let st = applyCompleted(cur, plan({ current: 2 }), codes);
+    st = setDone(cur, st, "INF1009", false);
+    st = setDone(cur, st, "INF1012", true);
+    const { add, remove } = completedChanges(cur, st, codes);
+    expect(remove).toEqual(["INF1009"]);
+    expect(add).toEqual([{ code: "INF1012", period: 1 }]);
   });
 });

@@ -9,6 +9,7 @@ const base: AppNotification = {
   itemId: "p1",
   itemKind: "post",
   itemTitle: "Dúvida sobre recursão",
+  itemSubject: null,
   actorName: "Ana",
   commentBody: null,
   title: null,
@@ -95,5 +96,13 @@ describe("tipo desconhecido", () => {
   it("mostra o título e o texto que vierem, sem quebrar", () => {
     const n = { ...base, type: "moderation" as never, title: "Seu post foi revisado", body: "Motivo: spam" };
     expect(notificationText(n)).toEqual({ text: "Seu post foi revisado", detail: "Motivo: spam" });
+  });
+});
+
+describe("nova publicação numa disciplina seguida", () => {
+  it("diz quem publicou, o tipo e a disciplina; o título embaixo", () => {
+    const n = { ...base, type: "new_post" as const, itemKind: "material" as const, itemTitle: "Resumo de árvores", itemSubject: "Estrutura de Dados", actorName: "Bia" };
+    expect(notificationText(n)).toEqual({ text: "Bia publicou um material em Estrutura de Dados", detail: "“Resumo de árvores”" });
+    expect(notificationHref(n)).toBe("/material/p1");
   });
 });

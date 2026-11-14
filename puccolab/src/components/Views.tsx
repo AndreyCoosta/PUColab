@@ -7,6 +7,7 @@ import { useUI } from "@/store/useUI";
 import { fold, groupByDept } from "@/lib/utils";
 import ItemsView from "@/components/ItemsView";
 import WindowedList from "@/components/WindowedList";
+import SubscribeButton from "@/components/SubscribeButton";
 import type { Subject } from "@/lib/types";
 import { EmptyState } from "@/components/ItemParts";
 
@@ -135,15 +136,18 @@ export function SubjectView({ code }: { code: string }) {
 
   return (
     <>
-      <div className="mb-1.5 rounded-xl border border-rule bg-surface px-[22px] py-5">
-        <span className="eyebrow">
-          {subject.dept} · <span className="font-mono">{subject.code}</span>
-        </span>
-        {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
-        <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
-        <p className="mt-2 text-[.82rem] text-stone">
-          {count?.materials ?? 0} materiais · {count?.posts ?? 0} fóruns
-        </p>
+      <div className="mb-1.5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rule bg-surface px-[22px] py-5">
+        <div className="min-w-0">
+          <span className="eyebrow">
+            {subject.dept} · <span className="font-mono">{subject.code}</span>
+          </span>
+          {/* o nome é o destaque; o código vai na linha de cima, pequeno */}
+          <h1 className="mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-.01em]">{subject.name}</h1>
+          <p className="mt-2 text-[.82rem] text-stone">
+            {count?.materials ?? 0} materiais · {count?.posts ?? 0} fóruns
+          </p>
+        </div>
+        <SubscribeButton code={subject.code} />
       </div>
       <ItemsView subject={code} />
     </>

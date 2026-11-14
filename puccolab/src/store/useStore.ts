@@ -228,6 +228,8 @@ type State = {
   mySubjects: string[];
   /** "Matérias já cursadas" (tabela completed_subjects, 0018). */
   completed: CompletedSubject[];
+  /** Disciplinas em que a pessoa se inscreveu como interessada (subject_follows, 0028). */
+  follows: string[];
   /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
   reported: { items: string[]; comments: string[] };
   /** Publicações por disciplina (public.subject_item_counts, 0024), sem baixar as publicações. */
@@ -254,7 +256,18 @@ type State = {
   markCompleted: (code: string, period: number | null) => Promise<Result>;
   unmarkCompleted: (code: string) => Promise<Result>;
   setCompletedPeriod: (code: string, period: number | null) => Promise<Result>;
+  /**
+   * Inscrição na disciplina: "cursando" (Minhas disciplinas: provas, entregas, calendário e novas
+   * postagens), "interessado" (só novas postagens) ou null (sair). Um modo tira o outro.
+   */
+  subscribe: (code: string, mode: SubscriptionMode | null) => Promise<Result>;
+  /** Fluxograma salvo: põe e tira das cursadas o que foi marcado e desmarcado lá. */
+  syncCompleted: (add: CompletedSubject[], remove: string[]) => Promise<Result>;
+  /** Muda o período do aluno no perfil (o "Estou no" do fluxograma). */
+  setMyPeriod: (period: number) => Promise<Result>;
 };
+
+export type SubscriptionMode = "cursando" | "interessado";
 
 /** Dados do Supabase. Votos e salvos são carregados só para o usuário logado. */
 export const useStore = create<State>()((set, get) => ({
@@ -266,6 +279,7 @@ export const useStore = create<State>()((set, get) => ({
   user: null,
   mySubjects: [],
   completed: [],
+  follows: [],
   reported: { items: [], comments: [] },
   counts: {},
   loadError: null,
@@ -324,11 +338,11 @@ export const useStore = create<State>()((set, get) => ({
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], reported: { items: [], comments: [] } });
+      set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], follows: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine, done, reports] = await Promise.all([
+    const [votes, commentVotes, saved, mine, done, reports, follows] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
@@ -336,6 +350,7 @@ export const useStore = create<State>()((set, get) => ({
       supabase.from("completed_subjects").select("subject_code, period").order("created_at"),
       // Só as do próprio usuário (um admin enxerga todas pelo RLS).
       supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
+      supabase.from("subject_follows").select("subject_code").order("created_at"),
     ]);
     const myReports = reports.data ?? [];
     set({
@@ -349,6 +364,7 @@ export const useStore = create<State>()((set, get) => ({
       savedIds: (saved.data ?? []).map((s) => s.item_id),
       mySubjects: (mine.data ?? []).map((s) => s.subject_code),
       completed: (done.data ?? []).map((s) => ({ code: s.subject_code, period: s.period })),
+      follows: (follows.data ?? []).map((s) => s.subject_code),
     });
   },
 
@@ -592,10 +608,7 @@ export const useStore = create<State>()((set, get) => ({
     const { error } = await createClient().from("completed_subjects").insert({ user_id: user.id, subject_code: code, period });
     if (error && error.code !== "23505") {
       set(before);
-      return {
-        ok: false,
-        error: /limite/i.test(error.message) ? "Você já tem o máximo de 100 matérias cursadas." : "Não foi possível marcar a matéria como cursada.",
-      };
+      return { ok: false, error: completedError(error.message, "Não foi possível marcar a matéria como cursada.") };
     }
     return { ok: true };
   },
@@ -619,11 +632,81 @@ export const useStore = create<State>()((set, get) => ({
     const { error } = await createClient().from("completed_subjects").update({ period }).eq("subject_code", code);
     if (error) {
       set({ completed });
-      return { ok: false, error: "Não foi possível mudar o período." };
+      return { ok: false, error: completedError(error.message, "Não foi possível mudar o período.") };
     }
     return { ok: true };
   },
+
+  subscribe: async (code, mode) => {
+    const { user, mySubjects, follows } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (mode === "cursando" && user.role === "professor") return { ok: false, error: "Professor se inscreve só como interessado." };
+    const before = { mySubjects, follows };
+    // Na hora, como o banco faz (0028): um modo tira o outro.
+    set({
+      mySubjects: mode === "cursando" ? [...mySubjects.filter((c) => c !== code), code] : mySubjects.filter((c) => c !== code),
+      follows: mode === "interessado" ? [...follows.filter((c) => c !== code), code] : follows.filter((c) => c !== code),
+    });
+    const supabase = createClient();
+    const { error } =
+      mode === "cursando"
+        ? await supabase.from("user_subjects").insert({ user_id: user.id, subject_code: code })
+        : mode === "interessado"
+          ? await supabase.from("subject_follows").insert({ user_id: user.id, subject_code: code })
+          : await Promise.all([
+              supabase.from("user_subjects").delete().eq("subject_code", code),
+              supabase.from("subject_follows").delete().eq("subject_code", code),
+            ]).then(([a, b]) => ({ error: a.error ?? b.error }));
+    if (error && error.code !== "23505") {
+      set(before);
+      return { ok: false, error: /limite/i.test(error.message) ? "Você chegou ao limite de inscrições." : "Não foi possível mudar a inscrição." };
+    }
+    return { ok: true };
+  },
+
+  syncCompleted: async (add, remove) => {
+    const { user, completed, mySubjects } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (!add.length && !remove.length) return { ok: true };
+    const supabase = createClient();
+    const results = await Promise.all([
+      add.length
+        ? supabase.from("completed_subjects").upsert(
+            add.map((c) => ({ user_id: user.id, subject_code: c.code, period: c.period })),
+            { onConflict: "user_id,subject_code", ignoreDuplicates: true },
+          )
+        : null,
+      remove.length ? supabase.from("completed_subjects").delete().in("subject_code", remove) : null,
+    ]);
+    const error = results.find((r) => r?.error)?.error;
+    if (error) return { ok: false, error: completedError(error.message, "Não foi possível atualizar as matérias cursadas.") };
+    const gone = new Set(remove);
+    const added = add.filter((a) => !completed.some((c) => c.code === a.code));
+    set({
+      completed: [...completed.filter((c) => !gone.has(c.code)), ...added],
+      // cursada sai de "Minhas disciplinas" (trigger da 0018)
+      mySubjects: mySubjects.filter((c) => !added.some((a) => a.code === c)),
+    });
+    return { ok: true };
+  },
+
+  setMyPeriod: async (period) => {
+    const { user } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (user.role !== "aluno" || user.period === period) return { ok: true };
+    const { error } = await createClient().from("profiles").update({ period }).eq("id", user.id);
+    if (error) return { ok: false, error: "Não foi possível atualizar o seu período." };
+    set({ user: { ...user, period } });
+    return { ok: true };
+  },
 }));
+
+/** Mensagem dos erros das "já cursadas" (limite da 0018, período da 0028). */
+function completedError(message: string, fallback: string) {
+  if (/limite/i.test(message)) return "Você já tem o máximo de 100 matérias cursadas.";
+  if (/período depois do atual/i.test(message)) return "O período não pode ser depois do período em que você está.";
+  return fallback;
+}
 
 export function useAllSubjects(): Subject[] {
   return useStore((s) => s.subjects);

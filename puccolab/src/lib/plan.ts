@@ -721,3 +721,42 @@ export function explain(cur: Curriculum, st: PlanState, s: Schedule, id: string)
   if (node.minCredits > 0 && creditsBefore(cur, s, period - 1) < node.minCredits) return `Exige ${node.minCredits} créditos cursados.`;
   return st.maxCredits != null ? `Não coube antes: a carga máxima é de ${st.maxCredits} créditos por período.` : null;
 }
+
+// ---------- Ligação com as "Matérias já cursadas" ----------
+
+/**
+ * Leva as "Matérias já cursadas" (completed_subjects) para o plano: cada disciplina com código fica
+ * cursada se, e só se, está na lista. Blocos de optativas não têm código e ficam como estão.
+ */
+export function applyCompleted(cur: Curriculum, st: PlanState, codes: Set<string>): PlanState {
+  const full = withExtras(cur, st);
+  let out = st;
+  for (const n of full.nodes) {
+    if (n.group || !n.code) continue;
+    const want = codes.has(n.code);
+    if (isDone(n, out) !== want) out = setDone(full, out, n.id, want);
+  }
+  return out;
+}
+
+/**
+ * O caminho contrário, ao salvar o fluxograma: o que entra nas cursadas (com o período da coluna em
+ * que a disciplina aparece, até o atual) e o que sai delas.
+ */
+export function completedChanges(cur: Curriculum, st: PlanState, codes: Set<string>) {
+  const full = withExtras(cur, st);
+  const s = schedule(full, st);
+  const add: { code: string; period: number | null }[] = [];
+  const remove: string[] = [];
+  for (const n of full.nodes) {
+    if (n.group || !n.code) continue;
+    const done = s.done.has(n.id);
+    if (done && !codes.has(n.code)) {
+      const col = columnOf(n, st, s);
+      add.push({ code: n.code, period: col !== null && col >= 1 && col <= st.current ? col : null });
+    } else if (!done && codes.has(n.code)) {
+      remove.push(n.code);
+    }
+  }
+  return { add, remove };
+}
