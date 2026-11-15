@@ -60,16 +60,10 @@ create trigger user_subjects_exclusive after insert on public.user_subjects
 revoke execute on function public.subject_mode_exclusive() from public, anon, authenticated;
 
 -- ========== Cursando: professor não se inscreve ==========
-drop policy "minhas disciplinas" on public.user_subjects;
-create policy "ler minhas disciplinas" on public.user_subjects for select to authenticated
-  using (user_id = (select auth.uid()));
-create policy "sair de disciplina" on public.user_subjects for delete to authenticated
-  using (user_id = (select auth.uid()));
-create policy "cursar disciplina" on public.user_subjects for insert to authenticated
-  with check (
-    user_id = (select auth.uid())
-    and not exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'professor')
-  );
+-- "minhas disciplinas" (0012) continua valendo; esta regra restritiva soma a ela: professor não
+-- insere em user_subjects pelo site.
+create policy "professor nao cursa" on public.user_subjects as restrictive for insert to authenticated
+  with check (not exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'professor'));
 
 -- ========== Aviso de nova postagem ==========
 alter table public.notifications drop constraint notifications_type_check;
