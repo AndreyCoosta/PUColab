@@ -11,6 +11,7 @@ import { blockedMessage } from "@/lib/account";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
+import AppealBox from "@/components/AppealBox";
 import { CommentVotes, HonorPoints, ProfessorBadge } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
@@ -165,10 +166,15 @@ export default function CommentsSection({ item }: { item: Item }) {
                   ))}
               </div>
               {c.removed && (
-                <p className="mb-1.5 text-[.78rem] font-medium text-red-deep">
-                  Removido pela moderação ({c.removed.reasons.map(reasonLabel).join(", ") || "—"}). Só você e a moderação veem.
-                  {c.removed.note ? ` Justificativa: ${c.removed.note}` : ""}
-                </p>
+                <div className="mb-1.5 text-[.78rem] font-medium text-red-deep">
+                  <p>
+                    Removido pela moderação ({c.removed.reasons.map(reasonLabel).join(", ") || "—"}). Só você e a moderação veem.
+                    {c.removed.note ? ` Justificativa: ${c.removed.note}` : ""}
+                  </p>
+                  {user?.id === c.authorId && (
+                    <AppealBox target="comment" id={c.id} decisionAt={c.removed.at} what="remoção do comentário" />
+                  )}
+                </div>
               )}
               <p className="whitespace-pre-wrap text-[.9rem]">{c.body}</p>
               <CommentVotes itemId={item.id} commentId={c.id} score={c.score} />

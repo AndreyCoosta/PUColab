@@ -152,3 +152,16 @@ describe("nova publicação numa disciplina seguida", () => {
     expect(notificationHref(n)).toBe("/material/p1");
   });
 });
+
+describe("apelos (0034)", () => {
+  const mod = { ...base, type: "moderation" as const, actorName: null };
+  it("admin: 'Novo apelo' abre a aba Apelos no conteúdo citado (ou na lista)", () => {
+    expect(notificationHref({ ...mod, title: "Novo apelo" })).toBe("/admin?aba=apelos&alvo=p1");
+    expect(notificationHref({ ...mod, title: "Novo apelo", commentId: "c1" })).toBe("/admin?aba=apelos&alvo=c1");
+    expect(notificationHref({ ...mod, title: "Novo apelo", itemId: null, itemKind: null })).toBe("/admin?aba=apelos");
+  });
+  it("resposta do apelo: da conta leva a /conta; de um conteúdo, ao conteúdo", () => {
+    expect(notificationHref({ ...mod, title: "Seu apelo foi negado", itemId: null, itemKind: null })).toBe("/conta");
+    expect(notificationHref({ ...mod, title: "Seu apelo foi aceito" })).toBe("/post/p1");
+  });
+});

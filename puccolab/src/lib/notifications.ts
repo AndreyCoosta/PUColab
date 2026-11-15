@@ -165,8 +165,16 @@ export function notificationCategory(n: Pick<AppNotification, "type" | "isTest">
 }
 
 /** Aviso da moderação sobre a conta (e não sobre uma publicação). */
-export function isAccountNotice(n: Pick<AppNotification, "type" | "title">) {
-  return n.type === "moderation" && /^(Sua conta|Seu banimento|Sua suspensão)/.test(n.title ?? "");
+export function isAccountNotice(n: Pick<AppNotification, "type" | "title" | "itemId">) {
+  if (n.type !== "moderation") return false;
+  const title = n.title ?? "";
+  // Resposta de um apelo da conta (sem publicação ligada) também leva à situação da conta.
+  return /^(Sua conta|Seu banimento|Sua suspensão)/.test(title) || (/^Seu apelo/.test(title) && !n.itemId);
+}
+
+/** Aviso de admin: chegou um apelo (0034). */
+export function isAppealAlert(n: Pick<AppNotification, "type" | "title">) {
+  return n.type === "moderation" && n.title === "Novo apelo";
 }
 
 /** Para onde a notificação leva ao clicar (mensagem da plataforma não leva a lugar nenhum). */
@@ -181,6 +189,7 @@ export function notificationHref(n: AppNotification): string | null {
       return n.itemId ? `/admin?aba=conteudo&item=${n.itemId}` : "/admin?aba=conteudo";
   }
   // Aviso sobre a própria conta (suspensão, banimento, retirada): abre a situação da conta.
+  if (isAppealAlert(n)) return n.commentId ? `/admin?aba=apelos&alvo=${n.commentId}` : n.itemId ? `/admin?aba=apelos&alvo=${n.itemId}` : "/admin?aba=apelos";
   if (isAccountNotice(n)) return "/conta";
   if (!n.itemId || !n.itemKind) return null;
   const post = `/${n.itemKind}/${n.itemId}`;

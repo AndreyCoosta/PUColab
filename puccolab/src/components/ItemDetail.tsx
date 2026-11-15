@@ -16,6 +16,7 @@ import { EmptyState, HonorPoints, ModerationBadges, ProfessorBadge, SubjectTag, 
 import { adminApi } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
 import { blockedMessage } from "@/lib/account";
+import AppealBox from "@/components/AppealBox";
 
 const SCAN_POLL_MS = 15_000;
 const SCAN_MAX_POLLS = 40; // ~10 min; depois disso o cron do servidor termina a verificação
@@ -289,17 +290,24 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
             </p>
             <p className="mt-1">Motivos: {item.removed.reasons.map(reasonLabel).join(", ") || "—"}</p>
             {item.removed.note && <p className="mt-0.5">Justificativa: {item.removed.note}</p>}
+            {isAuthor && <AppealBox target="item" id={item.id} decisionAt={item.removed.at} what="remoção da publicação" />}
           </div>
         </div>
       )}
       {item.suspended && (
         <div role="note" className="mb-[18px] flex items-start gap-2.5 rounded-xl bg-red-mist px-4 py-3 text-[.87rem] text-red-deep">
           <Ban size={17} className="mt-px shrink-0" />
-          <p>
-            <strong>Publicação suspensa pela moderação.</strong>{" "}
-            {item.suspended.reason ? `Motivo: ${item.suspended.reason}. ` : ""}
-            {isAuthor ? "Ela não aparece para mais ninguém." : "Só admins e o autor veem."}
-          </p>
+          <div>
+            <p>
+              <strong>Publicação suspensa pela moderação.</strong>{" "}
+              {item.suspended.reason ? `Motivo: ${item.suspended.reason}. ` : ""}
+              {isAuthor ? "Ela não aparece para mais ninguém." : "Só admins e o autor veem."}
+            </p>
+            {/* Removida e suspensa ao mesmo tempo: o apelo da remoção (acima) desfaz as duas. */}
+            {isAuthor && !item.removed && (
+              <AppealBox target="item" id={item.id} decisionAt={item.suspended.at} what="suspensão da publicação" />
+            )}
+          </div>
         </div>
       )}
 

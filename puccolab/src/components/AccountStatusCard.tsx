@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ban, Clock, Info, X } from "lucide-react";
-import { formatDateTime, formatRemaining, isActive, type AccountStatus } from "@/lib/account";
+import { formatDateTime, formatRemaining, isActive, isPermanentBan, type AccountStatus } from "@/lib/account";
 import { reasonLabel } from "@/lib/reports";
 import { useStore } from "@/store/useStore";
+import AppealBox, { AppealStatusLine } from "@/components/AppealBox";
 
 /**
  * Situação da conta punida: suspensão (com temporizador até acabar) ou banimento.
@@ -42,7 +43,7 @@ function Suspension({ account, now, compact }: { account: AccountStatus; now: nu
   return (
     <section className={`relative rounded-xl border border-gold/50 bg-gold-mist ${compact ? "p-3" : "p-5"}`} aria-live="polite">
       {compact && <InfoButton account={account} />}
-      <p className="flex items-center gap-2 font-semibold text-gold-deep">
+      <p className="flex items-center gap-2 pr-6 font-semibold text-gold-deep">
         <Clock size={compact ? 15 : 18} /> Conta suspensa
       </p>
       <p className={`mt-1 text-ink ${compact ? "text-[.8rem]" : "text-[.9rem]"}`}>
@@ -53,24 +54,52 @@ function Suspension({ account, now, compact }: { account: AccountStatus; now: nu
         {formatRemaining(account.ends_at!, now)}
       </p>
       <p className="text-[.76rem] text-stone">Termina em {formatDateTime(account.ends_at!)}</p>
+      <Appeal account={account} compact={compact} what="suspensão da conta" />
       {!compact && <Details account={account} />}
     </section>
   );
 }
 
 function Banned({ account, compact }: { account: AccountStatus; compact: boolean }) {
+  const permanent = isPermanentBan(account);
+  const pending = account.appeal?.status === "pending";
   return (
     <section className={`relative rounded-xl border border-red/40 bg-red-mist ${compact ? "p-3" : "p-5"}`}>
       {compact && <InfoButton account={account} />}
-      <p className="flex items-center gap-2 font-semibold text-red-deep">
-        <Ban size={compact ? 15 : 18} /> Conta banida
+      <p className="flex items-center gap-2 pr-6 font-semibold text-red-deep">
+        <Ban size={compact ? 15 : 18} /> {permanent ? "Conta banida definitivamente" : "Conta banida"}
       </p>
       <p className={`mt-1 text-ink ${compact ? "text-[.8rem]" : "text-[.9rem]"}`}>
-        Sua conta foi banida pela moderação. Você <strong>ainda pode ver e baixar</strong> o material da plataforma, mas não pode
-        publicar, comentar, votar nem denunciar.
+        {permanent
+          ? "O apelo foi negado e o banimento foi mantido. "
+          : pending
+            ? "A moderação está analisando o seu apelo. "
+            : "Sua conta foi banida pela moderação. "}
+        Você <strong>ainda pode ver e baixar</strong> o material da plataforma, mas não pode publicar, comentar, votar nem
+        denunciar.
       </p>
+      <Appeal account={account} compact={compact} what="banimento da conta" />
       {!compact && <Details account={account} />}
     </section>
+  );
+}
+
+/**
+ * Apelo da punição. No menu (compact), só a situação, sem botão; na janela do "i" e em /conta,
+ * o botão "Fazer apelo" (quando ainda não apelou) ou a situação com a resposta.
+ */
+function Appeal({ account, compact, what }: { account: AccountStatus; compact: boolean; what: string }) {
+  const refreshAccount = useStore((s) => s.refreshAccount);
+  if (compact) return account.appeal ? <AppealStatusLine appeal={account.appeal} /> : null;
+  return (
+    <AppealBox
+      target="sanction"
+      id={account.id}
+      decisionAt={account.starts_at}
+      appeal={account.appeal ?? null}
+      what={what}
+      onSent={() => void refreshAccount()}
+    />
   );
 }
 
@@ -121,7 +150,7 @@ function InfoButton({ account }: { account: AccountStatus }) {
               role="dialog"
               aria-modal="true"
               aria-label={label}
-              className="relative max-h-[85vh] w-full max-w-[480px] animate-fade-up overflow-y-auto rounded-2xl bg-surface shadow-card"
+              className="relative max-h-[85vh] w-full max-w-120 animate-fade-up overflow-y-auto rounded-2xl bg-surface shadow-card"
             >
               <AccountStatusCard />
               <button

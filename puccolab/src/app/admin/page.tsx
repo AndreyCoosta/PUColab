@@ -4,7 +4,7 @@ import AdminPanel, { type AdminTab } from "@/components/admin/AdminPanel";
 
 export const metadata: Metadata = { title: "Painel de controle — PUColab" };
 
-const TABS: AdminTab[] = ["geral", "denuncias", "conteudo", "historico", "notificar"];
+const TABS: AdminTab[] = ["geral", "denuncias", "apelos", "conteudo", "historico", "notificar"];
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ aba?: string; alvo?: string; item?: string }> }) {

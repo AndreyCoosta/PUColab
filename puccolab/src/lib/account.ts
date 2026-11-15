@@ -6,6 +6,15 @@
 
 export type SanctionKind = "suspension" | "ban";
 
+/** Apelo desta punição (0034), como a própria pessoa vê. */
+export type AccountAppeal = {
+  id: string;
+  status: "pending" | "accepted" | "denied";
+  reply: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
 export type AccountStatus = {
   id: string;
   kind: SanctionKind;
@@ -14,7 +23,14 @@ export type AccountStatus = {
   starts_at: string;
   ends_at: string | null;
   target_title: string | null;
+  /** Antes da 0034 o banco não manda este campo. */
+  appeal?: AccountAppeal | null;
 };
+
+/** Banimento com o apelo negado: a conta fica banida de vez. */
+export function isPermanentBan(status: AccountStatus | null) {
+  return status?.kind === "ban" && status.appeal?.status === "denied";
+}
 
 /** O que a pessoa tenta fazer. */
 export type AccountAction = "publish" | "comment" | "report" | "vote";

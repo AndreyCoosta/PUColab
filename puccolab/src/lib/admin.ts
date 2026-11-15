@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { SanctionKind } from "@/lib/account";
 
 /**
- * Chamadas do painel de admin. Todas vão para funções do banco (migrações 0029–0031) que conferem
+ * Chamadas do painel de admin. Todas vão para funções do banco (migrações 0029–0031 e 0034) que conferem
  * is_admin() antes de qualquer coisa: quem não é admin recebe erro, mesmo chamando direto.
  */
 
@@ -25,6 +25,8 @@ export type Overview = {
   test_items: number;
   users_suspended: number;
   users_banned: number;
+  /** Apelos esperando decisão (0034; ausente antes dela). */
+  appeals_pending?: number;
 };
 
 /** Situação de uma denúncia (cada uma segue o veredito do motivo dela no caso). */
@@ -156,6 +158,9 @@ export const LOG_ACTION_LABEL: Record<string, string> = {
   suspend_user: "suspendeu a conta de",
   ban_user: "baniu a conta de",
   lift_sanction: "retirou a punição de",
+  appeal: "apelou da decisão sobre",
+  appeal_accept: "aceitou o apelo de",
+  appeal_deny: "negou o apelo de",
 };
 
 export type ModerationItem = {
