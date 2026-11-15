@@ -165,3 +165,10 @@ describe("apelos (0034)", () => {
     expect(notificationHref({ ...mod, title: "Seu apelo foi aceito" })).toBe("/post/p1");
   });
 });
+
+describe("categoria do apelo novo", () => {
+  it("'Novo apelo' é aviso de admin (vermelho, etiqueta Admin); a resposta ao autor é normal", () => {
+    expect(notificationCategory({ ...base, type: "moderation", title: "Novo apelo" })).toBe("admin");
+    expect(notificationCategory({ ...base, type: "moderation", title: "Seu apelo foi aceito" })).toBe("normal");
+  });
+});

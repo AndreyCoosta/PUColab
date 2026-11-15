@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, FilePlus2, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, FilePlus2, Flag, FlaskConical, Megaphone, MessageSquare, Scale, ShieldAlert, ShieldCheck } from "lucide-react";
 import { showCalendarDay } from "@/store/useCalendar";
 import { useNotifications } from "@/store/useNotifications";
 import {
   notificationCategory,
+  isAppealAlert,
   notificationHref,
   notificationText,
   type AppNotification,
@@ -45,7 +46,9 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
     color: "bg-chip text-stone",
     label: "PUColab",
   };
-  const { Icon, color, label } = category === "test" ? { ...known, color: "bg-gold-mist text-gold-deep" } : known;
+  // Apelo novo (só admins): mesmo tipo dos avisos da moderação, mas com ícone e nome próprios.
+  const base = isAppealAlert(n) ? { Icon: Scale, color: "bg-red-mist text-red-deep", label: "Apelo" } : known;
+  const { Icon, color, label } = category === "test" ? { ...base, color: "bg-gold-mist text-gold-deep" } : base;
   // Mensagem da plataforma sempre abre (janela com o texto inteiro).
   const clickable = n.type === "platform" || notificationHref(n) !== null || n.event !== null || !n.read;
   const tag = category === "test" ? "Teste" : category === "admin" ? `Admin · ${label}` : n.type === "platform" ? label : null;

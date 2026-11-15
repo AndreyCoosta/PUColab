@@ -158,9 +158,11 @@ function eventDetail(subjectName: string | null, date: string) {
 }
 
 /** Denúncias e bloqueios são avisos de admin (vermelhos); qualquer coisa de teste é amarela. */
-export function notificationCategory(n: Pick<AppNotification, "type" | "isTest">): NotificationCategory {
+export function notificationCategory(n: Pick<AppNotification, "type" | "isTest"> & Partial<Pick<AppNotification, "title">>): NotificationCategory {
   if (n.isTest) return "test";
   if (n.type === "report" || n.type === "comment_report" || n.type === "blocked") return "admin";
+  // Apelo novo (0034) vem com o tipo moderation, mas é aviso de admin.
+  if (n.type === "moderation" && n.title === "Novo apelo") return "admin";
   return "normal";
 }
 
