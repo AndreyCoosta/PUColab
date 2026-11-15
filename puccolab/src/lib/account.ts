@@ -1,5 +1,5 @@
 /**
- * Situação da conta (punições da moderação, migração 0026).
+ * Situação da conta (punições da moderação, migração 0031).
  * Suspensão: com prazo; só pode votar. Banimento: sem prazo; só pode ver e baixar.
  * O banco barra tudo pelo RLS; estas regras servem para a tela avisar antes de tentar.
  */

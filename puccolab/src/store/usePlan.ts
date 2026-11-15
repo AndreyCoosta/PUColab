@@ -2,13 +2,20 @@
 
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
+import { useStore } from "@/store/useStore";
+import { useUI } from "@/store/useUI";
 import {
+  addExtra,
+  applyCompleted,
+  completedChanges,
   DEFAULT_MAX_CREDITS,
   buildCurriculum,
   defaultPlan,
+  persistable,
   samePlan,
   sanitizePlan,
   withExtras,
+  type CompletedRow,
   type Curriculum,
   type GroupRow,
   type PlanState,
@@ -24,10 +31,16 @@ export type PlanViewer = {
   period: number | null;
   /** "Minhas disciplinas" do aluno. */
   enrolled: string[];
+  /** "Matérias já cursadas" do aluno: o fluxograma do curso dele marca exatamente estas, no período de lá. */
+  completed: CompletedRow[];
 };
 
-/** local: só neste navegador (sem conta). saving/saved/error: envio para a conta. */
-export type SaveStatus = "local" | "saving" | "saved" | "error";
+/**
+ * O fluxograma salva só quando a pessoa pede (botão Salvar). saved: igual ao que está guardado;
+ * dirty: tem mudança não salva; saving: enviando; error: o envio falhou (continua não salvo).
+ * Salvar exige conta: visitante monta o fluxograma, mas para salvar precisa entrar.
+ */
+export type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
 type PlanRow = { current_period: number; until_period: number; max_credits: number | null; done: unknown; pins: unknown; extras?: unknown };
 
@@ -39,14 +52,22 @@ type State = {
   course: string | null;
   curriculum: Curriculum | null;
   plan: PlanState | null;
+  /** O plano como está guardado (na conta ou no navegador): base para saber o que falta salvar. */
+  saved: PlanState | null;
   /** Planos anteriores, do mais antigo ao mais recente, para desfazer. */
   history: PlanState[];
   save: SaveStatus;
   viewer: PlanViewer;
   /** Carrega o currículo e o plano; `course` troca o curso em exibição. */
   open: (viewer: PlanViewer, course?: string) => Promise<void>;
-  /** Aplica uma mudança ao plano, guarda a versão anterior e salva. */
+  /** Aplica uma mudança ao plano e guarda a versão anterior (para desfazer). Não salva. */
   change: (fn: (cur: Curriculum, plan: PlanState) => PlanState) => void;
+  /** Salva o plano atual (na conta ou no navegador). Devolve se deu certo. */
+  saveNow: () => Promise<boolean>;
+  /** Descarta o que não foi salvo: volta ao plano guardado. */
+  discard: () => void;
+  /** Visitante indo entrar para salvar: guarda o plano no navegador, para voltar depois do login. */
+  keepDraft: () => void;
   undo: () => void;
   /** Volta ao plano padrão do período atual (sem marcações nem escolhas). */
   reset: () => void;
@@ -54,9 +75,14 @@ type State = {
   retry: () => void;
 };
 
+/** Há mudança no fluxograma que ainda não foi salva? */
+export const hasUnsaved = (s: { save: SaveStatus }) => s.save === "dirty" || s.save === "error";
+
 // ---------- Cópia no navegador ----------
-// Sem conta, é onde o plano fica. Com conta, guarda o que ainda não chegou ao banco
-// (synced: false) para não perder nada se a pessoa fechar a aba ou ficar sem conexão.
+// Salvar exige conta. Sem conta, aqui fica só o rascunho de quem foi entrar para salvar
+// (keepDraft): depois do login ele volta como "não salvo". Com conta, guarda uma cópia do que foi
+// salvo. Versões antigas do site deixavam aqui mudanças que não chegaram ao banco (synced: false):
+// elas voltam como "não salvas", para a pessoa decidir.
 type Cached = { plan: unknown; synced: boolean };
 const cacheKey = (userId: string | null, course: string) => `puccolab-plano:${userId ?? "visitante"}:${course}`;
 
@@ -78,10 +104,16 @@ function writeCache(key: string, value: Cached | null) {
   }
 }
 
-const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled: [] };
-const SAVE_DELAY = 700;
+const NOBODY: PlanViewer = { userId: null, course: null, period: null, enrolled: [], completed: [] };
 let openCount = 0;
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** O fluxograma está ligado às "Matérias já cursadas": aluno com conta, vendo o próprio curso. */
+const linked = (viewer: PlanViewer, course: string) => !!viewer.userId && viewer.period !== null && viewer.course === course;
+/**
+ * Plano do próprio curso: põe nele as "Matérias já cursadas" (o que `open` faz). Recomeçar o plano
+ * não apaga as cursadas: elas voltam por aqui.
+ */
+let seedCompleted: ((p: PlanState) => PlanState) | null = null;
 /** O banco já tem a coluna course_plans.extras (o plano lido veio com ela, ou um envio com ela deu certo). */
 let extrasKnown = false;
 
@@ -90,49 +122,72 @@ let extrasKnown = false;
  * O plano de quem tem conta fica em course_plans; o de visitante, só no navegador.
  */
 export const usePlan = create<State>()((set, get) => {
-  /** Envia o plano atual para a conta (logo depois da última mudança). */
-  async function push() {
-    const { plan, course, viewer } = get();
-    if (!plan || !course || !viewer.userId) return;
+  /** Envia o plano atual para a conta. Devolve se deu certo. */
+  async function push(): Promise<boolean> {
+    const { plan, course, curriculum, viewer } = get();
+    if (!plan || !course || !curriculum || !viewer.userId) return false;
+    // O que vem das "Matérias já cursadas" fica guardado lá, não no plano.
+    const sent = persistable(curriculum, plan);
     // A coluna extras veio na 0022. Enquanto o plano não tem disciplina de fora, ela não é
     // enviada: assim o resto continua salvando num banco que ainda não rodou a migração.
-    const sendExtras = extrasKnown || Object.keys(plan.extras).length > 0;
+    const sendExtras = extrasKnown || Object.keys(sent.extras).length > 0;
     const { error } = await createClient()
       .from("course_plans")
       .upsert(
         {
           course,
-          current_period: plan.current,
-          until_period: plan.until,
-          max_credits: plan.maxCredits,
-          done: plan.done,
-          pins: plan.pins,
-          ...(sendExtras ? { extras: plan.extras } : {}),
+          current_period: sent.current,
+          until_period: sent.until,
+          max_credits: sent.maxCredits,
+          done: sent.done,
+          pins: sent.pins,
+          ...(sendExtras ? { extras: sent.extras } : {}),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id,course" },
       );
-    // Mudou de novo (ou de conta) enquanto enviava: o envio seguinte cuida disso.
     const now = get();
-    if (now.plan !== plan || now.course !== course || now.viewer.userId !== viewer.userId) return;
-    if (error) return set({ save: "error" });
+    // Trocou de curso ou de conta enquanto enviava: o resultado não vale para a tela atual.
+    if (now.course !== course || now.viewer.userId !== viewer.userId) return !error;
+    if (error) {
+      set({ save: "error" });
+      return false;
+    }
     if (sendExtras) extrasKnown = true;
-    writeCache(cacheKey(viewer.userId, course), { plan, synced: true });
-    set({ save: "saved" });
+    writeCache(cacheKey(viewer.userId, course), { plan: sent, synced: true });
+    writeCache(cacheKey(null, course), null); // o plano de visitante, se havia, já foi para a conta
+    // Mudou de novo enquanto enviava: o que foi salvo é a base, e o resto continua não salvo.
+    set({ saved: plan, save: now.plan && !samePlan(now.plan, plan) ? "dirty" : "saved" });
+    return true;
   }
 
-  function schedulePush() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(push, SAVE_DELAY);
+  /**
+   * Depois de salvar o fluxograma do próprio curso: o "Estou no" vira o período do perfil e as
+   * disciplinas marcadas e desmarcadas como cursadas vão para "Matérias já cursadas".
+   */
+  async function afterSave() {
+    // O que acabou de ser salvo (se mudou de novo enquanto enviava, o resto continua não salvo).
+    const { saved: plan, course, curriculum, viewer } = get();
+    if (!plan || !course || !curriculum || !linked(viewer, course)) return;
+    const store = useStore.getState();
+    const period = await store.setMyPeriod(plan.current);
+    const known = new Set(store.subjects.map((x) => x.code));
+    const { add, update, remove } = completedChanges(curriculum, plan, store.completed);
+    // Disciplina de fora com código inventado não está no catálogo: fica só no fluxograma.
+    const synced = await store.syncCompleted(
+      add.filter((a) => !known.size || known.has(a.code)),
+      remove,
+      update,
+    );
+    if (!period.ok || !synced.ok) {
+      useUI.getState().showToast("O fluxograma foi salvo, mas não deu para atualizar o seu período e as matérias já cursadas. Tente salvar de novo.");
+    }
   }
 
-  /** Guarda o plano novo no navegador e, com conta, agenda o envio. */
+  /** Troca o plano na tela (sem salvar). */
   function store(plan: PlanState, history: PlanState[]) {
-    const { course, viewer } = get();
-    if (!course) return;
-    writeCache(cacheKey(viewer.userId, course), { plan, synced: !viewer.userId });
-    set({ plan, history, save: viewer.userId ? "saving" : "local" });
-    if (viewer.userId) schedulePush();
+    const { saved } = get();
+    set({ plan, history, save: saved && samePlan(plan, saved) ? "saved" : "dirty" });
   }
 
   return {
@@ -141,13 +196,13 @@ export const usePlan = create<State>()((set, get) => {
     course: null,
     curriculum: null,
     plan: null,
+    saved: null,
     history: [],
-    save: "local",
+    save: "saved",
     viewer: NOBODY,
 
     open: async (viewer, course) => {
       const ticket = ++openCount;
-      clearTimeout(saveTimer);
       set({ status: "loading", viewer });
       const supabase = createClient();
 
@@ -160,7 +215,7 @@ export const usePlan = create<State>()((set, get) => {
       const wanted = course ?? viewer.course;
       // Curso sem currículo cadastrado também abre: a grade vem vazia e o aluno põe as disciplinas dele.
       const chosen = wanted ?? courses[0] ?? null;
-      if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, history: [], save: "local" });
+      if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, saved: null, history: [], save: "saved" });
 
       const [subjects, groups, prereqs, saved] = await Promise.all([
         supabase.from("course_subjects").select("subject_code, period, credits, min_credits, subjects(name)").eq("course", chosen),
@@ -188,33 +243,66 @@ export const usePlan = create<State>()((set, get) => {
       const own = viewer.course === chosen;
       const fresh = () => defaultPlan(curriculum, own ? viewer.period : null, own ? viewer.enrolled : []);
 
+      // `base`: o que está guardado; `plan`: o que aparece. Diferentes = há o que salvar.
+      let base: PlanState;
       let plan: PlanState;
-      let unsent = false;
       if (!viewer.userId) {
-        plan = fromLocal ?? fresh();
-      } else if (fromLocal && !local!.synced) {
-        // Mudanças que não chegaram ao banco na última visita: valem elas, e são enviadas agora.
-        plan = fromLocal;
-        unsent = true;
-      } else if (fromAccount) {
-        plan = fromAccount;
+        // Visitante não salva: o que ele montou antes de ir entrar (keepDraft) volta como não salvo.
+        base = fresh();
+        plan = fromLocal ?? base;
       } else {
-        // Primeira vez com conta: aproveita o plano montado antes de entrar, se houver.
-        const visitorKey = cacheKey(null, chosen);
-        const visitor = readCache(visitorKey);
+        base = fromAccount ?? fresh();
+        plan = base;
+        const visitor = readCache(cacheKey(null, chosen));
         const fromVisitor = visitor ? sanitizePlan(curriculum, visitor.plan) : null;
         if (fromVisitor) {
+          // Montou antes de entrar e foi entrar para salvar: o rascunho vale (falta salvar na conta).
           plan = fromVisitor;
-          unsent = true;
-          writeCache(visitorKey, null);
-          writeCache(key, { plan, synced: false });
-        } else {
-          plan = fresh();
+        } else if (fromLocal && !local!.synced) {
+          // Mudanças de uma versão antiga do site que não chegaram ao banco: voltam como não salvas.
+          plan = fromLocal;
         }
       }
 
       // Sempre há uma carga máxima (planos antigos podem ter sido salvos "sem limite").
-      plan = { ...plan, maxCredits: Math.min(plan.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) };
+      const capped = (p: PlanState): PlanState => ({ ...p, maxCredits: Math.min(p.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) });
+      base = capped(base);
+      plan = capped(plan);
+      // O fluxograma do próprio curso mostra como cursado o que está em "Matérias já cursadas", no
+      // período de lá. As cursadas de fora do currículo entram como disciplinas de fora (auto).
+      if (linked(viewer, chosen)) {
+        const outside = viewer.completed.filter((c) => !curriculum.nodes.some((n) => n.code === c.code));
+        const info = new Map<string, { name: string; credits: number }>();
+        if (outside.length) {
+          const codes = outside.map((c) => c.code);
+          const [names, credits] = await Promise.all([
+            supabase.from("subjects").select("code, name").in("code", codes),
+            // Créditos: os de algum currículo que tenha a disciplina; sem nenhum, fica sem.
+            supabase.from("course_subjects").select("subject_code, credits").in("subject_code", codes).not("credits", "is", null),
+          ]);
+          if (ticket !== openCount) return;
+          const creditsOf = new Map(((credits.data ?? []) as { subject_code: string; credits: number }[]).map((r) => [r.subject_code, r.credits]));
+          for (const r of (names.data ?? []) as { code: string; name: string }[]) info.set(r.code, { name: r.name, credits: creditsOf.get(r.code) ?? 0 });
+        }
+        const withOutside = (p: PlanState) =>
+          outside.reduce(
+            (st, c) =>
+              addExtra(curriculum, st, {
+                code: c.code,
+                name: info.get(c.code)?.name ?? c.code,
+                credits: info.get(c.code)?.credits ?? 0,
+                period: Math.max(1, Math.min(c.period ?? st.current - 1, st.current)),
+                auto: true,
+              }),
+            p,
+          );
+        const seed = (p: PlanState) => applyCompleted(curriculum, withOutside(p), viewer.completed);
+        base = seed(base);
+        plan = seed(plan);
+        seedCompleted = seed;
+      } else {
+        seedCompleted = null;
+      }
 
       set({
         status: "ready",
@@ -222,10 +310,10 @@ export const usePlan = create<State>()((set, get) => {
         course: chosen,
         curriculum,
         plan,
+        saved: base,
         history: [],
-        save: !viewer.userId ? "local" : unsent ? "saving" : "saved",
+        save: samePlan(plan, base) ? "saved" : "dirty",
       });
-      if (unsent) schedulePush();
     },
 
     change: (fn) => {
@@ -245,13 +333,38 @@ export const usePlan = create<State>()((set, get) => {
     reset: () => {
       const { viewer, course } = get();
       // "Minhas disciplinas" descrevem o período do perfil: só entram se o plano está nele.
-      get().change((cur, plan) => defaultPlan(cur, plan.current, viewer.course === course && viewer.period === plan.current ? viewer.enrolled : []));
+      get().change((cur, plan) => {
+        const fresh = defaultPlan(cur, plan.current, viewer.course === course && viewer.period === plan.current ? viewer.enrolled : []);
+        return seedCompleted ? seedCompleted(fresh) : fresh;
+      });
+    },
+
+    saveNow: async () => {
+      const { plan, course, viewer, save } = get();
+      if (!plan || !course) return false;
+      if (save === "saving") return false;
+      // Salvar exige conta: visitante usa keepDraft e vai entrar.
+      if (!viewer.userId) return false;
+      set({ save: "saving" });
+      const ok = await push();
+      if (ok) await afterSave();
+      return ok;
+    },
+
+    keepDraft: () => {
+      const { plan, course, viewer } = get();
+      if (plan && course && !viewer.userId) writeCache(cacheKey(null, course), { plan, synced: false });
+    },
+
+    discard: () => {
+      const { saved, course, viewer } = get();
+      if (!saved) return;
+      if (course && !viewer.userId) writeCache(cacheKey(null, course), null);
+      set({ plan: saved, history: [], save: "saved" });
     },
 
     retry: () => {
-      if (get().save !== "error") return;
-      set({ save: "saving" });
-      void push();
+      if (get().save === "error") void get().saveNow();
     },
   };
 });

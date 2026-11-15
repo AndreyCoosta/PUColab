@@ -118,3 +118,22 @@ export function recurrenceText(e: CalendarEvent) {
   const u = parseLocal(e.recurrenceUntil);
   return u ? `${label}, até ${u.toLocaleDateString("pt-BR")}` : label;
 }
+
+/** Filtro do calendário (Minhas matérias, Atividades complementares ou Tudo). */
+export type CalFilter = "mine" | "activities" | "all";
+
+/**
+ * O que o filtro mostra. "Minhas matérias": provas e entregas das disciplinas que o aluno cursa e
+ * as atividades complementares do departamento do curso dele. "Atividades complementares": as de
+ * todos os departamentos. "Tudo": tudo.
+ */
+export function filterEvents(events: CalendarEvent[], filter: CalFilter, mySubjects: string[], myDept: string | null) {
+  if (filter === "all") return events;
+  if (filter === "activities") return events.filter((e) => e.kind === "aula");
+  return events.filter(
+    (e) =>
+      ((e.kind === "prova" || e.kind === "entrega") && !!e.subjectCode && mySubjects.includes(e.subjectCode)) ||
+      (e.kind === "aula" && !!myDept && e.dept === myDept),
+  );
+}
+

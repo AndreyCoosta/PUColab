@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { occurrences, parseLocal } from "@/lib/calendar";
+import { filterEvents, occurrences, parseLocal } from "@/lib/calendar";
 import type { CalendarEvent } from "@/lib/types";
 
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
-  id: "e", subjectCode: null, kind: "prova", title: "x", startsAt: new Date(2026, 0, 31, 14, 0).toISOString(),
+  id: "e", subjectCode: null, dept: null, kind: "prova", title: "x", startsAt: new Date(2026, 0, 31, 14, 0).toISOString(),
   endsAt: new Date(2026, 0, 31, 16, 0).toISOString(), allDay: false, recurrence: "none", recurrenceUntil: null,
   location: null, description: null, meetingUrl: null, color: null, createdBy: "u", ...over,
 });
@@ -36,5 +36,27 @@ describe("parseLocal", () => {
     expect(parseLocal("2026-02-30")).toBeNull();
     expect(parseLocal("2026-02-10", "24:00")).toBeNull();
     expect(parseLocal("2026-02-10", "09:30")?.getHours()).toBe(9);
+  });
+});
+
+describe("filterEvents", () => {
+  const list = [
+    ev({ id: "p1", kind: "prova", subjectCode: "INF1010" }),
+    ev({ id: "p2", kind: "prova", subjectCode: "MAT1153" }),
+    ev({ id: "e1", kind: "entrega", subjectCode: "INF1010" }),
+    ev({ id: "m1", kind: "monitoria", subjectCode: "INF1010" }),
+    ev({ id: "a1", kind: "aula", dept: "Informática" }),
+    ev({ id: "a2", kind: "aula", dept: "Direito" }),
+  ];
+  const ids = (l: { id: string }[]) => l.map((e) => e.id);
+  it("Minhas matérias: provas e entregas das disciplinas que cursa e atividades do departamento do curso", () => {
+    expect(ids(filterEvents(list, "mine", ["INF1010"], "Informática"))).toEqual(["p1", "e1", "a1"]);
+  });
+  it("sem departamento conhecido, nenhuma atividade entra em Minhas matérias", () => {
+    expect(ids(filterEvents(list, "mine", ["INF1010"], null))).toEqual(["p1", "e1"]);
+  });
+  it("Atividades complementares: as de todos os departamentos; Tudo: tudo", () => {
+    expect(ids(filterEvents(list, "activities", [], null))).toEqual(["a1", "a2"]);
+    expect(filterEvents(list, "all", [], null)).toHaveLength(6);
   });
 });

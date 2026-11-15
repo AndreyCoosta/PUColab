@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronLeft, X } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { blockedMessage } from "@/lib/account";
 import { useUI, type PublishStep } from "@/store/useUI";
 import PublishForm from "@/components/PublishForm";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 type PublishKind = Exclude<PublishStep, "choose">;
 
@@ -31,12 +32,26 @@ const OPTIONS: { kind: PublishKind; title: string; text: string; examples: strin
  * primeiro a escolha entre material e fórum, depois o formulário do tipo escolhido.
  */
 export default function PublishDialog() {
-  const { publish, publishBusy, publishDirty, openPublish, closePublish } = useUI();
+  const { publish, publishBusy, openPublish, closePublish } = useUI();
   const user = useStore((s) => s.user);
   const blocked = useStore((s) => blockedMessage(s.account, "publish"));
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  // Descartar o rascunho pede confirmação na janela do site (no lugar do aviso do navegador).
+  // `discardThen`: o que fazer depois de confirmar (fechar ou voltar para a escolha do tipo).
+  const [discardThen, setDiscardThen] = useState<(() => void) | null>(null);
+  const confirming = useRef(false);
+  useEffect(() => {
+    confirming.current = discardThen !== null;
+  }, [discardThen]);
+  /** Roda `action` já, ou depois da confirmação se há algo escrito. */
+  function afterDiscard(action: () => void) {
+    const { publishBusy: busy, publishDirty: dirty } = useUI.getState();
+    if (busy) return;
+    if (dirty) return setDiscardThen(() => action);
+    action();
+  }
 
   // Ao abrir: guarda o elemento com foco (o botão Publicar) e põe o foco no overlay.
   // Ao fechar: devolve o foco para onde estava.
@@ -49,9 +64,7 @@ export default function PublishDialog() {
   }, [isOpen]);
 
   function requestClose() {
-    if (publishBusy) return; // não fecha no meio do envio
-    if (publishDirty && !window.confirm("Descartar o que você escreveu?")) return;
-    closePublish();
+    afterDiscard(closePublish); // não fecha no meio do envio; com rascunho, confirma antes
   }
 
   // Esc ouvido na página inteira: ao trocar de etapa, o botão que tinha o foco some
@@ -59,9 +72,11 @@ export default function PublishDialog() {
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // Esc com a confirmação aberta fecha só ela; Esc já tratado (lista de busca aberta) não fecha.
+      if (e.key !== "Escape" || e.defaultPrevented || confirming.current) return;
       const { publishBusy: busy, publishDirty: dirty, closePublish: close } = useUI.getState();
-      if (busy || (dirty && !window.confirm("Descartar o que você escreveu?"))) return;
+      if (busy) return;
+      if (dirty) return setDiscardThen(() => close);
       close();
     };
     document.addEventListener("keydown", onKey);
@@ -74,9 +89,7 @@ export default function PublishDialog() {
   }, [publish]);
 
   function back() {
-    if (publishBusy) return;
-    if (publishDirty && !window.confirm("Descartar o que você escreveu?")) return;
-    openPublish("choose");
+    afterDiscard(() => openPublish("choose"));
   }
 
   // Tab fica preso dentro do overlay.
@@ -181,6 +194,19 @@ export default function PublishDialog() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={discardThen !== null}
+        title="Descartar o que você escreveu?"
+        message={<p>O título, o texto e o arquivo que você preencheu vão ser perdidos.</p>}
+        confirmLabel="Descartar"
+        onConfirm={() => {
+          const go = discardThen;
+          setDiscardThen(null);
+          go?.();
+        }}
+        onCancel={() => setDiscardThen(null)}
+      />
     </div>
   );
 }

@@ -8,10 +8,11 @@ import { useUI } from "@/store/useUI";
 import { itemHref, timeAgo } from "@/lib/utils";
 import type { Item, Material } from "@/lib/types";
 import CommentsSection from "@/components/CommentsSection";
+import RefText from "@/components/RefText";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
 import ItemCard from "@/components/ItemCard";
-import { EmptyState, HonorPoints, ModerationBadges, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
+import { EmptyState, HonorPoints, ModerationBadges, ProfessorBadge, SubjectTag, TypeTag, VerifiedBadge, VoteColumn } from "@/components/ItemParts";
 import { adminApi } from "@/lib/admin";
 import { reasonLabel } from "@/lib/reports";
 import { blockedMessage } from "@/lib/account";
@@ -67,7 +68,9 @@ function ScanNotice({ item }: { item: Material }) {
 function MaterialBody({ item }: { item: Material }) {
   return (
     <div className="mb-[18px] rounded-xl border border-rule bg-surface px-[22px] py-5">
-      <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.description}</p>
+      <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">
+        <RefText text={item.description} />
+      </p>
       {item.fileName ? (
         <p className="mt-4 flex items-center gap-2 border-t border-rule pt-3 text-[.85rem] text-stone">
           <FileText size={15} className="shrink-0" /> {item.fileName}
@@ -81,6 +84,11 @@ function MaterialBody({ item }: { item: Material }) {
 
 export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"] }) {
   const items = useStore((s) => s.items);
+  const fetchItem = useStore((s) => s.fetchItem);
+  const fetchPage = useStore((s) => s.fetchPage);
+  // A publicação vem completa do banco ao abrir (com os comentários); a do feed só tem a contagem.
+  const [status, setStatus] = useState<"loading" | "ok" | "missing" | "error">("loading");
+  const [relatedIds, setRelatedIds] = useState<string[]>([]);
   const toggleSave = useStore((s) => s.toggleSave);
   const addDownload = useStore((s) => s.addDownload);
   const saved = useStore((s) => s.savedIds.includes(id));
@@ -94,15 +102,40 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
   const alreadyReported = useStore((s) => s.reported.items.includes(id));
   const [reportOpen, setReportOpen] = useState(false);
   const isAdmin = useStore((s) => s.user?.isAdmin ?? false);
-  const reload = useStore((s) => s.load);
+  // Depois de uma ação de moderação, busca a publicação de novo (o feed por partes não recarrega tudo).
+  const reload = () => fetchItem(id);
   /** Ação de moderação aberta (admin): suspender, ou apagar conteúdo de outra pessoa. */
   const [modAction, setModAction] = useState<"suspend" | "delete" | null>(null);
   const [modReason, setModReason] = useState("");
   const [modBusy, setModBusy] = useState(false);
 
-  const item = items.find((i) => i.id === id && i.kind === kind);
+  const found = items.find((i) => i.id === id && i.kind === kind);
+  const subjectCode = found?.subjectCode;
+  useEffect(() => {
+    let alive = true;
+    fetchItem(id).then((res) => alive && setStatus(res.ok ? "ok" : res.error === "not-found" ? "missing" : "error"));
+    return () => {
+      alive = false;
+    };
+    // userId: entrar/sair muda o que a pessoa pode ver (material em verificação, por exemplo)
+  }, [id, fetchItem, userId]);
+  // Outras publicações da mesma disciplina: as 3 mais quentes, sem esta.
+  useEffect(() => {
+    if (!subjectCode) return;
+    let alive = true;
+    fetchPage({ subject: subjectCode, sort: "hot" }, 0, 4).then((res) => {
+      if (alive && res.ok) setRelatedIds(res.ids.filter((x) => x !== id).slice(0, 3));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [subjectCode, id, fetchPage]);
+
+  const item = found;
   // Recém-apagado: não pisca "não encontrado" enquanto a navegação acontece.
   if (!item && deleting) return null;
+  if (!item && status === "loading") return <p className="py-10 text-center text-[.9rem] text-stone-light">Carregando…</p>;
+  if (!item && status === "error") return <EmptyState title="Não foi possível carregar." sub="Confira a conexão e recarregue a página." />;
   if (!item) return <EmptyState title={kind === "material" ? "Material não encontrado." : "Fórum não encontrado."} />;
   const isAuthor = userId === item.authorId;
 
@@ -132,7 +165,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
     showToast(res.ok ? "Publicação reativada." : res.error);
   }
 
-  const related = items.filter((i) => i.subjectCode === item.subjectCode && i.id !== id).slice(0, 3);
+  const related = relatedIds.map((rid) => items.find((i) => i.id === rid)).filter((i): i is Item => i !== undefined);
 
   async function share() {
     const url = window.location.origin + itemHref(item!);
@@ -209,6 +242,7 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
           <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[.85rem] text-stone">
             <span className="inline-flex items-center gap-1.5">
               {item.kind === "material" ? `Enviado por ${item.author}` : item.author}
+              {item.authorIsProfessor && <ProfessorBadge />}
               <HonorPoints points={item.authorPoints} />
             </span>
             <span>
@@ -231,7 +265,9 @@ export default function ItemDetail({ id, kind }: { id: string; kind: Item["kind"
         </>
       ) : (
         <div className="mb-[18px] rounded-xl border border-rule bg-surface px-[22px] py-5">
-          <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">{item.body}</p>
+          <p className="whitespace-pre-wrap text-[.96rem] leading-[1.7]">
+            <RefText text={item.body} />
+          </p>
         </div>
       )}
 

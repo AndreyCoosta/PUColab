@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CheckCheck, ChevronUp, FilePlus2, Flag, FlaskConical, Megaphone, MessageSquare, ShieldAlert, ShieldCheck } from "lucide-react";
 import { showCalendarDay } from "@/store/useCalendar";
 import { useNotifications } from "@/store/useNotifications";
 import {
@@ -25,6 +25,7 @@ const ICONS = {
   moderation: { Icon: ShieldCheck, color: "bg-chip text-stone", label: "Moderação" },
   event: { Icon: CalendarDays, color: "bg-blue-mist text-blue-deep", label: "Calendário" },
   event_reminder: { Icon: AlarmClock, color: "bg-gold-mist text-gold-deep", label: "Lembrete" },
+  new_post: { Icon: FilePlus2, color: "bg-blue-mist text-blue-deep", label: "Nova publicação" },
 } as const;
 
 /** Cores por categoria: normal (azul), de admin (vermelha) e de teste (amarela). */

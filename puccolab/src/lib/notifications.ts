@@ -2,7 +2,7 @@ import type { CalendarKind, Item } from "@/lib/types";
 import { kindInfo } from "@/lib/calendar";
 import { reasonLabel } from "@/lib/reports";
 
-/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011, 0013, 0017 e 0024). */
+/** Tipos de notificação (mesmos valores da coluna notifications.type, migrações 0010, 0011, 0013, 0017, 0028 e a de admin). */
 export type NotificationType =
   | "platform"
   | "comment"
@@ -13,7 +13,8 @@ export type NotificationType =
   | "blocked"
   | "moderation"
   | "event"
-  | "event_reminder";
+  | "event_reminder"
+  | "new_post";
 
 /**
  * Categoria (cor) da notificação:
@@ -34,6 +35,8 @@ export type AppNotification = {
   commentId: string | null;
   itemKind: Item["kind"] | null;
   itemTitle: string | null;
+  /** Disciplina da publicação (aviso de nova postagem). */
+  itemSubject: string | null;
   /** Quem comentou, ou quem deu o último upvote. */
   actorName: string | null;
   commentBody: string | null;
@@ -65,6 +68,8 @@ export type NotificationSettings = {
   reports: boolean;
   /** Eventos do calendário: aviso do professor e lembretes de prova e entrega. */
   events: boolean;
+  /** Novas postagens nas disciplinas em que a pessoa está inscrita. */
+  subjects: boolean;
 };
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -74,6 +79,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   upvotes: true,
   reports: true,
   events: true,
+  subjects: true,
 };
 
 const quote = (title: string | null, fallback = "seu post") => `“${title ?? fallback}”`;
@@ -133,6 +139,11 @@ export function notificationText(n: AppNotification): { text: string; detail: st
       const what = e ? `${kindInfo(e.kind).label.toLowerCase()} ${quote(e.title, kindInfo(e.kind).label)}` : "o evento";
       return { text: `${when}: ${what}`, detail: e ? eventDetail(e.subjectName, n.eventDate ?? e.startsAt) : null };
     }
+    case "new_post":
+      return {
+        text: `${n.actorName ?? "Alguém"} publicou ${n.itemKind === "material" ? "um material" : "um fórum"} em ${n.itemSubject ?? "uma disciplina que você segue"}`,
+        detail: n.itemTitle ? quote(n.itemTitle) : null,
+      };
     default:
       // Tipo que este site ainda não conhece: mostra o título e o texto que vierem.
       return { text: n.title ?? "Nova notificação", detail: n.body };

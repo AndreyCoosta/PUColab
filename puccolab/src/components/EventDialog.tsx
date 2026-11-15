@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useCalendar, type Editor, type EventInput } from "@/store/useCalendar";
@@ -41,6 +41,7 @@ function initialValues(editor: Editor) {
       title: e.title ?? "",
       kind: e.kind,
       subject: e.subjectCode ?? "",
+      dept: e.dept ?? "",
       allDay: e.allDay,
       startDate: toDateInput(start),
       startTime: e.allDay ? "14:00" : toTimeInput(start),
@@ -58,6 +59,7 @@ function initialValues(editor: Editor) {
     title: "",
     kind: "prova" as CalendarKind,
     subject: "",
+    dept: "",
     allDay: false,
     startDate: day,
     startTime: "14:00",
@@ -79,9 +81,19 @@ function EventPanel({ editor }: { editor: Editor }) {
   const showToast = useUI((s) => s.showToast);
   const isAdmin = !!user?.isAdmin;
   const mine = subjects.filter((s) => mySubjects.includes(s.code));
+  // Departamentos: o admin escolhe qualquer um; o professor, os dele (cadastro).
+  const allDepts = useMemo(() => [...new Set(subjects.map((s) => s.dept))].sort((a, b) => a.localeCompare(b)), [subjects]);
+  const myDepts = user?.departments ?? [];
   const editing = editor.mode === "edit";
 
   const [v, setV] = useState(() => initialValues(editor));
+  const isActivity = v.kind === "aula";
+  // Disciplina escolhida (pelo código ou pelo texto "CÓDIGO · Nome" da lista) e departamento.
+  const typedSubject = v.subject.trim().toUpperCase();
+  const chosenSubject = typedSubject
+    ? (isAdmin ? subjects : mine).find((s) => s.code === typedSubject || `${s.code} · ${s.name}`.toUpperCase() === typedSubject)
+    : undefined;
+  const chosenDept = (isAdmin ? allDepts : myDepts).find((d) => d.toLowerCase() === v.dept.trim().toLowerCase());
   // Ao criar: avisar quem cursa a disciplina (notificação na hora).
   const [notify, setNotify] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -144,11 +156,18 @@ function EventPanel({ editor }: { editor: Editor }) {
     if (busy) return;
     if (!v.title.trim()) return setError("Dê um título ao evento.");
 
-    const typed = v.subject.trim().toUpperCase();
-    const allowed = isAdmin ? subjects : mine;
-    const code = typed ? (allowed.find((s) => s.code === typed || `${s.code} · ${s.name}`.toUpperCase() === typed)?.code ?? null) : null;
-    if (!isAdmin && !code) return setError("Escolha uma das suas disciplinas.");
-    if (typed && !code) return setError("Escolha uma disciplina da lista (ou deixe em branco).");
+    // Atividade complementar é do departamento; os outros tipos, de uma disciplina.
+    let code: string | null = null;
+    let dept: string | null = null;
+    if (isActivity) {
+      dept = chosenDept ?? null;
+      if (!dept) return setError(isAdmin ? "Escolha o departamento da atividade." : "Escolha um dos seus departamentos.");
+    } else {
+      const typed = v.subject.trim().toUpperCase();
+      code = chosenSubject?.code ?? null;
+      if (!isAdmin && !code) return setError("Escolha uma das suas disciplinas.");
+      if (typed && !code) return setError("Escolha uma disciplina da lista (ou deixe em branco).");
+    }
 
     const start = parseLocal(v.startDate, v.allDay ? "00:00" : v.startTime);
     const endBase = parseLocal(v.endDate, v.allDay ? "00:00" : v.endTime);
@@ -162,6 +181,7 @@ function EventPanel({ editor }: { editor: Editor }) {
 
     const input: EventInput = {
       subjectCode: code,
+      dept,
       kind: v.kind,
       title: v.title.trim(),
       startsAt: start.toISOString(),
@@ -175,7 +195,7 @@ function EventPanel({ editor }: { editor: Editor }) {
       color: null, // a cor é sempre a do tipo
     };
     setBusy(true);
-    const res = editing ? await update(editor.event.id, input) : await add(input, notify && !!code);
+    const res = editing ? await update(editor.event.id, input) : await add(input, notify && !!(code || dept));
     setBusy(false);
     if (!res.ok) return setError(res.error);
     showToast(editing ? "Evento atualizado." : "Evento criado no calendário.");
@@ -210,12 +230,7 @@ function EventPanel({ editor }: { editor: Editor }) {
   }
 
   const startForLabels = parseLocal(v.startDate) ?? new Date();
-  const noSubjects = !isAdmin && mine.length === 0;
-  // Disciplina escolhida (pelo código ou pelo texto "CÓDIGO · Nome" da lista).
-  const typedSubject = v.subject.trim().toUpperCase();
-  const chosenSubject = typedSubject
-    ? (isAdmin ? subjects : mine).find((s) => s.code === typedSubject || `${s.code} · ${s.name}`.toUpperCase() === typedSubject)
-    : undefined;
+  const noSubjects = !isAdmin && mine.length === 0 && myDepts.length === 0;
 
   return (
     <div
@@ -244,7 +259,7 @@ function EventPanel({ editor }: { editor: Editor }) {
           <p className="text-[.92rem] text-stone">Só professores e admins criam eventos no calendário.</p>
         ) : noSubjects ? (
           <p className="text-[.92rem] text-stone">
-            Você ainda não tem disciplinas no seu perfil. Professores só criam eventos para as disciplinas que lecionam.
+            Você ainda não tem disciplinas nem departamentos no seu perfil. Professores só criam eventos para as disciplinas que lecionam e atividades complementares dos seus departamentos.
           </p>
         ) : (
           <form onSubmit={save} noValidate className="grid gap-4">
@@ -285,13 +300,26 @@ function EventPanel({ editor }: { editor: Editor }) {
               ))}
             </div>
 
-            <ComboField
-              label={isAdmin ? "Disciplina (opcional)" : "Disciplina"}
-              value={v.subject}
-              onChange={(s) => patch({ subject: s })}
-              options={(isAdmin ? subjects : mine).map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
-              allowCustom={isAdmin}
-            />
+            {/* Atividade complementar é do departamento; os outros tipos, de uma disciplina. */}
+            {isActivity ? (
+              <ComboField
+                key="dept"
+                label="Departamento"
+                value={v.dept}
+                onChange={(d) => patch({ dept: d })}
+                options={(isAdmin ? allDepts : myDepts).map((d) => ({ value: d, label: d }))}
+                allowCustom={isAdmin}
+              />
+            ) : (
+              <ComboField
+                key="subject"
+                label={isAdmin ? "Disciplina (opcional)" : "Disciplina"}
+                value={v.subject}
+                onChange={(s) => patch({ subject: s })}
+                options={(isAdmin ? subjects : mine).map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
+                allowCustom={isAdmin}
+              />
+            )}
 
             <div className="grid gap-3">
               <div className={`grid gap-2 ${v.allDay ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]"}`}>
@@ -328,8 +356,14 @@ function EventPanel({ editor }: { editor: Editor }) {
               maxLength={500}
             />
 
-            {/* Aviso aos alunos: só ao criar, e só com disciplina (são os alunos dela que recebem). */}
-            {!editing && chosenSubject && (
+            {/* Aviso aos alunos: só ao criar. Atividade: alunos dos cursos do departamento; senão, da disciplina. */}
+            {!editing && isActivity && chosenDept && (
+              <div className="rounded-xl bg-paper px-3.5 py-3">
+                <Checkbox label={`Notificar os alunos dos cursos de ${chosenDept}`} checked={notify} onChange={setNotify} />
+                <p className="mt-1.5 pl-[28px] text-[.78rem] text-stone">Alunos de um curso deste departamento recebem na hora, no sino.</p>
+              </div>
+            )}
+            {!editing && !isActivity && chosenSubject && (
               <div className="rounded-xl bg-paper px-3.5 py-3">
                 <Checkbox label={`Notificar os alunos de ${chosenSubject.name}`} checked={notify} onChange={setNotify} />
                 <p className="mt-1.5 pl-[28px] text-[.78rem] text-stone">

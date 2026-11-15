@@ -23,7 +23,7 @@ type Row = {
   read_at: string | null;
   is_test: boolean;
   updated_at: string;
-  items: { title: string; kind: Item["kind"] } | null;
+  items: { title: string; kind: Item["kind"]; subjects: { name: string } | null } | null;
   comments: { body: string } | null;
   actor: { display_name: string | null } | null;
   report: { reason: string } | null;
@@ -34,7 +34,7 @@ type Row = {
 
 // notifications chega em profiles por user_id e por actor_id: o "!fk" escolhe o ator.
 const COLS = `id, type, item_id, comment_id, title, body, count, read_at, is_test, updated_at,
-  items(title, kind), comments(body), actor:profiles!notifications_actor_id_fkey(display_name),
+  items(title, kind, subjects(name)), comments(body), actor:profiles!notifications_actor_id_fkey(display_name),
   report:reports!notifications_report_id_fkey(reason), event_id, event_date,
   event:calendar_events(id, title, kind, starts_at, subjects(name))`;
 
@@ -51,6 +51,7 @@ function toNotification(r: Row): AppNotification {
     commentId: r.comment_id,
     itemKind: r.items?.kind ?? null,
     itemTitle: r.items?.title ?? null,
+    itemSubject: r.items?.subjects?.name ?? null,
     actorName: r.actor?.display_name ?? null,
     commentBody: r.comments?.body ?? null,
     title: r.title,
@@ -166,7 +167,7 @@ export const useNotifications = create<State>()((set, get) => ({
     if (!userId) return;
     const { data } = await createClient()
       .from("notification_settings")
-      .select("enabled, platform, comments, upvotes, reports, events")
+      .select("enabled, platform, comments, upvotes, reports, events, subjects")
       .maybeSingle();
     if (get().userId === userId) set({ settings: data ?? DEFAULT_NOTIFICATION_SETTINGS });
   },

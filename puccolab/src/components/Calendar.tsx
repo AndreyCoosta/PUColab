@@ -5,7 +5,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, MapPin, Penci
 import { useAllSubjects, useStore } from "@/store/useStore";
 import { useCalendar } from "@/store/useCalendar";
 import { canManageCalendar } from "@/lib/types";
-import { dayKey, eventHex, kindInfo, occurrencesIn, recurrenceText, timeRange, type Occurrence } from "@/lib/calendar";
+import ChoiceMenu from "@/components/ChoiceMenu";
+import { dayKey, eventHex, filterEvents, type CalFilter, kindInfo, occurrencesIn, recurrenceText, timeRange, type Occurrence } from "@/lib/calendar";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
@@ -41,6 +42,30 @@ function setCollapsed(value: boolean) {
   window.dispatchEvent(new Event(COLLAPSED_EVENT));
 }
 
+// Filtro do calendário, lembrado neste navegador. Sem escolha salva, vale o padrão da conta.
+const FILTER_KEY = "puccolab-calendario-filtro";
+const FILTER_EVENT = "puccolab-calendario-filtro";
+const subscribeFilter = (onChange: () => void) => {
+  window.addEventListener(FILTER_EVENT, onChange);
+  return () => window.removeEventListener(FILTER_EVENT, onChange);
+};
+const filterSnapshot = (): CalFilter | null => {
+  try {
+    const v = localStorage.getItem(FILTER_KEY);
+    return v === "mine" || v === "activities" || v === "all" ? v : null;
+  } catch {
+    return null;
+  }
+};
+function saveFilter(value: CalFilter) {
+  try {
+    localStorage.setItem(FILTER_KEY, value);
+  } catch {
+    // armazenamento bloqueado: vale só para esta visita
+  }
+  window.dispatchEvent(new Event(FILTER_EVENT));
+}
+
 type Day = { y: number; m: number; d: number };
 
 /**
@@ -59,7 +84,20 @@ export default function Calendar() {
 
   const user = useStore((s) => s.user);
   const canManage = canManageCalendar(user);
-  const { events, loaded, load, openEditor, focusDay } = useCalendar();
+  const { events, loaded, load, openEditor, focusDay, courseDept } = useCalendar();
+  const mySubjects = useStore((s) => s.mySubjects);
+  // "Minhas matérias" só vale para aluno (tem curso e disciplinas); para ele é o padrão.
+  const isStudent = user?.role === "aluno";
+  const myDept = user?.course ? (courseDept[user.course] ?? null) : null;
+  const storedFilter = useSyncExternalStore(subscribeFilter, filterSnapshot, () => null);
+  const filter: CalFilter = storedFilter && (storedFilter !== "mine" || isStudent) ? storedFilter : isStudent ? "mine" : "all";
+  // O terceiro texto é o que aparece no botão (o calendário é estreito).
+  const filterOptions: [CalFilter, string, string?][] = [
+    ...(isStudent ? ([["mine", "Minhas matérias"]] as [CalFilter, string][]) : []),
+    ["activities", "Atividades complementares", "Complementares"],
+    ["all", "Tudo"],
+  ];
+  const shown = filterEvents(events, filter, mySubjects, myDept);
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
@@ -83,7 +121,7 @@ export default function Calendar() {
 
   // Ocorrências do mês, em cada dia que tocam (evento de vários dias aparece em todos).
   const byDay = new Map<string, Occurrence[]>();
-  for (const o of occurrencesIn(events, new Date(year, month, 1), new Date(year, month + 1, 1))) {
+  for (const o of occurrencesIn(shown, new Date(year, month, 1), new Date(year, month + 1, 1))) {
     const last = new Date(o.end.getTime() - 1);
     for (let d = new Date(o.start.getFullYear(), o.start.getMonth(), o.start.getDate()); d <= last; d.setDate(d.getDate() + 1)) {
       const k = dayKey(d);
@@ -92,10 +130,11 @@ export default function Calendar() {
   }
   const day = selected ?? (todayKey ? { y: ty, m: tm, d: td } : null);
   const dayOccurrences = day
-    ? occurrencesIn(events, new Date(day.y, day.m, day.d), new Date(day.y, day.m, day.d + 1))
+    ? occurrencesIn(shown, new Date(day.y, day.m, day.d), new Date(day.y, day.m, day.d + 1))
     : [];
   // Próximas ocorrências, de hoje até um ano à frente (no servidor, sem data, nenhuma).
-  const upcoming = todayKey ? occurrencesIn(events, new Date(ty, tm, td), new Date(ty + 1, tm, td)).slice(0, 6) : [];
+  // Aluno: só os eventos das matérias que cursa ("Minhas disciplinas") e os gerais (sem disciplina).
+  const upcoming = todayKey ? occurrencesIn(shown, new Date(ty, tm, td), new Date(ty + 1, tm, td)).slice(0, 6) : [];
 
   const arrow =
     "flex size-8 items-center justify-center rounded-[10px] border border-rule text-stone hover:bg-paper hover:text-ink";
@@ -123,6 +162,10 @@ export default function Calendar() {
         </button>
 
         <div id="calendario-corpo" hidden={collapsed} className="mt-3">
+          {/* Filtro: vale para o calendário e para "Próximos eventos". */}
+          <div className="mb-3">
+            <ChoiceMenu label="Mostrar" align="left" options={filterOptions} value={filter} onChange={saveFilter} />
+          </div>
           <div className="mb-3 flex items-center justify-between">
             <button type="button" onClick={() => setPicked(index - 1)} aria-label="Mês anterior" className={arrow}>
               <ChevronLeft size={16} />
@@ -218,7 +261,8 @@ export default function Calendar() {
 
       {/* Próximos eventos, de hoje em diante (aparece mesmo com o calendário minimizado);
           clicar leva ao dia no calendário, abrindo-o se estiver minimizado. */}
-      {upcoming.length > 0 && (
+      {/* Aparece sempre para quem entrou (com o aviso quando não há nada); visitante, só com eventos. */}
+      {(upcoming.length > 0 || user) && (
         <section aria-label="Próximos eventos" className="shrink-0 rounded-xl border border-rule bg-surface">
           <button
             type="button"
@@ -230,7 +274,16 @@ export default function Calendar() {
             <span className="font-display text-[.95rem] font-semibold">Próximos eventos</span>
             <ChevronDown size={16} className={`text-stone transition-transform ${listOpen ? "" : "-rotate-90"}`} />
           </button>
-          <ul id="proximos-eventos" hidden={!listOpen} className="max-h-[340px] divide-y divide-rule overflow-y-auto border-t border-rule">
+          {upcoming.length === 0 && listOpen && (
+            <p className="border-t border-rule px-4 py-3 text-[.82rem] text-stone">
+              {filter === "mine"
+                ? "Nenhuma prova, entrega ou atividade complementar marcada para você."
+                : filter === "activities"
+                  ? "Nenhuma atividade complementar marcada."
+                  : "Nenhum evento marcado."}
+            </p>
+          )}
+          <ul id="proximos-eventos" hidden={!listOpen || upcoming.length === 0} className="max-h-[340px] divide-y divide-rule overflow-y-auto border-t border-rule">
             {upcoming.map((o) => {
               const d = o.start;
               return (
@@ -275,6 +328,7 @@ function EventText({ occurrence: o, full = false }: { occurrence: Occurrence; fu
           <span className="block text-[.74rem] text-stone">
             {kindInfo(e.kind).label}
             {subject && ` · ${subject.name}`}
+            {e.dept && ` · ${e.dept}`}
           </span>
         </span>
       </span>

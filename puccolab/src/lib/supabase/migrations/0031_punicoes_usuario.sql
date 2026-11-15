@@ -1,4 +1,4 @@
--- 0026: punições de conta (etapa 2 da moderação) e contexto para os admins.
+-- 0031: punições de conta (etapa 2 da moderação) e contexto para os admins. Rode depois da 0030.
 --
 -- Suspensão (com prazo): a pessoa só pode VOTAR — não publica, não comenta, não denuncia.
 -- Banimento (sem prazo): a pessoa continua entrando, mas só VÊ e BAIXA (não vota também).
@@ -104,14 +104,20 @@ create policy "enviar material" on storage.objects for insert to authenticated
   with check (bucket_id = 'materials' and (storage.foldername(name))[1] = ((select auth.uid()))::text
               and (select public.my_restriction()) is null);
 
-drop policy "criar subject" on public.subjects;
-create policy "criar subject" on public.subjects for insert to authenticated
-  with check (dept = 'Outras' and (select public.my_restriction()) is null);
+-- Disciplina: só admin cria (0027), e admin não é punido; nada a mudar aqui.
 
+-- Eventos: as regras da 0026 (disciplina ou departamento), mais a conta sem punição.
 drop policy "criar evento" on public.calendar_events;
 create policy "criar evento" on public.calendar_events for insert to authenticated
-  with check (created_by = (select auth.uid()) and public.can_post_event(subject_code)
+  with check (created_by = (select auth.uid()) and public.can_post_event(subject_code, dept)
               and (select public.my_restriction()) is null);
+
+drop policy "editar evento" on public.calendar_events;
+create policy "editar evento" on public.calendar_events for update to authenticated
+  using ((created_by = (select auth.uid()) and (select public.can_manage_calendar())) or (select public.is_admin()))
+  with check ((created_by = (select auth.uid()) and public.can_post_event(subject_code, dept)
+               and (select public.my_restriction()) is null)
+              or (select public.is_admin()));
 
 drop policy "editar perfil" on public.profiles;
 create policy "editar perfil" on public.profiles for update to authenticated

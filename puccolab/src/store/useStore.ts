@@ -45,14 +45,43 @@ type ItemRow = {
   removal_note: string | null;
   subjects: { name: string } | null;
   profiles: AuthorRow | null;
-  comments: CommentRow[];
+  /** Completo na página da publicação; no feed, só a contagem ([{ count }]). */
+  comments: CommentRow[] | { count: number }[];
 };
 
 // O "!fk" escolhe a relação: items também chega em profiles via votes e saved_items,
 // e sem a dica o PostgREST responde 300 (relação ambígua).
 const COMMENT_COLS = "id, author_id, body, created_at, score, removed_at, removal_reasons, removal_note, profiles!comments_author_id_fkey(display_name, role, honor_points)";
-const ITEM_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
-  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason, removed_at, removal_reasons, removal_note, subjects(name), profiles!items_author_id_fkey(display_name, role, honor_points), comments(${COMMENT_COLS})`;
+const BASE_COLS = `id, kind, subject_code, title, body, author_id, doc_type, tag, pages, downloads, score,
+  created_at, file_path, file_name, scan_status, scan_reason, is_test, suspended_at, suspension_reason,
+  removed_at, removal_reasons, removal_note, subjects(name), profiles!items_author_id_fkey(display_name, role, honor_points)`;
+/** Publicação completa, com os comentários (página da publicação). */
+const ITEM_COLS = `${BASE_COLS}, comments(${COMMENT_COLS})`;
+/** Feed: sem os comentários, só quantos são. */
+const LIST_COLS = `${BASE_COLS}, comments(count)`;
+
+/** Publicações por página no feed. */
+export const FEED_PAGE = 15;
+
+/** Filtros e ordem de uma lista do feed (mesmos parâmetros de public.feed_page, 0024). */
+export type FeedParams = {
+  kind?: Item["kind"] | null;
+  subject?: string | null;
+  /** Só estes ids (Salvos). */
+  ids?: string[] | null;
+  query?: string;
+  sort: "hot" | "new" | "top";
+};
+
+/** Junta o que chegou ao que já estava carregado, sem perder comentários já buscados. */
+function mergeItems(current: Item[], incoming: Item[]): Item[] {
+  const byId = new Map(current.map((i) => [i.id, i]));
+  for (const it of incoming) {
+    const old = byId.get(it.id);
+    byId.set(it.id, old?.commentsLoaded && !it.commentsLoaded ? { ...it, comments: old.comments, commentsLoaded: true } : it);
+  }
+  return [...byId.values()];
+}
 
 function toComment(c: CommentRow): Comment {
   return {
@@ -72,6 +101,13 @@ function toRemoval(r: { removed_at: string | null; removal_reasons: string[] | n
   return r.removed_at ? { at: r.removed_at, reasons: r.removal_reasons ?? [], note: r.removal_note } : null;
 }
 
+function commentsOf(rows: ItemRow["comments"]): Pick<Item, "comments" | "commentCount" | "commentsLoaded"> {
+  const first = rows[0] as Partial<CommentRow> & { count?: number } | undefined;
+  if (first && "count" in first && first.id === undefined) return { comments: [], commentCount: first.count ?? 0, commentsLoaded: false };
+  const full = [...(rows as CommentRow[])].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment);
+  return { comments: full, commentCount: full.length, commentsLoaded: true };
+}
+
 function toItem(r: ItemRow): Item {
   const base = {
     id: r.id,
@@ -84,7 +120,7 @@ function toItem(r: ItemRow): Item {
     authorPoints: r.profiles?.honor_points ?? null,
     date: r.created_at,
     score: r.score,
-    comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toComment),
+    ...commentsOf(r.comments),
     isTest: r.is_test,
     suspended: r.suspended_at ? { at: r.suspended_at, reason: r.suspension_reason } : null,
     removed: toRemoval(r),
@@ -182,6 +218,13 @@ async function fetchAllSubjects() {
 }
 
 
+/** Ajusta a contagem de publicações de uma disciplina (ao publicar ou apagar). */
+function bumpCount(counts: State["counts"], code: string, kind: Item["kind"], delta: number): State["counts"] {
+  const c = counts[code] ?? { materials: 0, posts: 0 };
+  const key = kind === "material" ? "materials" : "posts";
+  return { ...counts, [code]: { ...c, [key]: Math.max(0, c[key] + delta) } };
+}
+
 /** DELETE numa rota do servidor; a rota devolve { error } com a mensagem pronta. */
 async function apiDelete(url: string, fallback: string, reason?: string): Promise<Result> {
   try {
@@ -209,12 +252,22 @@ type State = {
   mySubjects: string[];
   /** "Matérias já cursadas" (tabela completed_subjects, 0018). */
   completed: CompletedSubject[];
+  /** Disciplinas em que a pessoa se inscreveu como interessada (subject_follows, 0028). */
+  follows: string[];
   /** Ids dos posts/materiais e dos comentários que o usuário já denunciou. */
   reported: { items: string[]; comments: string[] };
   /** Punição valendo na conta (suspensão ou banimento), ou null. */
   account: AccountStatus | null;
+  /** Publicações por disciplina (public.subject_item_counts, 0024), sem baixar as publicações. */
+  counts: Record<string, { materials: number; posts: number }>;
   loadError: string | null;
   load: () => Promise<void>;
+  /** Uma página do feed: guarda as publicações e devolve os ids, em ordem. */
+  fetchPage: (params: FeedParams, offset: number, limit?: number) => Promise<Result<{ ids: string[]; done: boolean }>>;
+  /** Busca uma publicação completa (com comentários). */
+  fetchItem: (id: string) => Promise<Result>;
+  /** Tira da memória publicações que saíram da tela (as abertas e as do usuário ficam). */
+  forgetItems: (ids: string[]) => void;
   setUser: (user: Profile | null) => Promise<void>;
   /** Relê a situação da conta (depois de um aviso da moderação, ou quando a suspensão acaba). */
   refreshAccount: () => Promise<void>;
@@ -231,11 +284,21 @@ type State = {
   deleteItem: (id: string, reason?: string) => Promise<Result>;
   deleteComment: (itemId: string, commentId: string, reason?: string) => Promise<Result>;
   report: (target: ReportTarget, reason: ReportReason, details: string) => Promise<Result>;
-  ensureSubject: (code: string, name: string) => Promise<Result>;
   markCompleted: (code: string, period: number | null) => Promise<Result>;
   unmarkCompleted: (code: string) => Promise<Result>;
   setCompletedPeriod: (code: string, period: number | null) => Promise<Result>;
+  /**
+   * Inscrição na disciplina: "cursando" (Minhas disciplinas: provas, entregas, calendário e novas
+   * postagens), "interessado" (só novas postagens) ou null (sair). Um modo tira o outro.
+   */
+  subscribe: (code: string, mode: SubscriptionMode | null) => Promise<Result>;
+  /** Fluxograma salvo: põe e tira das cursadas o que foi marcado e desmarcado lá. */
+  syncCompleted: (add: CompletedSubject[], remove: string[], update?: { code: string; period: number }[]) => Promise<Result>;
+  /** Muda o período do aluno no perfil (o "Estou no" do fluxograma). */
+  setMyPeriod: (period: number) => Promise<Result>;
 };
+
+export type SubscriptionMode = "cursando" | "interessado";
 
 /** Dados do Supabase. Votos e salvos são carregados só para o usuário logado. */
 export const useStore = create<State>()((set, get) => ({
@@ -247,34 +310,71 @@ export const useStore = create<State>()((set, get) => ({
   user: null,
   mySubjects: [],
   completed: [],
+  follows: [],
   reported: { items: [], comments: [] },
   account: null,
+  counts: {},
   loadError: null,
 
+  // Ao abrir o site: só as disciplinas e as contagens. As publicações vêm por página (fetchPage).
   load: async () => {
-    const supabase = createClient();
-    const [subjects, items] = await Promise.all([
-      fetchAllSubjects(),
-      supabase.from("items").select(ITEM_COLS).order("created_at", { ascending: false }),
-    ]);
-    if (subjects.error || items.error) {
+    const [subjects, counts] = await Promise.all([fetchAllSubjects(), createClient().rpc("subject_item_counts")]);
+    if (subjects.error) {
       set({ loadError: "Não foi possível carregar os dados. Tente recarregar a página." });
       return;
     }
+    const rows = (counts.data ?? []) as { subject_code: string; materials: number; posts: number }[];
     set({
       loadError: null,
       subjects: subjects.data,
-      items: (items.data as unknown as ItemRow[]).map(toItem),
+      counts: Object.fromEntries(rows.map((r) => [r.subject_code, { materials: Number(r.materials), posts: Number(r.posts) }])),
+      // a sessão pode ter mudado (entrar/sair): o que estava carregado pode não valer mais
+      items: get().items.filter((i) => i.commentsLoaded),
     });
+  },
+
+  fetchPage: async (params, offset, limit = FEED_PAGE) => {
+    if (params.ids && params.ids.length === 0) return { ok: true, ids: [], done: true };
+    // % e _ são curingas no ilike: o que a pessoa digitou vale como texto.
+    const query = params.query?.trim().replace(/[\\%_]/g, "\\$&") || null;
+    const { data, error } = await createClient()
+      .rpc("feed_page", {
+        p_kind: params.kind ?? null,
+        p_subject: params.subject ?? null,
+        p_ids: params.ids ?? null,
+        p_query: query,
+        p_sort: params.sort,
+        p_offset: offset,
+        p_limit: limit,
+      })
+      .select(LIST_COLS);
+    if (error) return { ok: false, error: "Não foi possível carregar as publicações." };
+    const page = (data as unknown as ItemRow[]).map(toItem);
+    set((s) => ({ items: mergeItems(s.items, page) }));
+    return { ok: true, ids: page.map((i) => i.id), done: page.length < limit };
+  },
+
+  fetchItem: async (id) => {
+    const { data, error } = await createClient().from("items").select(ITEM_COLS).eq("id", id).maybeSingle();
+    if (error) return { ok: false, error: "Não foi possível carregar a publicação." };
+    if (!data) return { ok: false, error: "not-found" };
+    set((s) => ({ items: mergeItems(s.items, [toItem(data as unknown as ItemRow)]) }));
+    return { ok: true };
+  },
+
+  forgetItems: (ids) => {
+    const drop = new Set(ids);
+    const me = get().user?.id;
+    set((s) => ({ items: s.items.filter((i) => !drop.has(i.id) || i.commentsLoaded || i.authorId === me) }));
   },
 
   setUser: async (user) => {
     if (!user) {
-      set({ user: null, account: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], reported: { items: [], comments: [] } });
+      set({ user: null, account: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], follows: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine, done, reports, account] = await Promise.all([
+    const [votes, commentVotes, saved, mine, done, reports, account, follows] = await Promise.all([
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
@@ -283,6 +383,7 @@ export const useStore = create<State>()((set, get) => ({
       // Só as do próprio usuário (um admin enxerga todas pelo RLS).
       supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
       supabase.rpc("my_account_status"),
+      supabase.from("subject_follows").select("subject_code").order("created_at"),
     ]);
     const myReports = reports.data ?? [];
     set({
@@ -297,6 +398,7 @@ export const useStore = create<State>()((set, get) => ({
       savedIds: (saved.data ?? []).map((s) => s.item_id),
       mySubjects: (mine.data ?? []).map((s) => s.subject_code),
       completed: (done.data ?? []).map((s) => ({ code: s.subject_code, period: s.period })),
+      follows: (follows.data ?? []).map((s) => s.subject_code),
     });
   },
 
@@ -431,7 +533,10 @@ export const useStore = create<State>()((set, get) => ({
     }
     const item = toItem(data as unknown as ItemRow);
     // Post conta pontos na hora; material, só quando o antivírus aprova (checkScan).
-    set((s) => ({ items: kind === "post" ? withOwnPoints([item, ...s.items], user.id, HONOR_RULES.publication) : [item, ...s.items] }));
+    set((s) => ({
+      items: kind === "post" ? withOwnPoints([item, ...s.items], user.id, HONOR_RULES.publication) : [item, ...s.items],
+      counts: bumpCount(s.counts, item.subjectCode, item.kind, 1),
+    }));
     // Começa a verificação já; a página do material continua acompanhando até sair o resultado.
     if (item.kind === "material") void get().checkScan(item.id);
     return { ok: true, id: item.id };
@@ -450,7 +555,7 @@ export const useStore = create<State>()((set, get) => ({
     const comment = toComment(data as unknown as CommentRow);
     set((s) => ({
       items: withOwnPoints(
-        s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment] } : i)),
+        s.items.map((i) => (i.id === id ? { ...i, comments: [...i.comments, comment], commentCount: i.commentCount + 1 } : i)),
         comment.authorId,
         HONOR_RULES.comment,
       ),
@@ -490,8 +595,10 @@ export const useStore = create<State>()((set, get) => ({
     set((s) => {
       const myVotes = { ...s.myVotes };
       delete myVotes[id];
+      const gone = s.items.find((i) => i.id === id);
       return {
         items: s.items.filter((i) => i.id !== id),
+        counts: gone ? bumpCount(s.counts, gone.subjectCode, gone.kind, -1) : s.counts,
         savedIds: s.savedIds.filter((x) => x !== id),
         myVotes,
       };
@@ -508,7 +615,9 @@ export const useStore = create<State>()((set, get) => ({
       delete myCommentVotes[commentId];
       return {
         myCommentVotes,
-        items: s.items.map((i) => (i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId) } : i)),
+        items: s.items.map((i) =>
+          i.id === itemId ? { ...i, comments: i.comments.filter((c) => c.id !== commentId), commentCount: Math.max(0, i.commentCount - 1) } : i,
+        ),
       };
     });
     return { ok: true };
@@ -541,23 +650,7 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  ensureSubject: async (code, name) => {
-    if (!get().user) return { ok: false, error: NEED_LOGIN };
-    const denied = get().blocked("publish");
-    if (denied) return { ok: false, error: denied };
-    if (get().subjects.some((s) => s.code === code)) return { ok: true };
-    const { error } = await createClient().from("subjects").insert({ code, name });
-    // 23505 = já existe (alguém criou enquanto o formulário estava aberto): segue normalmente.
-    if (error && error.code !== "23505") {
-      return { ok: false, error: "Código de matéria inválido. Use o formato ABC1234." };
-    }
-    set((s) => ({
-      subjects: s.subjects.some((x) => x.code === code)
-        ? s.subjects
-        : [...s.subjects, { code, name, dept: "Outras" }].sort((a, b) => a.code.localeCompare(b.code)),
-    }));
-    return { ok: true };
-  },
+
 
   markCompleted: async (code, period) => {
     const { user, completed, mySubjects } = get();
@@ -569,10 +662,7 @@ export const useStore = create<State>()((set, get) => ({
     const { error } = await createClient().from("completed_subjects").insert({ user_id: user.id, subject_code: code, period });
     if (error && error.code !== "23505") {
       set(before);
-      return {
-        ok: false,
-        error: /limite/i.test(error.message) ? "Você já tem o máximo de 100 matérias cursadas." : "Não foi possível marcar a matéria como cursada.",
-      };
+      return { ok: false, error: completedError(error.message, "Não foi possível marcar a matéria como cursada.") };
     }
     return { ok: true };
   },
@@ -596,11 +686,84 @@ export const useStore = create<State>()((set, get) => ({
     const { error } = await createClient().from("completed_subjects").update({ period }).eq("subject_code", code);
     if (error) {
       set({ completed });
-      return { ok: false, error: "Não foi possível mudar o período." };
+      return { ok: false, error: completedError(error.message, "Não foi possível mudar o período.") };
     }
     return { ok: true };
   },
+
+  subscribe: async (code, mode) => {
+    const { user, mySubjects, follows } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (mode === "cursando" && user.role === "professor") return { ok: false, error: "Professor se inscreve só como interessado." };
+    const before = { mySubjects, follows };
+    // Na hora, como o banco faz (0028): um modo tira o outro.
+    set({
+      mySubjects: mode === "cursando" ? [...mySubjects.filter((c) => c !== code), code] : mySubjects.filter((c) => c !== code),
+      follows: mode === "interessado" ? [...follows.filter((c) => c !== code), code] : follows.filter((c) => c !== code),
+    });
+    const supabase = createClient();
+    const { error } =
+      mode === "cursando"
+        ? await supabase.from("user_subjects").insert({ user_id: user.id, subject_code: code })
+        : mode === "interessado"
+          ? await supabase.from("subject_follows").insert({ user_id: user.id, subject_code: code })
+          : // Sair: apaga só de onde a pessoa está inscrita (um modo de cada vez).
+            await Promise.all([
+              mySubjects.includes(code) ? supabase.from("user_subjects").delete().eq("subject_code", code) : null,
+              follows.includes(code) ? supabase.from("subject_follows").delete().eq("subject_code", code) : null,
+            ]).then((rs) => ({ error: rs.find((r) => r?.error)?.error ?? null }));
+    if (error && error.code !== "23505") {
+      set(before);
+      return { ok: false, error: /limite/i.test(error.message) ? "Você chegou ao limite de inscrições." : "Não foi possível mudar a inscrição." };
+    }
+    return { ok: true };
+  },
+
+  syncCompleted: async (add, remove, update = []) => {
+    const { user, completed, mySubjects } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (!add.length && !remove.length && !update.length) return { ok: true };
+    const supabase = createClient();
+    const results = await Promise.all([
+      add.length
+        ? supabase.from("completed_subjects").upsert(
+            add.map((c) => ({ user_id: user.id, subject_code: c.code, period: c.period })),
+            { onConflict: "user_id,subject_code", ignoreDuplicates: true },
+          )
+        : null,
+      remove.length ? supabase.from("completed_subjects").delete().in("subject_code", remove) : null,
+      ...update.map((u) => supabase.from("completed_subjects").update({ period: u.period }).eq("subject_code", u.code)),
+    ]);
+    const error = results.find((r) => r?.error)?.error;
+    if (error) return { ok: false, error: completedError(error.message, "Não foi possível atualizar as matérias cursadas.") };
+    const gone = new Set(remove);
+    const added = add.filter((a) => !completed.some((c) => c.code === a.code));
+    const moved = new Map(update.map((u) => [u.code, u.period]));
+    set({
+      completed: [...completed.filter((c) => !gone.has(c.code)).map((c) => (moved.has(c.code) ? { ...c, period: moved.get(c.code)! } : c)), ...added],
+      // cursada sai de "Minhas disciplinas" (trigger da 0018)
+      mySubjects: mySubjects.filter((c) => !added.some((a) => a.code === c)),
+    });
+    return { ok: true };
+  },
+
+  setMyPeriod: async (period) => {
+    const { user } = get();
+    if (!user) return { ok: false, error: NEED_LOGIN };
+    if (user.role !== "aluno" || user.period === period) return { ok: true };
+    const { error } = await createClient().from("profiles").update({ period }).eq("id", user.id);
+    if (error) return { ok: false, error: "Não foi possível atualizar o seu período." };
+    set({ user: { ...user, period } });
+    return { ok: true };
+  },
 }));
+
+/** Mensagem dos erros das "já cursadas" (limite da 0018, período da 0028). */
+function completedError(message: string, fallback: string) {
+  if (/limite/i.test(message)) return "Você já tem o máximo de 100 matérias cursadas.";
+  if (/período depois do atual/i.test(message)) return "O período não pode ser depois do período em que você está.";
+  return fallback;
+}
 
 export function useAllSubjects(): Subject[] {
   return useStore((s) => s.subjects);

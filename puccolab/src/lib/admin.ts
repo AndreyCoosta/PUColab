@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { SanctionKind } from "@/lib/account";
 
 /**
- * Chamadas do painel de admin. Todas vão para funções do banco (migrações 0024–0026) que conferem
+ * Chamadas do painel de admin. Todas vão para funções do banco (migrações 0029–0031) que conferem
  * is_admin() antes de qualquer coisa: quem não é admin recebe erro, mesmo chamando direto.
  */
 

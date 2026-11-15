@@ -1,12 +1,12 @@
--- 0029: conteúdo punido pela moderação para de render pontos de honra. Rode depois da 0028.
+-- 0032: conteúdo punido pela moderação para de render pontos de honra. Rode depois da 0031.
 --
--- Pontos de honra (0020) x moderação (0025): uma publicação ou um comentário conta pontos
+-- Pontos de honra (0020) x moderação (0030): uma publicação ou um comentário conta pontos
 -- normalmente ATÉ receber alguma punição da moderação. Daí em diante, deixa de contar:
 --   - publicação suspensa (suspended_at) ou removida (removed_at): sai o +5 e os votos dela;
 --   - comentário removido (removed_at): sai o +1 e os votos dele.
 -- Se a moderação restaurar o conteúdo, os pontos voltam (o cálculo é sempre do zero).
 -- O resto continua igual: -20 por denúncia confirmada (uma por pessoa que denunciou) e
--- professor sem pontos (refresh_honor da 0025 da branch correção, que não é alterada aqui).
+-- professor sem pontos (refresh_honor da 0025, que não é alterada aqui).
 
 create or replace function public.honor_breakdown(target uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

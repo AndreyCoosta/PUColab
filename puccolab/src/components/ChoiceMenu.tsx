@@ -11,7 +11,8 @@ export default function ChoiceMenu<T extends string>({
   align = "right",
 }: {
   label: string;
-  options: [T, string][];
+  /** [valor, texto na lista, texto curto no botão (opcional, para caber em espaço estreito)] */
+  options: [T, string, string?][];
   value: T;
   onChange: (value: T) => void;
   /** Lado do botão em que a lista abre encostada (à esquerda da página, use "left"). */
@@ -20,7 +21,8 @@ export default function ChoiceMenu<T extends string>({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
-  const current = options.find(([v]) => v === value)?.[1];
+  const chosen = options.find(([v]) => v === value);
+  const current = chosen?.[2] ?? chosen?.[1];
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +58,7 @@ export default function ChoiceMenu<T extends string>({
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full bg-chip px-3.5 py-[7px] text-[.85rem] font-medium hover:brightness-110"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-3.5 py-[7px] text-[.85rem] font-medium hover:brightness-110"
       >
         <span className="text-stone">{label}:</span> {current}
         <ChevronDown size={15} className={`text-stone transition-transform ${open ? "rotate-180" : ""}`} />

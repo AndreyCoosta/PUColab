@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, BookOpen, ChevronDown, GraduationCap, Home, LayoutDashboard, Workflow, Wrench } from "lucide-react";
 import { useAllSubjects, useStore } from "@/store/useStore";
@@ -45,6 +45,9 @@ function useOpenSections() {
 /** Chave da seção "Minhas disciplinas" na lista de seções abertas. */
 const MINE = "__minhas__";
 
+/** Quantos departamentos o menu mostra antes de "Ver todos". */
+const FEW_DEPTS = 6;
+
 function SubjectLink({ s, active, onClick }: { s: Subject; active: boolean; onClick: () => void }) {
   return (
     <Link
@@ -77,8 +80,10 @@ export default function SidebarLeft() {
   const user = useStore((s) => s.user);
   // "Minhas disciplinas" (do cadastro ou da página da matéria) vêm primeiro; todas, por departamento, depois.
   const mine = mySubjects.map((c) => subjects.find((s) => s.code === c)).filter((s): s is Subject => !!s);
-  const { depts, order } = groupByDept(subjects);
+  const { depts, order } = useMemo(() => groupByDept(subjects), [subjects]);
   const { isOpen, toggle } = useOpenSections();
+  const counts = useStore((s) => s.counts);
+  const [allDepts, setAllDepts] = useState(false);
 
   // Minimizado = só ícones, e só no desktop; no celular o menu é sempre a gaveta completa.
   // Quem esconde e centraliza é o CSS (globals.css, html[data-sidebar="collapsed"]), para
@@ -89,6 +94,25 @@ export default function SidebarLeft() {
   const activeCode = pathname.startsWith("/materias/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
     : null;
+
+  // Só alguns departamentos no menu (a PUC tem dezenas): o da matéria aberta, os das matérias
+  // que a pessoa cursa e, para completar, os com mais publicações. O resto, em "Ver todos".
+  const shown = useMemo(() => {
+    const deptOf = new Map(subjects.map((s) => [s.code, s.dept]));
+    const posts = new Map<string, number>();
+    for (const [code, c] of Object.entries(counts)) {
+      const d = deptOf.get(code);
+      if (d) posts.set(d, (posts.get(d) ?? 0) + c.materials + c.posts);
+    }
+    const picked: string[] = [];
+    const add = (d: string | undefined) => d && depts[d] && !picked.includes(d) && picked.push(d);
+    add(activeCode ? deptOf.get(activeCode) : undefined);
+    mySubjects.forEach((c) => add(deptOf.get(c)));
+    [...order].sort((a, b) => (posts.get(b) ?? 0) - (posts.get(a) ?? 0)).forEach((d) => picked.length < FEW_DEPTS && add(d));
+    return picked;
+  }, [subjects, counts, depts, order, activeCode, mySubjects]);
+  // Na ordem alfabética, como antes; com "Ver todos", todos.
+  const visible = allDepts ? order : order.filter((d) => shown.includes(d));
 
   function showSaved() {
     setFilter("saved");
@@ -200,7 +224,7 @@ export default function SidebarLeft() {
               </div>
             </div>
           )}
-          {order.map((d) => {
+          {visible.map((d) => {
             // A matéria aberta agora fica visível mesmo com o departamento fechado.
             const open = isOpen(d);
             const listId = `depto-${d.replace(/\W+/g, "-")}`;
@@ -230,6 +254,17 @@ export default function SidebarLeft() {
               </div>
             );
           })}
+          {(allDepts || order.length > visible.length) && (
+            <div className="py-1.5">
+              <button
+                type="button"
+                onClick={() => setAllDepts(!allDepts)}
+                className="flex w-full items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-left text-[.8rem] font-medium text-blue-deep hover:bg-sidebar-hover"
+              >
+                {allDepts ? "Mostrar menos" : `Ver todos os departamentos (${order.length})`}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className={`mt-auto border-t border-rule px-2.5 pt-3 text-[.78rem] text-stone ${hideRail}`}>

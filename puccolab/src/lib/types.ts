@@ -4,7 +4,7 @@ export type Comment = {
   author: string;
   /** Autor com vínculo de professor (profiles.role). */
   authorIsProfessor: boolean;
-  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  /** Pontos de honra do autor (0020); null para professor (0025) ou sem perfil (autor apagado): sem selo. */
   authorPoints: number | null;
   body: string;
   date: string;
@@ -25,10 +25,11 @@ type Base = {
   author: string;
   /** Autor com vínculo de professor: tag no nome e selo de verificado no post. */
   authorIsProfessor: boolean;
-  /** Pontos de honra do autor (0020); null sem perfil (autor apagado). */
+  /** Pontos de honra do autor (0020); null para professor (0025) ou sem perfil (autor apagado): sem selo. */
   authorPoints: number | null;
   date: string;
   score: number;
+  /** Comentários: só vêm ao abrir a publicação (no feed, só a contagem). */
   comments: Comment[];
   /** Publicação de teste: só admins veem (área de testes). */
   isTest: boolean;
@@ -36,6 +37,10 @@ type Base = {
   suspended: { at: string; reason: string | null } | null;
   /** Removida pela moderação (escondida): autor e admins veem com motivos e justificativa. */
   removed: Removal | null;
+  /** Quantos comentários a publicação tem (vale também quando `comments` ainda não veio). */
+  commentCount: number;
+  /** `comments` já foi carregado (página da publicação). */
+  commentsLoaded: boolean;
 };
 export type Material = Base & {
   kind: "material";
@@ -62,6 +67,8 @@ export type Profile = {
   /** Curso (aluno e ex-aluno) e período (só aluno), informados no cadastro. */
   course: string | null;
   period: number | null;
+  /** Departamentos do professor (cadastro); vazio para os outros. */
+  departments: string[];
   /** Permissão de admin (0013). */
   isAdmin: boolean;
 };
@@ -74,7 +81,10 @@ export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly" | 
 export type EventColor = "tomate" | "flamingo" | "tangerina" | "banana" | "salvia" | "manjericao" | "pavao" | "mirtilo" | "lavanda" | "uva" | "grafite";
 export type CalendarEvent = {
   id: string;
+  /** Disciplina (prova, monitoria, entrega, outro); null na atividade complementar. */
   subjectCode: string | null;
+  /** Departamento da atividade complementar (kind "aula", 0026); null nos outros tipos. */
+  dept: string | null;
   kind: CalendarKind;
   title: string | null;
   startsAt: string;

@@ -1,4 +1,6 @@
--- 0024: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0023 (era a 0018 na branch de moderação; não depende da 0018–0023).
+-- 0029: conta de admin — painel de controle, moderação e área de testes. Rode depois da 0028.
+-- (Nasceu na branch de moderação como 0018 e depois 0024; foi renumerada para vir depois das
+-- 0024–0028 da main. Mantém o tipo de aviso new_post e a preferência subjects da 0028.)
 -- (Criada como 0014 e depois 0017; renumerada porque a main já usa 0014–0017 para o calendário.
 --  As regras de tipo de notificação abaixo já incluem os tipos do calendário, event e event_reminder.)
 --
@@ -63,7 +65,7 @@ alter table public.notifications add column is_test boolean not null default fal
 alter table public.notifications drop constraint notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in (
   'platform', 'comment', 'upvote', 'comment_upvote', 'report', 'comment_report', 'blocked', 'moderation',
-  'event', 'event_reminder'
+  'event', 'event_reminder', 'new_post'
 ));
 alter table public.notifications drop constraint notifications_fields;
 alter table public.notifications add constraint notifications_fields check (
@@ -77,6 +79,7 @@ alter table public.notifications add constraint notifications_fields check (
   or (type = 'moderation' and title is not null)
   or (type = 'event' and event_id is not null)
   or (type = 'event_reminder' and event_id is not null and event_date is not null)
+  or (type = 'new_post' and item_id is not null)
 );
 create unique index notifications_blocked_once on public.notifications (user_id, item_id) where type = 'blocked';
 
@@ -94,6 +97,7 @@ language sql stable security definer set search_path = '' as $$
       when 'blocked' then s.reports
       when 'event' then s.events
       when 'event_reminder' then s.events
+      when 'new_post' then s.subjects
       else false end
       from public.notification_settings s
      where s.user_id = target

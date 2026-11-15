@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import {
+  columnOf,
   dropTargets,
   edges as allEdges,
   related,
@@ -40,8 +41,9 @@ function tagOf(node: FlowNode, plan: PlanState, s: Schedule) {
     extra: "bg-purple-mist text-purple-deep",
   };
   const at = s.at[node.id];
-  if (s.done.has(node.id) && node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
-  if (s.done.has(node.id)) return node.period >= plan.current ? { text: `do ${node.period}º`, tone: tones.early, title: "Cursada antes do período recomendado" } : null;
+  if (s.done.has(node.id) && node.extra)
+    return { text: "extra", tone: tones.extra, title: node.auto ? "Fora do currículo do curso (das suas matérias já cursadas)" : "Fora do currículo do curso (você adicionou)" };
+  if (s.done.has(node.id)) return (columnOf(node, plan, s) ?? 0) < node.period ? { text: `do ${node.period}º`, tone: tones.early, title: "Cursada antes do período recomendado" } : null;
   if (at == null) return { text: "sem período", tone: tones.when, title: "Ainda sem período: arraste para um" };
   if (at > plan.until) return { text: `${at}º período`, tone: tones.when, title: `Fica para o ${at}º período` };
   if (node.extra) return { text: "extra", tone: tones.extra, title: "Fora do currículo do curso (você adicionou)" };
@@ -84,7 +86,8 @@ function columnTitle(col: Column, plan: PlanState) {
   return col.period === 0 ? "Antes do 1º" : `${col.period}º período`;
 }
 
-type Drag = { id: string; width: number; over: number | null; targets: Record<number, string | null> };
+/** `from`: a coluna de onde o cartão saiu (soltar nela de novo não muda nada). */
+type Drag = { id: string; width: number; from: number | null; over: number | null; targets: Record<number, string | null> };
 type Press = { id: string; x: number; y: number; grabX: number; grabY: number; width: number; touch: boolean };
 /** No toque, segurar o dedo parado por este tempo (ms) começa a arrastar; antes disso, mexer é rolar a tela. */
 const HOLD = 320;
@@ -303,9 +306,9 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
       setDragState(null);
-      if (drop && d.over != null && d.targets[d.over] === null && d.over !== s.at[d.id] && !(d.over < currentPeriod && s.done.has(d.id))) onMove(d.id, d.over);
+      if (drop && d.over != null && d.targets[d.over] === null && d.over !== d.from) onMove(d.id, d.over);
     },
-    [onMove, s.at, s.done, currentPeriod, setDragState, stopScroll],
+    [onMove, setDragState, stopScroll],
   );
 
   // Esc cancela o arraste.
@@ -340,9 +343,11 @@ export default function FlowBoard({ curriculum, plan, schedule: s, columns, sele
 
   function beginDrag(p: Press) {
     setHovered(null);
-    // Além dos períodos à frente, aceita os já cursados: soltar num deles marca a disciplina como cursada.
+    // Além dos períodos à frente, aceita os já cursados: soltar num deles marca a disciplina como
+    // cursada naquele período (a já cursada muda de período).
     const past = Object.fromEntries(Array.from({ length: plan.current - 1 }, (_, i) => [i + 1, null]));
-    setDragState({ id: p.id, width: p.width, over: null, targets: { ...past, ...(freeMove ? Object.fromEntries(Array.from({ length: plan.until - plan.current + 1 }, (_, i) => [plan.current + i, null])) : dropTargets(curriculum, plan, p.id)) } });
+    const from = columns.find((c) => c.ids.includes(p.id))?.period ?? null;
+    setDragState({ id: p.id, width: p.width, from, over: null, targets: { ...past, ...(freeMove ? Object.fromEntries(Array.from({ length: plan.until - plan.current + 1 }, (_, i) => [plan.current + i, null])) : dropTargets(curriculum, plan, p.id)) } });
     autoScroll();
   }
 

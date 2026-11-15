@@ -1,4 +1,4 @@
--- 0025: moderação em casos (etapa 1 de 3). Rode depois da 0024.
+-- 0030: moderação em casos (etapa 1 de 3). Rode depois da 0029.
 --
 -- Cada post/material ou comentário denunciado vira um CASO, com as denúncias agrupadas por
 -- motivo. Um admin "assume a análise" (os outros veem quem). Para cada motivo, o admin:

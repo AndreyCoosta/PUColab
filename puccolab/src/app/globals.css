@@ -208,6 +208,14 @@ button {
   .field {
     @apply rounded-[10px] border border-rule bg-surface px-[11px] py-[9px] text-[.92rem] text-ink outline-none focus:border-blue;
   }
+  /* Seta da lista no lugar da do navegador (que fica colada na borda): a mesma ChevronDown do
+     site, cinza médio para servir nos dois temas, com espaço à direita. */
+  select.field {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238b90a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-size: 16px;
+  }
 }
 
 /* Fluxograma: as setas somem enquanto os cartões deslizam para o lugar novo e voltam em seguida. */

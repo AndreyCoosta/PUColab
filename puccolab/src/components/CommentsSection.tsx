@@ -11,7 +11,7 @@ import { blockedMessage } from "@/lib/account";
 import type { Comment, Item } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ReportDialog from "@/components/ReportDialog";
-import { CommentVotes, HonorPoints, ProfessorTag } from "@/components/ItemParts";
+import { CommentVotes, HonorPoints, ProfessorBadge } from "@/components/ItemParts";
 
 export default function CommentsSection({ item }: { item: Item }) {
   const user = useStore((s) => s.user);
@@ -86,7 +86,8 @@ export default function CommentsSection({ item }: { item: Item }) {
   const byId = new Map(item.comments.map((c) => [c.id, c]));
   const comments = order.list.map((id) => byId.get(id)).filter((c): c is Comment => c !== undefined);
 
-  const n = item.comments.length;
+  // Até os comentários chegarem (vêm ao abrir a publicação), vale a contagem que veio do feed.
+  const n = item.commentsLoaded ? item.comments.length : item.commentCount;
   return (
     <div className="mt-2">
       <h2 className="mb-3 text-[1.02rem] font-semibold">
@@ -121,13 +122,15 @@ export default function CommentsSection({ item }: { item: Item }) {
         </p>
       )}
       <div className="overflow-hidden rounded-2xl border border-rule bg-surface divide-y divide-rule">
-        {n ? (
+        {!item.commentsLoaded ? (
+          <p className="px-3.5 py-4 text-[.88rem] text-stone">Carregando comentários…</p>
+        ) : n ? (
           comments.map((c) => (
             <div key={c.id} id={`comentario-${c.id}`} className={`scroll-mt-24 px-3.5 py-3 transition-colors duration-700 ${c.removed ? "bg-red-mist/40" : ""}`}>
               <div className="mb-[5px] flex items-center gap-2 text-[.78rem] text-stone">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
                   <strong className="text-ink">{c.author}</strong>
-                  {c.authorIsProfessor && <ProfessorTag />}
+                  {c.authorIsProfessor && <ProfessorBadge />}
                   <HonorPoints points={c.authorPoints} />
                   <span>· {timeAgo(c.date)}</span>
                 </span>
