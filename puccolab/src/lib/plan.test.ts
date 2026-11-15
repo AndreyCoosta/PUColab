@@ -4,6 +4,7 @@ import {
   applyCompleted,
   completedChanges,
   buildCurriculum,
+  columnOf,
   columns,
   creditsBefore,
   addExtra,
@@ -12,7 +13,9 @@ import {
   edges,
   explain,
   isDone,
+  MAX_EXTRAS,
   move,
+  persistable,
   problems,
   PARKED,
   addPeriod,
@@ -223,7 +226,7 @@ describe("o plano se adapta ao que foi cursado", () => {
       expect(s.stuck).toEqual([]);
       expectValid(cur, st, s);
       expect(schedule(cur, st)).toEqual(s);
-      expect(sanitizePlan(cur, JSON.parse(JSON.stringify(st)))).toEqual(st); // salvar e ler de volta não muda nada
+      expect(sanitizePlan(cur, JSON.parse(JSON.stringify(persistable(cur, st))))).toEqual(persistable(cur, st)); // salvar e ler de volta não muda nada
       // sem carga máxima ninguém espera à toa: cada uma fica no primeiro período possível
       if (st.maxCredits == null) {
         for (const n of cur.nodes) {
@@ -301,7 +304,10 @@ describe("mudar o período atual", () => {
     const at3 = setDone(cur, defaultPlan(cur, 3), "MAT4161", false);
     const at5 = setCurrent(cur, at3, 5);
     // Cálculo I (3º) e II (4º) passaram; Álgebra Linear II tinha ido para o 5º e segue pendente.
-    expect(at5).toEqual({ ...defaultPlan(cur, 5), done: { MAT4202: false } });
+    expect(persistable(cur, at5)).toEqual({ ...defaultPlan(cur, 5), done: { MAT4202: false } });
+    // e cada uma ficou no período em que estava planejada
+    expect(at5.donePeriods?.MAT4161).toBe(3);
+    expect(Object.values(at5.donePeriods ?? {}).every((p) => p === 3 || p === 4)).toBe(true);
     expect(schedule(cur, at5).at.MAT4202).toBe(5);
   });
 
@@ -578,21 +584,100 @@ describe("currículos pequenos, para os casos de borda", () => {
 });
 
 describe("ligação com as matérias já cursadas", () => {
+  const rows = (...list: [string, number | null][]) => list.map(([code, period]) => ({ code, period }));
+  const at = (st: PlanState, id: string) => {
+    const full = withExtras(cur, st);
+    return columnOf(full.nodes.find((n) => n.id === id)!, st, schedule(full, st));
+  };
+
   it("o plano marca como cursado exatamente o que está nas cursadas", () => {
-    const st = applyCompleted(cur, plan({ current: 3 }), new Set(["CTC4002", "INF1010"]));
+    const done = rows(["CTC4002", 1], ["INF1010", 2]);
+    const st = applyCompleted(cur, plan({ current: 3 }), done);
     const s = schedule(cur, st);
     expect(s.done.has("CTC4002")).toBe(true); // 1º período, na lista
     expect(s.done.has("INF1009")).toBe(false); // 1º período, fora da lista: não cursou
     expect(s.done.has("INF1010")).toBe(true); // 3º período, mas já está na lista
-    expect(completedChanges(cur, st, new Set(["CTC4002", "INF1010"]))).toEqual({ add: [], remove: [] });
+    expect(completedChanges(cur, st, done)).toEqual({ add: [], update: [], remove: [] });
   });
+
   it("ao salvar, o que foi marcado entra (com o período) e o que foi desmarcado sai", () => {
-    const codes = new Set(["CTC4002", "INF1009"]);
-    let st = applyCompleted(cur, plan({ current: 2 }), codes);
+    const done = rows(["CTC4002", 1], ["INF1009", 1]);
+    let st = applyCompleted(cur, plan({ current: 2 }), done);
     st = setDone(cur, st, "INF1009", false);
     st = setDone(cur, st, "INF1012", true);
-    const { add, remove } = completedChanges(cur, st, codes);
-    expect(remove).toEqual(["INF1009"]);
-    expect(add).toEqual([{ code: "INF1012", period: 1 }]);
+    expect(completedChanges(cur, st, done)).toEqual({ add: [{ code: "INF1012", period: 1 }], update: [], remove: ["INF1009"] });
+  });
+
+  it("cada cursada fica na coluna do período em que foi cursada", () => {
+    const st = applyCompleted(cur, plan({ current: 3 }), rows(["CTC4002", 2], ["INF1010", 2], ["INF1009", null]));
+    expect(at(st, "CTC4002")).toBe(2); // 1º do currículo, feita no 2º
+    expect(at(st, "INF1010")).toBe(2); // 3º do currículo, adiantada
+    expect(at(st, "INF1009")).toBe(1); // sem período informado: o do currículo
+    const s = schedule(cur, st);
+    expect(explain(cur, st, s, "INF1010")).toBe("Você marcou como cursada antes do período recomendado.");
+    expect(explain(cur, st, s, "CTC4002")).toBeNull();
+  });
+
+  it("passou no período atual: a cursada fica na coluna atual, sem pesar na carga", () => {
+    const first = cur.nodes.filter((n) => n.period === 1).reduce((sum, n) => sum + n.credits, 0);
+    const st = applyCompleted(cur, plan({ current: 1 }), rows(["CTC4002", 1]));
+    const col = columns(cur, st, schedule(cur, st)).find((c) => c.period === 1)!;
+    expect(col).toMatchObject({ kind: "current", credits: first - node("CTC4002").credits });
+    expect(col.ids).toContain("CTC4002");
+    // "Já cursei" no período atual faz o mesmo, e ao salvar vai com o período atual
+    const viaDock = setDone(cur, plan({ current: 1 }), "CTC4002", true, 1);
+    expect(at(viaDock, "CTC4002")).toBe(1);
+    expect(completedChanges(cur, viaDock, [])).toEqual({ add: [{ code: "CTC4002", period: 1 }], update: [], remove: [] });
+  });
+
+  it("levar uma cursada para outra coluna já cursada muda o período dela", () => {
+    const done = rows(["CTC4002", 1]);
+    const st = setDone(cur, applyCompleted(cur, plan({ current: 3 }), done), "CTC4002", true, 2);
+    expect(at(st, "CTC4002")).toBe(2);
+    expect(completedChanges(cur, st, done)).toEqual({ add: [], update: [{ code: "CTC4002", period: 2 }], remove: [] });
+  });
+
+  it("avançar o período: o que estava planejado vira cursado no período em que estava", () => {
+    // INF1009 (1º do currículo) foi deixada para o 2º
+    const st = setCurrent(cur, withPin(cur, plan(), "INF1009", 2), 3);
+    expect(at(st, "INF1009")).toBe(2);
+    expect(at(st, "CTC4002")).toBe(1);
+    const { add } = completedChanges(cur, st, []);
+    expect(add).toContainEqual({ code: "INF1009", period: 2 });
+    expect(add).toContainEqual({ code: "CTC4002", period: 1 });
+  });
+
+  it("voltar o período: a cursada não fica depois do atual", () => {
+    const done = rows(["CTC4002", 4]);
+    const st = setCurrent(cur, applyCompleted(cur, plan({ current: 5 }), done), 3);
+    expect(at(st, "CTC4002")).toBe(3);
+    expect(completedChanges(cur, st, done).update).toEqual([{ code: "CTC4002", period: 3 }]);
+  });
+
+  it("cursada de fora do currículo aparece e não vai para o plano salvo", () => {
+    const done = rows(["CTC4002", 1], ["ENG1231", 2]);
+    const outside: Extra = { code: "ENG1231", name: "Engenharia", credits: 4, period: 2, auto: true };
+    const st = applyCompleted(cur, addExtra(cur, plan({ current: 3 }), outside), done);
+    expect(schedule(withExtras(cur, st), st).done.has("ENG1231")).toBe(true);
+    expect(at(st, "ENG1231")).toBe(2);
+    expect(completedChanges(cur, st, done)).toEqual({ add: [], update: [], remove: [] });
+    // salvo sem ela (está nas cursadas) e sem os períodos; um plano salvo com ela não a traz de volta
+    const saved = persistable(cur, st);
+    expect(saved.extras).toEqual({});
+    expect(saved.donePeriods).toBeUndefined();
+    expect(sanitizePlan(cur, st)?.extras).toEqual({});
+    // tirada do plano: sai das cursadas
+    expect(completedChanges(cur, removeExtra(st, "ENG1231"), done).remove).toEqual(["ENG1231"]);
+    // desmarcada: fica no plano como disciplina de fora, a cursar, e sai das cursadas
+    const undone = setDone(withExtras(cur, st), st, "ENG1231", false);
+    expect(persistable(cur, undone).extras).toEqual({ ENG1231: { code: "ENG1231", name: "Engenharia", credits: 4, period: 2 } });
+    expect(completedChanges(cur, undone, done).remove).toEqual(["ENG1231"]);
+  });
+
+  it("as cursadas de fora não contam no limite de disciplinas de fora", () => {
+    let st = plan();
+    for (let i = 0; i < MAX_EXTRAS; i++) st = addExtra(cur, st, { code: `ZZZ${String(i).padStart(4, "0")}`, name: `Z${i}`, credits: 2, period: 2 });
+    expect(addExtra(cur, st, { code: "YYY0001", name: "Y", credits: 2, period: 2 })).toBe(st);
+    expect(Object.keys(addExtra(cur, st, { code: "YYY0001", name: "Y", credits: 2, period: 1, auto: true }).extras)).toHaveLength(MAX_EXTRAS + 1);
   });
 });

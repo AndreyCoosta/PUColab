@@ -96,7 +96,12 @@ export default function FlowDock({ curriculum, plan, schedule: s, id, problem, f
 
         <div className="mt-3 grid gap-x-7 gap-y-3.5 border-t border-rule pt-3 sm:grid-cols-2">
           <div>
-            <Checkbox label="Já cursei" checked={done} onChange={(v) => change((cur, p) => setDone(cur, p, id, v))} />
+            <Checkbox
+              label="Já cursei"
+              checked={done}
+              // marcada enquanto está no período atual: o aluno passou nela agora
+              onChange={(v) => change((cur, p) => setDone(cur, p, id, v, v && s.at[id] === p.current ? p.current : undefined))}
+            />
             {plan.pins[id] != null && !done && (
               <button
                 type="button"

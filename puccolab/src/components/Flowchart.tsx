@@ -135,11 +135,15 @@ export default function Flowchart() {
   const enrolled = isStudent ? mySubjects.join(",") : "";
   // "Matérias já cursadas": o fluxograma do curso do aluno marca exatamente estas (e, ao salvar,
   // o que ele marcar ou desmarcar aqui vai para lá).
-  const completedCodes = useStore((s) => s.completed);
-  const completed = isStudent ? completedCodes.map((c) => c.code).sort().join(",") : "";
+  const completedRows = useStore((s) => s.completed);
+  const completed = isStudent ? completedRows.map((c) => `${c.code}:${c.period ?? ""}`).sort().join(",") : "";
   useEffect(() => {
     const list = (v: string) => (v ? v.split(",") : []);
-    void usePlan.getState().open({ userId, course: userCourse, period: userPeriod, enrolled: list(enrolled), completed: list(completed) });
+    const rows = list(completed).map((c) => {
+      const [code, period] = c.split(":");
+      return { code, period: period ? Number(period) : null };
+    });
+    void usePlan.getState().open({ userId, course: userCourse, period: userPeriod, enrolled: list(enrolled), completed: rows });
   }, [userId, userCourse, userPeriod, enrolled, completed]);
 
   const [selected, setSelected] = useState<{ id: string; viaKeyboard: boolean } | null>(null);
@@ -387,8 +391,8 @@ export default function Flowchart() {
         columns={cols}
         selected={selectedId}
         onSelect={(id, viaKeyboard = false) => setSelected(id ? { id, viaKeyboard } : null)}
-        // soltar num período já cursado marca como cursada; nos outros, move
-        onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true) : manual && !cur.nodes.find((n) => n.id === id)?.extra ? withPin(cur, p, id, period) : move(cur, p, id, period)))}
+        // soltar num período já cursado marca como cursada naquele período; nos outros, move
+        onMove={(id, period) => change((cur, p) => (period < p.current ? setDone(cur, p, id, true, period) : manual && !cur.nodes.find((n) => n.id === id)?.extra ? withPin(cur, p, id, period) : move(cur, p, id, period)))}
         freeMove={manual}
         problems={problems}
         onAddPeriod={plan.until < MAX_UNTIL ? () => change((_, p) => addPeriod(p, manual)) : undefined}

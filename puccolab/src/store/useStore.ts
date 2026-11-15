@@ -262,7 +262,7 @@ type State = {
    */
   subscribe: (code: string, mode: SubscriptionMode | null) => Promise<Result>;
   /** Fluxograma salvo: põe e tira das cursadas o que foi marcado e desmarcado lá. */
-  syncCompleted: (add: CompletedSubject[], remove: string[]) => Promise<Result>;
+  syncCompleted: (add: CompletedSubject[], remove: string[], update?: { code: string; period: number }[]) => Promise<Result>;
   /** Muda o período do aluno no perfil (o "Estou no" do fluxograma). */
   setMyPeriod: (period: number) => Promise<Result>;
 };
@@ -653,10 +653,11 @@ export const useStore = create<State>()((set, get) => ({
         ? await supabase.from("user_subjects").insert({ user_id: user.id, subject_code: code })
         : mode === "interessado"
           ? await supabase.from("subject_follows").insert({ user_id: user.id, subject_code: code })
-          : await Promise.all([
-              supabase.from("user_subjects").delete().eq("subject_code", code),
-              supabase.from("subject_follows").delete().eq("subject_code", code),
-            ]).then(([a, b]) => ({ error: a.error ?? b.error }));
+          : // Sair: apaga só de onde a pessoa está inscrita (um modo de cada vez).
+            await Promise.all([
+              mySubjects.includes(code) ? supabase.from("user_subjects").delete().eq("subject_code", code) : null,
+              follows.includes(code) ? supabase.from("subject_follows").delete().eq("subject_code", code) : null,
+            ]).then((rs) => ({ error: rs.find((r) => r?.error)?.error ?? null }));
     if (error && error.code !== "23505") {
       set(before);
       return { ok: false, error: /limite/i.test(error.message) ? "Você chegou ao limite de inscrições." : "Não foi possível mudar a inscrição." };
@@ -664,10 +665,10 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  syncCompleted: async (add, remove) => {
+  syncCompleted: async (add, remove, update = []) => {
     const { user, completed, mySubjects } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
-    if (!add.length && !remove.length) return { ok: true };
+    if (!add.length && !remove.length && !update.length) return { ok: true };
     const supabase = createClient();
     const results = await Promise.all([
       add.length
@@ -677,13 +678,15 @@ export const useStore = create<State>()((set, get) => ({
           )
         : null,
       remove.length ? supabase.from("completed_subjects").delete().in("subject_code", remove) : null,
+      ...update.map((u) => supabase.from("completed_subjects").update({ period: u.period }).eq("subject_code", u.code)),
     ]);
     const error = results.find((r) => r?.error)?.error;
     if (error) return { ok: false, error: completedError(error.message, "Não foi possível atualizar as matérias cursadas.") };
     const gone = new Set(remove);
     const added = add.filter((a) => !completed.some((c) => c.code === a.code));
+    const moved = new Map(update.map((u) => [u.code, u.period]));
     set({
-      completed: [...completed.filter((c) => !gone.has(c.code)), ...added],
+      completed: [...completed.filter((c) => !gone.has(c.code)).map((c) => (moved.has(c.code) ? { ...c, period: moved.get(c.code)! } : c)), ...added],
       // cursada sai de "Minhas disciplinas" (trigger da 0018)
       mySubjects: mySubjects.filter((c) => !added.some((a) => a.code === c)),
     });

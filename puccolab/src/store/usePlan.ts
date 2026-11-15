@@ -3,15 +3,19 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/store/useStore";
+import { useUI } from "@/store/useUI";
 import {
+  addExtra,
   applyCompleted,
   completedChanges,
   DEFAULT_MAX_CREDITS,
   buildCurriculum,
   defaultPlan,
+  persistable,
   samePlan,
   sanitizePlan,
   withExtras,
+  type CompletedRow,
   type Curriculum,
   type GroupRow,
   type PlanState,
@@ -27,8 +31,8 @@ export type PlanViewer = {
   period: number | null;
   /** "Minhas disciplinas" do aluno. */
   enrolled: string[];
-  /** "Matérias já cursadas" do aluno (códigos): o fluxograma do curso dele marca exatamente estas. */
-  completed: string[];
+  /** "Matérias já cursadas" do aluno: o fluxograma do curso dele marca exatamente estas, no período de lá. */
+  completed: CompletedRow[];
 };
 
 /**
@@ -105,6 +109,11 @@ let openCount = 0;
 
 /** O fluxograma está ligado às "Matérias já cursadas": aluno com conta, vendo o próprio curso. */
 const linked = (viewer: PlanViewer, course: string) => !!viewer.userId && viewer.period !== null && viewer.course === course;
+/**
+ * Plano do próprio curso: põe nele as "Matérias já cursadas" (o que `open` faz). Recomeçar o plano
+ * não apaga as cursadas: elas voltam por aqui.
+ */
+let seedCompleted: ((p: PlanState) => PlanState) | null = null;
 /** O banco já tem a coluna course_plans.extras (o plano lido veio com ela, ou um envio com ela deu certo). */
 let extrasKnown = false;
 
@@ -115,22 +124,24 @@ let extrasKnown = false;
 export const usePlan = create<State>()((set, get) => {
   /** Envia o plano atual para a conta. Devolve se deu certo. */
   async function push(): Promise<boolean> {
-    const { plan, course, viewer } = get();
-    if (!plan || !course || !viewer.userId) return false;
+    const { plan, course, curriculum, viewer } = get();
+    if (!plan || !course || !curriculum || !viewer.userId) return false;
+    // O que vem das "Matérias já cursadas" fica guardado lá, não no plano.
+    const sent = persistable(curriculum, plan);
     // A coluna extras veio na 0022. Enquanto o plano não tem disciplina de fora, ela não é
     // enviada: assim o resto continua salvando num banco que ainda não rodou a migração.
-    const sendExtras = extrasKnown || Object.keys(plan.extras).length > 0;
+    const sendExtras = extrasKnown || Object.keys(sent.extras).length > 0;
     const { error } = await createClient()
       .from("course_plans")
       .upsert(
         {
           course,
-          current_period: plan.current,
-          until_period: plan.until,
-          max_credits: plan.maxCredits,
-          done: plan.done,
-          pins: plan.pins,
-          ...(sendExtras ? { extras: plan.extras } : {}),
+          current_period: sent.current,
+          until_period: sent.until,
+          max_credits: sent.maxCredits,
+          done: sent.done,
+          pins: sent.pins,
+          ...(sendExtras ? { extras: sent.extras } : {}),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "user_id,course" },
@@ -143,7 +154,7 @@ export const usePlan = create<State>()((set, get) => {
       return false;
     }
     if (sendExtras) extrasKnown = true;
-    writeCache(cacheKey(viewer.userId, course), { plan, synced: true });
+    writeCache(cacheKey(viewer.userId, course), { plan: sent, synced: true });
     writeCache(cacheKey(null, course), null); // o plano de visitante, se havia, já foi para a conta
     // Mudou de novo enquanto enviava: o que foi salvo é a base, e o resto continua não salvo.
     set({ saved: plan, save: now.plan && !samePlan(now.plan, plan) ? "dirty" : "saved" });
@@ -155,17 +166,22 @@ export const usePlan = create<State>()((set, get) => {
    * disciplinas marcadas e desmarcadas como cursadas vão para "Matérias já cursadas".
    */
   async function afterSave() {
-    const { plan, course, curriculum, viewer } = get();
+    // O que acabou de ser salvo (se mudou de novo enquanto enviava, o resto continua não salvo).
+    const { saved: plan, course, curriculum, viewer } = get();
     if (!plan || !course || !curriculum || !linked(viewer, course)) return;
     const store = useStore.getState();
-    await store.setMyPeriod(plan.current);
+    const period = await store.setMyPeriod(plan.current);
     const known = new Set(store.subjects.map((x) => x.code));
-    const { add, remove } = completedChanges(curriculum, plan, new Set(store.completed.map((c) => c.code)));
-    // disciplina de fora com código inventado não está no catálogo: fica só no fluxograma
-    await store.syncCompleted(
-      add.filter((a) => known.has(a.code)),
-      remove.filter((code) => known.has(code)),
+    const { add, update, remove } = completedChanges(curriculum, plan, store.completed);
+    // Disciplina de fora com código inventado não está no catálogo: fica só no fluxograma.
+    const synced = await store.syncCompleted(
+      add.filter((a) => !known.size || known.has(a.code)),
+      remove,
+      update,
     );
+    if (!period.ok || !synced.ok) {
+      useUI.getState().showToast("O fluxograma foi salvo, mas não deu para atualizar o seu período e as matérias já cursadas. Tente salvar de novo.");
+    }
   }
 
   /** Troca o plano na tela (sem salvar). */
@@ -252,11 +268,40 @@ export const usePlan = create<State>()((set, get) => {
       const capped = (p: PlanState): PlanState => ({ ...p, maxCredits: Math.min(p.maxCredits ?? DEFAULT_MAX_CREDITS, DEFAULT_MAX_CREDITS) });
       base = capped(base);
       plan = capped(plan);
-      // O fluxograma do próprio curso mostra como cursado o que está em "Matérias já cursadas".
+      // O fluxograma do próprio curso mostra como cursado o que está em "Matérias já cursadas", no
+      // período de lá. As cursadas de fora do currículo entram como disciplinas de fora (auto).
       if (linked(viewer, chosen)) {
-        const done = new Set(viewer.completed);
-        base = applyCompleted(curriculum, base, done);
-        plan = applyCompleted(curriculum, plan, done);
+        const outside = viewer.completed.filter((c) => !curriculum.nodes.some((n) => n.code === c.code));
+        const info = new Map<string, { name: string; credits: number }>();
+        if (outside.length) {
+          const codes = outside.map((c) => c.code);
+          const [names, credits] = await Promise.all([
+            supabase.from("subjects").select("code, name").in("code", codes),
+            // Créditos: os de algum currículo que tenha a disciplina; sem nenhum, fica sem.
+            supabase.from("course_subjects").select("subject_code, credits").in("subject_code", codes).not("credits", "is", null),
+          ]);
+          if (ticket !== openCount) return;
+          const creditsOf = new Map(((credits.data ?? []) as { subject_code: string; credits: number }[]).map((r) => [r.subject_code, r.credits]));
+          for (const r of (names.data ?? []) as { code: string; name: string }[]) info.set(r.code, { name: r.name, credits: creditsOf.get(r.code) ?? 0 });
+        }
+        const withOutside = (p: PlanState) =>
+          outside.reduce(
+            (st, c) =>
+              addExtra(curriculum, st, {
+                code: c.code,
+                name: info.get(c.code)?.name ?? c.code,
+                credits: info.get(c.code)?.credits ?? 0,
+                period: Math.max(1, Math.min(c.period ?? st.current - 1, st.current)),
+                auto: true,
+              }),
+            p,
+          );
+        const seed = (p: PlanState) => applyCompleted(curriculum, withOutside(p), viewer.completed);
+        base = seed(base);
+        plan = seed(plan);
+        seedCompleted = seed;
+      } else {
+        seedCompleted = null;
       }
 
       set({
@@ -288,7 +333,10 @@ export const usePlan = create<State>()((set, get) => {
     reset: () => {
       const { viewer, course } = get();
       // "Minhas disciplinas" descrevem o período do perfil: só entram se o plano está nele.
-      get().change((cur, plan) => defaultPlan(cur, plan.current, viewer.course === course && viewer.period === plan.current ? viewer.enrolled : []));
+      get().change((cur, plan) => {
+        const fresh = defaultPlan(cur, plan.current, viewer.course === course && viewer.period === plan.current ? viewer.enrolled : []);
+        return seedCompleted ? seedCompleted(fresh) : fresh;
+      });
     },
 
     saveNow: async () => {
