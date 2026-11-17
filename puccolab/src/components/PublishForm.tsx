@@ -7,7 +7,7 @@ import { CANCELED, useAllSubjects, useStore } from "@/store/useStore";
 import { formatSize } from "@/lib/upload";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
-import { FileText, X } from "lucide-react";
+import { FileText, Trash2, X } from "lucide-react";
 import SubjectPicker from "@/components/SubjectPicker";
 import RefPicker from "@/components/RefPicker";
 import { refToken } from "@/lib/refs";
@@ -302,8 +302,8 @@ function FileCard({
             <button type="button" onClick={onChange} className="shrink-0 rounded-md px-2 py-1 text-[.8rem] font-medium text-blue-deep hover:bg-surface">
               Trocar
             </button>
-            <button type="button" onClick={onRemove} aria-label="Tirar o arquivo" title="Tirar o arquivo" className="shrink-0 rounded-md p-1 text-stone hover:bg-surface hover:text-ink">
-              <X size={16} />
+            <button type="button" onClick={onRemove} aria-label="Tirar o arquivo" title="Tirar o arquivo" className="shrink-0 rounded-md p-1 text-red-deep hover:bg-red-mist">
+              <Trash2 size={16} />
             </button>
           </>
         ) : (
