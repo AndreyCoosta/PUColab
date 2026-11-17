@@ -5,33 +5,104 @@
 Este repositório contém a **versão em Next.js + Tailwind + Supabase** (pasta `puccolab/`) e o **protótipo navegável original em HTML/CSS/JS** (`PUColab.html`, sem back-end, mantido como referência).
 
 > Na versão Next.js os dados (materiais, fóruns, comentários, votos, salvos e arquivos) ficam no Supabase e são compartilhados entre todos os usuários.
+
+<!-- Para pôr um GIF, troque a linha "Bota aqui" por: ![descrição](docs/gifs/nome-do-gif.gif) -->
+<p align="center">
+  <b>🎬 Bota aqui</b> — GIF de visão geral do PUColab
+</p>
  
 ---
 
 ## ✨ Funcionalidades
 
 - **Compartilhamento de materiais** — resumos, provas antigas, listas de exercícios, slides e anotações, associados a uma disciplina.
+
+  > 🎬 **Bota aqui** — GIF: publicando um material
+
 - **Fórum de discussão** — posts com tags (Dúvida, Discussão, Aviso, Recurso) por disciplina.
+
+  > 🎬 **Bota aqui** — GIF: criando um post no fórum
+
 - **Contas de usuário** (cadastro e login por e-mail e senha, via Supabase Auth).
+
+  > 🎬 **Bota aqui** — GIF: criando conta e entrando
+
 - **Envio de arquivos** (PDF, imagens, DOCX, PPTX, ZIP, TXT, até 20 MB) para o Supabase Storage.
+
+  > 🎬 **Bota aqui** — GIF: enviando um arquivo
+
 - **Verificação antivírus** com a API gratuita do VirusTotal — o material só aparece para a turma depois de aprovado (veja [Verificação de arquivos](#-verificação-de-arquivos-virustotal)).
+
+  > 🎬 **Bota aqui** — GIF: material em análise e depois aprovado
+
 - **Sistema de votos** (upvote/downvote) para materiais, posts e comentários.
+
+  > 🎬 **Bota aqui** — GIF: votando num post
+
 - **Comentários** em materiais e posts, com os **mais votados primeiro** (no empate, o mais antigo).
+
+  > 🎬 **Bota aqui** — GIF: comentando e vendo a ordem por votos
+
 - **Apagar publicações e comentários** — o autor apaga o próprio material, fórum ou comentário, com janela de confirmação.
+
+  > 🎬 **Bota aqui** — GIF: apagando uma publicação
+
 - **Notificações** (sino no topo, com o número de não lidas e atualização em tempo real) — comentários no seu post, upvotes no seu post e nos seus comentários (uma notificação só por post ou comentário, que volta para o topo e atualiza o total a cada novo upvote) e mensagens da plataforma.
+
+  > 🎬 **Bota aqui** — GIF: recebendo uma notificação no sino
+
 - **Denúncias** — qualquer post, material ou comentário de outra pessoa pode ser denunciado, com o motivo (spam, assédio, discurso de ódio, violência, conteúdo sexual, suicídio/automutilação, informação falsa, plágio, fraude acadêmica, dados pessoais ou outro) e detalhes opcionais. Uma denúncia por pessoa por conteúdo; a denúncia guarda uma cópia do conteúdo para a moderação, e o total de denúncias de cada conteúdo só é visível para admins (que recebem uma notificação).
+
+  > 🎬 **Bota aqui** — GIF: denunciando um conteúdo
+
 - **Pontos de honra** — cada pessoa tem pontos, mostrados ao lado do nome nos posts, materiais e comentários, que dão credibilidade ao que ela publica: +5 por publicação (material só depois de aprovado no antivírus), +1 por comentário, +2 por upvote recebido numa publicação e +1 num comentário (downvote desconta; o próprio voto não conta), −20 por denúncia confirmada por um admin, nunca abaixo de zero. O banco recalcula sozinho a cada voto, publicação, comentário ou denúncia, e ninguém edita os próprios pontos. O menu do perfil mostra de onde vêm os seus. As regras ficam em `public.honor_rules()` (0020) e em `HONOR_RULES` (`src/store/useStore.ts`).
+
+  > 🎬 **Bota aqui** — GIF: pontos de honra ao lado do nome e no menu do perfil
+
 - **Favoritos** — salvar itens para acessar depois.
+
+  > 🎬 **Bota aqui** — GIF: salvando um item nos favoritos
+
 - **Busca** por título, código ou nome da disciplina.
+
+  > 🎬 **Bota aqui** — GIF: buscando uma disciplina
+
 - **Navegação por departamento e disciplina**, com listagem lateral (departamentos começam fechados) e página "Todas as matérias" com filtro por código, nome e departamento — pensada para o catálogo inteiro da PUC.
+
+  > 🎬 **Bota aqui** — GIF: navegando por departamento e em "Todas as matérias"
+
 - **Matérias já cursadas** (`/cursadas`) — as disciplinas que a pessoa já fez, agrupadas por período, com link para o conteúdo de cada uma. No cadastro, o aluno já recebe como cursadas as do currículo dos períodos anteriores ao dele; marcar uma matéria como cursada a tira de "Minhas disciplinas".
+
+  > 🎬 **Bota aqui** — GIF: página de matérias já cursadas
+
 - **Cadastro de novas disciplinas "on the fly"**, direto pelos formulários de envio.
+
+  > 🎬 **Bota aqui** — GIF: cadastrando uma disciplina nova pelo formulário
+
 - **Fluxograma do curso** (`/fluxograma`) — as disciplinas por período com as setas de pré-requisitos, para o aluno montar a própria periodização: ele diz em que período está, marca o que já cursou arrasta as disciplinas (ou escolhe o período no painel da disciplina) e cria mais períodos pelo "+" ao lado do último; no celular, segura o dedo na disciplina para arrastar. Também dá para adicionar disciplinas de fora do currículo do curso; o resto se reorganiza respeitando pré-requisitos, co-requisitos, créditos exigidos e a carga máxima por período. O plano é salvo na conta pelo botão Salvar (ou Ctrl+S), e salvar exige login: o visitante monta o fluxograma e, ao ir entrar para salvar, o que ele montou volta depois do login; com mudanças não salvas, trocar de curso ou de página pergunta se quer salvar ou descartar, e fechar a guia mostra o aviso do navegador. Tem o fluxograma dos 39 cursos da 0019: Ciência da Computação conferido à mão (0021) e os outros gerados das periodizações e ementas do site da PUC (0023), com créditos, blocos de optativas e pré/co-requisitos.
+
+  > 🎬 **Bota aqui** — GIF: montando a periodização no fluxograma
+
 - **Calendário** na lateral direita — pode ser minimizado, navega entre os meses e permite marcar dias (as marcações ainda não são salvas).
+
+  > 🎬 **Bota aqui** — GIF: usando o calendário
+
 - **Feedback visual** com toasts e modais para as ações principais.
+
+  > 🎬 **Bota aqui** — GIF: toasts e modais em ação
+
 - **Layout responsivo** (menu lateral vira drawer no mobile; no computador ele pode ser minimizado ou ter a largura ajustada, e a escolha fica salva no navegador).
+
+  > 🎬 **Bota aqui** — GIF: layout no celular e menu lateral ajustável
+
 - **Tema claro e escuro** — segue o sistema por padrão; o botão no topo alterna e a escolha fica salva no navegador.
+
+  > 🎬 **Bota aqui** — GIF: alternando tema claro e escuro
+
 - **Publicação em overlay** — o botão Publicar abre, sobre a página atual, a escolha entre enviar material ou criar fórum, e depois o formulário.
+
+  > 🎬 **Bota aqui** — GIF: abrindo o overlay do botão Publicar
+
 
 ## 🧭 Visão completa do produto (conceito)
  
@@ -73,6 +144,8 @@ Layout em três colunas, no estilo Reddit / Stack Overflow:
 - **Sidebar esquerda** — navegação por departamento e disciplina, atalho para itens salvos.
 - **Coluna central** — feed de materiais e posts, com abas, filtros e ordenação.
 - **Sidebar direita** — calendário (minimizável).
+
+> 🎬 **Bota aqui** — GIF: tour pelas três colunas da interface
 
 
 ## 🛠️ Tecnologias
