@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import { fileRejection, fileType, MATERIALS_BUCKET } from "@/lib/files";
+import { uploadWithProgress } from "@/lib/upload";
 import type { Comment, Item, Profile, ScanStatus, Subject } from "@/lib/types";
 import type { ReportReason, ReportTarget } from "@/lib/reports";
 import type { CompletedSubject } from "@/lib/completed";
@@ -129,6 +130,10 @@ export type NewItem = {
   text: string;
   category: string;
   file?: File | null;
+  /** Andamento do envio do arquivo (0 a 1). */
+  onProgress?: (fraction: number) => void;
+  /** Cancela o envio do arquivo (enquanto ele não terminou). */
+  signal?: AbortSignal;
 };
 
 /**
@@ -172,6 +177,8 @@ export const HONOR_RULES = { publication: 5, comment: 1, publicationVote: 2, com
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const NEED_LOGIN = "Entre na sua conta para continuar.";
+/** Erro de envio cancelado pelo autor (a tela não mostra como falha). */
+export const CANCELED = "Envio cancelado.";
 
 /** O PostgREST do Supabase devolve no máximo 1000 linhas por consulta. */
 const PAGE = 1000;
@@ -445,7 +452,7 @@ export const useStore = create<State>()((set, get) => ({
     return { ok: true };
   },
 
-  addItem: async ({ kind, subjectCode, title, text, category, file }) => {
+  addItem: async ({ kind, subjectCode, title, text, category, file, onProgress, signal }) => {
     const { user } = get();
     if (!user) return { ok: false, error: NEED_LOGIN };
     const supabase = createClient();
@@ -459,9 +466,13 @@ export const useStore = create<State>()((set, get) => ({
       // Sem acentos (o NFD separa a letra do acento, e o acento é removido) e sem caracteres especiais.
       const safeName = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(-80);
       filePath = `${user.id}/${Date.now()}-${safeName}`;
-      const up = await supabase.storage.from(MATERIALS_BUCKET).upload(filePath, file, { contentType });
-      if (up.error) return { ok: false, error: "Falha ao enviar o arquivo. Tente de novo." };
+      const { data: auth } = await supabase.auth.getSession();
+      if (!auth.session) return { ok: false, error: NEED_LOGIN };
+      const up = await uploadWithProgress({ bucket: MATERIALS_BUCKET, path: filePath, file, contentType, token: auth.session.access_token, onProgress, signal });
+      if (!up.ok) return { ok: false, error: up.aborted ? CANCELED : "Falha ao enviar o arquivo. Tente de novo." };
     }
+    // Cancelado no instante em que o envio terminou: não publica (o arquivo fica sem item, inacessível).
+    if (signal?.aborted) return { ok: false, error: CANCELED };
 
     const { data, error } = await supabase
       .from("items")

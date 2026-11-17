@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fileRejection, FILE_TYPES } from "@/lib/files";
-import { useAllSubjects, useStore } from "@/store/useStore";
+import { CANCELED, useAllSubjects, useStore } from "@/store/useStore";
+import { formatSize } from "@/lib/upload";
 import { useUI } from "@/store/useUI";
 import { DOC_TYPES, FORUM_TAGS } from "@/lib/data";
-import { X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import SubjectPicker from "@/components/SubjectPicker";
 import RefPicker from "@/components/RefPicker";
 import { refToken } from "@/lib/refs";
@@ -64,8 +65,18 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [text]);
   const [file, setFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  /** Andamento do envio do arquivo (0 a 1); null fora do envio. */
+  const [progress, setProgress] = useState<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  function removeFile() {
+    setFile(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
   // Trava contra envio duplo. O estado `sending` só muda na próxima renderização, então
   // dois cliques seguidos passariam os dois; a ref vale na hora.
   const sendingRef = useRef(false);
@@ -111,10 +122,16 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
     setError("");
     const fail = (message: string) => {
       sendingRef.current = false;
+      abortRef.current = null;
       setSending(false);
+      setProgress(null);
       setPublishBusy(false);
-      setError(message);
+      setError(message === CANCELED ? "" : message);
+      if (message === CANCELED) showToast("Envio cancelado. O arquivo continua escolhido; envie de novo quando quiser.");
     };
+    const abort = new AbortController();
+    abortRef.current = abort;
+    if (isUpload) setProgress(0);
     const res = await addItem({
       kind: isUpload ? "material" : "post",
       subjectCode: code,
@@ -122,6 +139,8 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       text: finalText(),
       category,
       file: isUpload ? file : null,
+      onProgress: setProgress,
+      signal: abort.signal,
     });
     if (!res.ok) return fail(res.error);
     const id = res.id;
@@ -206,14 +225,25 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       {isUpload && (
         <label className={label}>
           Arquivo
+          {/* Com arquivo escolhido, o campo dá lugar ao cartão dele (com o andamento durante o envio). */}
           <input
+            ref={fileRef}
             type="file"
             required
             aria-describedby="arquivo-regras"
             accept={Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(",")}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="field"
+            className={file ? "sr-only" : "field"}
           />
+          {file && (
+            <FileCard
+              file={file}
+              progress={progress}
+              onRemove={removeFile}
+              onChange={() => fileRef.current?.click()}
+              onCancel={() => abortRef.current?.abort()}
+            />
+          )}
           <span id="arquivo-regras" className="mt-0.5 text-[.74rem] font-normal text-stone-light">
             PDF, imagem, TXT, ZIP, DOCX ou PPTX, até {MAX_FILE_MB} MB. O arquivo passa por antivírus
             e o material só aparece para a turma depois de aprovado.
@@ -224,9 +254,79 @@ export default function PublishForm({ kind }: { kind: "material" | "forum" }) {
       {error && <p className="mb-2 text-[.82rem] text-red-deep">{error}</p>}
 
       <button type="submit" disabled={sending} className="btn btn-primary mt-1.5 w-full justify-center">
-        {sending ? "Enviando…" : isUpload ? "Enviar" : "Publicar"}
+        {sending ? (progress != null && progress < 1 ? `Enviando arquivo… ${Math.floor(progress * 100)}%` : "Publicando…") : isUpload ? "Enviar" : "Publicar"}
       </button>
     </form>
+  );
+}
+
+/**
+ * O arquivo escolhido: nome e tamanho, com "Trocar" e remover. Durante o envio, a barra de
+ * andamento e "Cancelar envio"; quando o arquivo termina de subir, só falta gravar a publicação
+ * (não dá mais para cancelar).
+ */
+function FileCard({
+  file,
+  progress,
+  onRemove,
+  onChange,
+  onCancel,
+}: {
+  file: File;
+  progress: number | null;
+  onRemove: () => void;
+  onChange: () => void;
+  onCancel: () => void;
+}) {
+  const uploading = progress != null;
+  const percent = Math.floor((progress ?? 0) * 100);
+  const uploaded = uploading && progress >= 1;
+  return (
+    <div className="rounded-xl border border-rule bg-paper px-3 py-2.5 font-normal text-ink">
+      <div className="flex items-center gap-2.5">
+        <FileText size={18} className="shrink-0 text-blue-deep" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[.86rem] font-medium" title={file.name}>
+            {file.name}
+          </p>
+          <p className="text-[.74rem] text-stone">
+            {uploading
+              ? uploaded
+                ? "Arquivo enviado. Publicando…"
+                : `${formatSize(file.size * (progress ?? 0))} de ${formatSize(file.size)} · ${percent}%`
+              : formatSize(file.size)}
+          </p>
+        </div>
+        {!uploading ? (
+          <>
+            <button type="button" onClick={onChange} className="shrink-0 rounded-md px-2 py-1 text-[.8rem] font-medium text-blue-deep hover:bg-surface">
+              Trocar
+            </button>
+            <button type="button" onClick={onRemove} aria-label="Tirar o arquivo" title="Tirar o arquivo" className="shrink-0 rounded-md p-1 text-stone hover:bg-surface hover:text-ink">
+              <X size={16} />
+            </button>
+          </>
+        ) : (
+          !uploaded && (
+            <button type="button" onClick={onCancel} className="shrink-0 rounded-md px-2 py-1 text-[.8rem] font-medium text-red-deep hover:bg-surface">
+              Cancelar envio
+            </button>
+          )
+        )}
+      </div>
+      {uploading && (
+        <div
+          role="progressbar"
+          aria-label="Envio do arquivo"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-rule"
+        >
+          <div className="h-full rounded-full bg-blue transition-[width] duration-200 ease-out" style={{ width: `${percent}%` }} />
+        </div>
+      )}
+    </div>
   );
 }
 
