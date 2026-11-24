@@ -18,12 +18,12 @@ O app fica em `puccolab/` (Next.js + Supabase). `PUColab.html` é o protótipo o
 
 | | |
 | --- | --- |
-| **Feed**: votos, filtros e tema escuro | **Publicar**: material com progresso do envio |
-| ![Feed](docs/gifs/feed.gif) | ![Publicar material](docs/gifs/publicar.gif) |
-| **Fluxograma**: arrastar, marcar cursada e avançar o período | **Matérias já cursadas**: "Passei" e ligação com o fluxograma |
+| **Votos e filtros** | **Tema claro e escuro** |
+| ![Votos e filtros](docs/gifs/feed.gif) | ![Tema claro e escuro](docs/gifs/tema.gif) |
+| **Publicar material**, com progresso do envio | **Inscrição na disciplina**: interessado ou cursando |
+| ![Publicar material](docs/gifs/publicar.gif) | ![Inscrição na disciplina](docs/gifs/inscricao.gif) |
+| **Fluxograma**: arrastar, abrir a disciplina e avançar o período | **Matérias já cursadas**: "Passei em todas" |
 | ![Fluxograma](docs/gifs/fluxograma.gif) | ![Matérias já cursadas](docs/gifs/cursadas.gif) |
-| **Inscrição na disciplina**: interessado ou cursando | |
-| ![Inscrição na disciplina](docs/gifs/inscricao.gif) | |
 
 ## Tecnologias
 
