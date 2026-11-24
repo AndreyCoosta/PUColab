@@ -14,6 +14,17 @@ O app fica em `puccolab/` (Next.js + Supabase). `PUColab.html` é o protótipo o
 - **Notificações**, **pontos de honra**, **denúncias** e moderação.
 - Contas de aluno, professor e admin; tema claro e escuro; layout responsivo.
 
+## Demonstração
+
+| | |
+| --- | --- |
+| **Feed**: votos, filtros e tema escuro | **Publicar**: material com progresso do envio |
+| ![Feed](docs/gifs/feed.gif) | ![Publicar material](docs/gifs/publicar.gif) |
+| **Fluxograma**: arrastar, marcar cursada e avançar o período | **Matérias já cursadas**: "Passei" e ligação com o fluxograma |
+| ![Fluxograma](docs/gifs/fluxograma.gif) | ![Matérias já cursadas](docs/gifs/cursadas.gif) |
+| **Inscrição na disciplina**: interessado ou cursando | |
+| ![Inscrição na disciplina](docs/gifs/inscricao.gif) | |
+
 ## Tecnologias
 
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Zustand · Supabase (Postgres com RLS, Auth, Storage, pg_cron) · VirusTotal · Vitest
