@@ -50,7 +50,7 @@ export default function Providers() {
       // Fora do callback: chamar o Supabase dentro dele trava o cliente de auth.
       setTimeout(async () => {
         useNotifications.getState().start(userId); // notificações da conta atual (ou nenhuma)
-        await Promise.all([setUser(userId ? await loadProfile(userId) : null), switched ? load() : null]);
+        await Promise.all([setUser(userId ? loadProfile(userId) : null, userId ?? undefined), switched ? load(true) : null]);
         firstAuth();
       }, 0);
     });
@@ -60,6 +60,11 @@ export default function Providers() {
       useUI.getState().loadSidebar(width || SIDEBAR_DEFAULT, localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
     } catch {
       // armazenamento bloqueado: usa o padrão
+    }
+    // A primeira página do feed (início ou página da disciplina) já sai junto com o resto.
+    const subject = /^\/materias\/([^/]+)$/.exec(location.pathname)?.[1];
+    if (location.pathname === "/" || subject) {
+      useStore.getState().prefetchFeed({ kind: null, subject: subject ? decodeURIComponent(subject) : null, ids: null, query: "", sort: "hot" });
     }
     Promise.all([load(), authReady]).finally(setHydrated);
 

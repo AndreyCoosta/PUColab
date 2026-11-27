@@ -186,22 +186,53 @@ const PAGE = 1000;
 /** Teto de segurança: 20 páginas (20 mil disciplinas), bem acima do catálogo da PUC. */
 const MAX_PAGES = 20;
 
-/** Todas as disciplinas, em páginas: com o catálogo inteiro da PUC são milhares. */
+/**
+ * Todas as disciplinas, em páginas: com o catálogo inteiro da PUC são milhares. As páginas vão
+ * de duas em duas, ao mesmo tempo (o catálogo atual cabe em duas).
+ */
 async function fetchAllSubjects() {
   const supabase = createClient();
+  const page = (from: number) => supabase.from("subjects").select("code, name, dept").order("code").range(from, from + PAGE - 1);
   const all: Subject[] = [];
-  for (let from = 0; from < PAGE * MAX_PAGES; from += PAGE) {
-    const { data, error } = await supabase
-      .from("subjects")
-      .select("code, name, dept")
-      .order("code")
-      .range(from, from + PAGE - 1);
-    if (error) return { data: null, error };
-    all.push(...(data as Subject[]));
-    if (data.length < PAGE) break;
+  for (let from = 0; from < PAGE * MAX_PAGES; from += PAGE * 2) {
+    const results = await Promise.all([page(from), page(from + PAGE)]);
+    for (const { data, error } of results) {
+      if (error) return { data: null, error };
+      all.push(...(data as Subject[]));
+      if (data.length < PAGE) return { data: all, error: null };
+    }
   }
   return { data: all, error: null };
 }
+
+/**
+ * Cópia do catálogo de disciplinas no navegador: da segunda visita em diante o site abre sem
+ * esperar o catálogo, que é atualizado em segundo plano. (Muda pouco: vem das migrações.)
+ */
+const SUBJECTS_CACHE = "puccolab-disciplinas:v1";
+function readSubjectsCache(): Subject[] | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SUBJECTS_CACHE) ?? "null");
+    return Array.isArray(raw) && raw.length > 0 ? (raw as Subject[]) : null;
+  } catch {
+    return null;
+  }
+}
+function writeSubjectsCache(list: Subject[]) {
+  try {
+    localStorage.setItem(SUBJECTS_CACHE, JSON.stringify(list));
+  } catch {
+    // armazenamento cheio ou bloqueado: na próxima visita o catálogo vem do banco
+  }
+}
+
+/**
+ * Páginas do feed pedidas antes de a lista aparecer (prefetchFeed, ao abrir o site): a lista usa o
+ * resultado em vez de pedir de novo. Chave: filtros + posição.
+ */
+const prefetched = new Map<string, { at: number; result: Promise<Result<{ ids: string[]; done: boolean }>> }>();
+const feedKey = (p: FeedParams, offset: number, limit: number) =>
+  JSON.stringify([p.kind ?? null, p.subject ?? null, p.ids ?? null, p.query?.trim() ?? "", p.sort, offset, limit]);
 
 
 /** Ajusta a contagem de publicações de uma disciplina (ao publicar ou apagar). */
@@ -242,14 +273,18 @@ type State = {
   /** Publicações por disciplina (public.subject_item_counts, 0024), sem baixar as publicações. */
   counts: Record<string, { materials: number; posts: number }>;
   loadError: string | null;
-  load: () => Promise<void>;
+  /** Catálogo e contagens. `reset`: a conta mudou, e as publicações carregadas deixam de valer. */
+  load: (reset?: boolean) => Promise<void>;
+  /** Começa a buscar a primeira página de uma lista do feed antes de ela aparecer. */
+  prefetchFeed: (params: FeedParams) => void;
   /** Uma página do feed: guarda as publicações e devolve os ids, em ordem. */
   fetchPage: (params: FeedParams, offset: number, limit?: number) => Promise<Result<{ ids: string[]; done: boolean }>>;
   /** Busca uma publicação completa (com comentários). */
   fetchItem: (id: string) => Promise<Result>;
   /** Tira da memória publicações que saíram da tela (as abertas e as do usuário ficam). */
   forgetItems: (ids: string[]) => void;
-  setUser: (user: Profile | null) => Promise<void>;
+  /** Entra com o perfil (ou a busca dele, que corre junto com o resto) e carrega os dados da conta. */
+  setUser: (user: Profile | null | Promise<Profile>, userId?: string) => Promise<void>;
   vote: (id: string, dir: 1 | -1) => Promise<Result>;
   voteComment: (itemId: string, commentId: string, dir: 1 | -1) => Promise<Result>;
   toggleSave: (id: string) => Promise<Result>;
@@ -292,24 +327,46 @@ export const useStore = create<State>()((set, get) => ({
   loadError: null,
 
   // Ao abrir o site: só as disciplinas e as contagens. As publicações vêm por página (fetchPage).
-  load: async () => {
-    const [subjects, counts] = await Promise.all([fetchAllSubjects(), createClient().rpc("subject_item_counts")]);
-    if (subjects.error) {
-      set({ loadError: "Não foi possível carregar os dados. Tente recarregar a página." });
+  load: async (reset = false) => {
+    if (reset) {
+      // a sessão mudou (entrar/sair): o que estava carregado pode não valer mais
+      prefetched.clear();
+      set({ items: get().items.filter((i) => i.commentsLoaded) });
+    }
+    const cached = get().subjects.length ? null : readSubjectsCache();
+    const fresh = Promise.all([fetchAllSubjects(), createClient().rpc("subject_item_counts")]).then(([subjects, counts]) => {
+      const rows = (counts.data ?? []) as { subject_code: string; materials: number; posts: number }[];
+      if (!counts.error) set({ counts: Object.fromEntries(rows.map((r) => [r.subject_code, { materials: Number(r.materials), posts: Number(r.posts) }])) });
+      if (subjects.error) {
+        // com a cópia do navegador na tela, segue com ela
+        if (!get().subjects.length) set({ loadError: "Não foi possível carregar os dados. Tente recarregar a página." });
+        return;
+      }
+      set({ loadError: null, subjects: subjects.data });
+      writeSubjectsCache(subjects.data);
+    });
+    // Com a cópia do navegador, o site abre na hora; o catálogo novo chega em segundo plano.
+    if (cached) {
+      set({ subjects: cached });
       return;
     }
-    const rows = (counts.data ?? []) as { subject_code: string; materials: number; posts: number }[];
-    set({
-      loadError: null,
-      subjects: subjects.data,
-      counts: Object.fromEntries(rows.map((r) => [r.subject_code, { materials: Number(r.materials), posts: Number(r.posts) }])),
-      // a sessão pode ter mudado (entrar/sair): o que estava carregado pode não valer mais
-      items: get().items.filter((i) => i.commentsLoaded),
-    });
+    await fresh;
+  },
+
+  prefetchFeed: (params) => {
+    const key = feedKey(params, 0, FEED_PAGE);
+    if (!prefetched.has(key)) prefetched.set(key, { at: Date.now(), result: get().fetchPage(params, 0) });
   },
 
   fetchPage: async (params, offset, limit = FEED_PAGE) => {
     if (params.ids && params.ids.length === 0) return { ok: true, ids: [], done: true };
+    // Já pedida ao abrir o site (há pouco): usa a mesma resposta, uma vez só.
+    const key = feedKey(params, offset, limit);
+    const early = prefetched.get(key);
+    if (early) {
+      prefetched.delete(key);
+      if (Date.now() - early.at < 30_000) return early.result;
+    }
     // % e _ são curingas no ilike: o que a pessoa digitou vale como texto.
     const query = params.query?.trim().replace(/[\\%_]/g, "\\$&") || null;
     const { data, error } = await createClient()
@@ -343,25 +400,28 @@ export const useStore = create<State>()((set, get) => ({
     set((s) => ({ items: s.items.filter((i) => !drop.has(i.id) || i.commentsLoaded || i.authorId === me) }));
   },
 
-  setUser: async (user) => {
+  setUser: async (user, userId) => {
     if (!user) {
       set({ user: null, savedIds: [], myVotes: {}, myCommentVotes: {}, mySubjects: [], completed: [], follows: [], reported: { items: [], comments: [] } });
       return;
     }
     const supabase = createClient();
-    const [votes, commentVotes, saved, mine, done, reports, follows] = await Promise.all([
+    const id = userId ?? (user as Profile).id;
+    // O perfil e os dados da conta vêm juntos (os pedidos não dependem um do outro).
+    const [profile, votes, commentVotes, saved, mine, done, reports, follows] = await Promise.all([
+      user,
       supabase.from("votes").select("item_id, value"),
       supabase.from("comment_votes").select("comment_id, value"),
       supabase.from("saved_items").select("item_id"),
       supabase.from("user_subjects").select("subject_code").order("created_at"),
       supabase.from("completed_subjects").select("subject_code, period").order("created_at"),
       // Só as do próprio usuário (um admin enxerga todas pelo RLS).
-      supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", user.id),
+      supabase.from("reports").select("target_type, item_id, comment_id").eq("reporter_id", id),
       supabase.from("subject_follows").select("subject_code").order("created_at"),
     ]);
     const myReports = reports.data ?? [];
     set({
-      user,
+      user: profile,
       reported: {
         items: myReports.filter((r) => r.target_type === "item" && r.item_id).map((r) => r.item_id as string),
         comments: myReports.filter((r) => r.target_type === "comment" && r.comment_id).map((r) => r.comment_id as string),

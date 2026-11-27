@@ -206,25 +206,34 @@ export const usePlan = create<State>()((set, get) => {
       set({ status: "loading", viewer });
       const supabase = createClient();
 
-      const list = await supabase.from("course_curricula").select("course").order("course");
+      // O curso pedido; senão o do perfil. Quem não tem curso (visitante, professor) vê o primeiro da lista.
+      const wanted = course ?? viewer.course;
+      const fetchCourse = (c: string) =>
+        Promise.all([
+          supabase.from("course_subjects").select("subject_code, period, credits, min_credits, subjects(name)").eq("course", c),
+          supabase.from("course_groups").select("code, name, period, credits").eq("course", c),
+          supabase.from("course_prerequisites").select("subject_code, requires_code, kind").eq("course", c),
+          viewer.userId ? supabase.from("course_plans").select("*").eq("user_id", viewer.userId).eq("course", c).maybeSingle() : null,
+        ]);
+      // Créditos das cursadas (para as de fora do currículo): só no curso do próprio aluno.
+      const completedCodes = wanted && linked(viewer, wanted) ? viewer.completed.map((c) => c.code) : [];
+      // Tudo de uma vez: a lista de cursos, o currículo e o plano (quando já se sabe o curso) e os créditos.
+      const [list, early, creditRows] = await Promise.all([
+        supabase.from("course_curricula").select("course").order("course"),
+        wanted ? fetchCourse(wanted) : null,
+        completedCodes.length
+          ? supabase.from("course_subjects").select("subject_code, credits").in("subject_code", completedCodes).not("credits", "is", null)
+          : null,
+      ]);
       if (ticket !== openCount) return;
       if (list.error) return set({ status: "error" });
       const courses = (list.data as { course: string }[]).map((r) => r.course);
 
-      // O curso pedido; senão o do perfil. Quem não tem curso (visitante, professor) vê o primeiro da lista.
-      const wanted = course ?? viewer.course;
       // Curso sem currículo cadastrado também abre: a grade vem vazia e o aluno põe as disciplinas dele.
       const chosen = wanted ?? courses[0] ?? null;
       if (!chosen) return set({ status: "ready", courses, course: null, curriculum: null, plan: null, saved: null, history: [], save: "saved" });
 
-      const [subjects, groups, prereqs, saved] = await Promise.all([
-        supabase.from("course_subjects").select("subject_code, period, credits, min_credits, subjects(name)").eq("course", chosen),
-        supabase.from("course_groups").select("code, name, period, credits").eq("course", chosen),
-        supabase.from("course_prerequisites").select("subject_code, requires_code, kind").eq("course", chosen),
-        viewer.userId
-          ? supabase.from("course_plans").select("*").eq("user_id", viewer.userId).eq("course", chosen).maybeSingle()
-          : null,
-      ]);
+      const [subjects, groups, prereqs, saved] = early ?? (await fetchCourse(chosen));
       if (ticket !== openCount) return;
       // Sem conseguir ler o plano da conta, não segue com um plano em branco: a próxima mudança
       // salvaria por cima do que a pessoa já tinha.
@@ -274,15 +283,10 @@ export const usePlan = create<State>()((set, get) => {
         const outside = viewer.completed.filter((c) => !curriculum.nodes.some((n) => n.code === c.code));
         const info = new Map<string, { name: string; credits: number }>();
         if (outside.length) {
-          const codes = outside.map((c) => c.code);
-          const [names, credits] = await Promise.all([
-            supabase.from("subjects").select("code, name").in("code", codes),
-            // Créditos: os de algum currículo que tenha a disciplina; sem nenhum, fica sem.
-            supabase.from("course_subjects").select("subject_code, credits").in("subject_code", codes).not("credits", "is", null),
-          ]);
-          if (ticket !== openCount) return;
-          const creditsOf = new Map(((credits.data ?? []) as { subject_code: string; credits: number }[]).map((r) => [r.subject_code, r.credits]));
-          for (const r of (names.data ?? []) as { code: string; name: string }[]) info.set(r.code, { name: r.name, credits: creditsOf.get(r.code) ?? 0 });
+          // Nome: do catálogo já carregado. Créditos: os de algum currículo que tenha a disciplina; sem nenhum, fica sem.
+          const creditsOf = new Map(((creditRows?.data ?? []) as { subject_code: string; credits: number }[]).map((r) => [r.subject_code, r.credits]));
+          const names = new Map(useStore.getState().subjects.map((x) => [x.code, x.name]));
+          for (const c of outside) info.set(c.code, { name: names.get(c.code) ?? c.code, credits: creditsOf.get(c.code) ?? 0 });
         }
         const withOutside = (p: PlanState) =>
           outside.reduce(
